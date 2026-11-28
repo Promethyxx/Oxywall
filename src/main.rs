@@ -1,5 +1,4 @@
 use anyhow::Result;
-use dotenvy::dotenv;
 use eframe::egui;
 use rand::prelude::IndexedRandom;
 use reqwest::Client;
@@ -460,15 +459,6 @@ lazy_static::lazy_static! {
 }
 
 // -----------------------------------------------------------------------------
-// Messages de contrôle vers le thread download
-// -----------------------------------------------------------------------------
-enum DownloadMsg {
-    Log(String),
-    // Signal que les clés ont changé (chargement .env en cours de run — non utilisé ici
-    // mais prévu pour extension future)
-}
-
-// -----------------------------------------------------------------------------
 // Core download logic
 // -----------------------------------------------------------------------------
 fn run_download(
@@ -901,7 +891,7 @@ impl eframe::App for OxywallApp {
         // ── Header ──────────────────────────────────────────────────────────
         egui::Panel::top("header")
             .min_size(72.0)
-            .show_inside(ui, |ui| {
+            .show(ui, |ui| {
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
                     let tex = if self.dark_mode { &self.tex_dark } else { &self.tex_light };
@@ -936,7 +926,7 @@ impl eframe::App for OxywallApp {
             });
 
         // ── Corps ────────────────────────────────────────────────────────────
-        egui::CentralPanel::default().show_inside(ui, |ui| {
+        egui::CentralPanel::default().show(ui, |ui| {
             ui.add_space(8.0);
 
             // ── Section : fichier .env ────────────────────────────────────
@@ -1108,7 +1098,7 @@ fn main() -> eframe::Result {
 
     let native_options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_title(format!("Oxywall {}", APP_VERSION))
+            .with_title("Oxywall")
             .with_inner_size([720.0, 600.0])
             .with_min_inner_size([500.0, 420.0])
             .with_icon(icon),
