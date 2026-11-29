@@ -38,10 +38,6 @@ This project is licensed under the GNU General Public License v3.0 — see Licen
 # Roadmap
 
 ## 🟢 IN PROGRESS
-- feat: 
-  - add .env location possibility
-- docs:
-  - Add CHANGELOG.md
 ## 🟡 NEXT
 - WinGet release
 ## 🔵 LATER
