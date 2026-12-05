@@ -1,34 +1,282 @@
 use anyhow::Result;
 use eframe::egui;
-use rand::prelude::IndexedRandom;
-use reqwest::Client;
+use reqwest::{Client, StatusCode, Url};
 use serde::{Deserialize, Serialize};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::env;
 use std::path::{Path, PathBuf};
-use std::sync::mpsc;
-use tokio::fs::{create_dir_all, File, OpenOptions};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{mpsc, Arc, Mutex};
+use tokio::fs::{create_dir_all, OpenOptions};
 use tokio::io::AsyncWriteExt;
 use tokio::time::{sleep, Duration};
 
 // -----------------------------------------------------------------------------
-// Assets embarqués
+// Embedded assets
 // -----------------------------------------------------------------------------
 pub const LOGO_DARK: &[u8] = include_bytes!("../assets/Oxywall_dark.png");
 pub const LOGO_LIGHT: &[u8] = include_bytes!("../assets/Oxywall_light.png");
 pub const LOGO_ICON_PNG: &[u8] = include_bytes!("../assets/Oxywall_icon.png");
 
 // -----------------------------------------------------------------------------
-// Constantes
+// Constants
 // -----------------------------------------------------------------------------
-const MASTER_THEMES: usize = 3;
-const SUB_PER_THEME: usize = 5;
 const MAX_PAGES: u32 = 3;
-const VALID_SIZES: [(u32, u32); 2] = [(3840, 2160), (1920, 1080)];
+const MAX_PER_SOURCE: usize = 50;
+const MAX_QUERY_LEN: usize = 100;
 const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 // -----------------------------------------------------------------------------
-// Structures pour les réponses API
+// Default themes
+// -----------------------------------------------------------------------------
+const DEFAULT_THEMES: &[(&str, &[&str])] = &[
+    ("nature landscape", &[
+        "nature landscape", "countryside fields", "valley panorama",
+        "river stream nature", "waterfall tropical", "prairie wildflowers",
+        "savanna landscape", "desert dunes", "canyon landscape",
+        "lake reflection nature", "spring blossoms landscape", "autumn foliage scenery",
+    ]),
+    ("space galaxy", &[
+        "space galaxy", "nebula stars", "milky way night sky",
+        "planet surface", "solar system", "aurora borealis sky",
+        "cosmos deep space", "starfield universe", "supernova explosion",
+        "astronaut space", "space station orbit", "moon surface craters",
+    ]),
+    ("architecture", &[
+        "architecture building", "modern architecture", "gothic cathedral",
+        "skyscraper cityscape", "ancient ruins", "japanese temple",
+        "brutalist architecture", "art deco building", "bridge engineering",
+        "interior design luxury", "mosque architecture", "castle medieval",
+    ]),
+    ("abstract", &[
+        "abstract colorful", "geometric patterns", "fractal art",
+        "abstract gradient", "minimalist abstract", "liquid abstract",
+        "abstract smoke", "neon abstract", "abstract texture",
+        "abstract waves", "marble texture abstract", "abstract light trails",
+    ]),
+    ("mountains", &[
+        "mountains landscape", "snowy mountain peaks", "mountain lake alpine",
+        "himalaya mountains", "volcano landscape", "mountain forest fog",
+        "rocky mountains", "mountain sunset", "dolomites italy",
+        "mountain trail hiking", "mountain clouds aerial", "fjord mountains norway",
+    ]),
+    ("art", &[
+        "renaissance painting", "oil painting classic", "impressionist art",
+        "baroque art painting", "watercolor painting", "surrealist art",
+        "art nouveau illustration", "classical sculpture", "fresco painting",
+        "romantic era painting", "ukiyo-e japanese art", "mosaic art ancient",
+    ]),
+    ("animals", &[
+        "wildlife animal", "lion portrait", "eagle bird flight",
+        "underwater fish coral", "wolf forest", "elephant savanna",
+        "butterfly macro", "horse running", "owl night bird",
+        "tiger jungle", "bear wilderness", "fox nature wildlife",
+    ]),
+    ("ocean", &[
+        "ocean waves", "underwater coral reef", "deep sea creatures",
+        "tropical beach turquoise", "ocean aerial view", "whale underwater",
+        "surfing big wave", "jellyfish underwater", "shipwreck diving",
+        "ocean sunset horizon", "manta ray underwater", "arctic ice ocean",
+    ]),
+    ("city", &[
+        "city skyline night", "neon city street", "tokyo night city",
+        "new york skyline", "cyberpunk city", "rainy city street",
+        "city aerial view", "hong kong cityscape", "city traffic lights",
+        "dubai skyline", "paris city night", "urban street photography",
+    ]),
+    ("forest", &[
+        "dark forest fog", "enchanted forest", "bamboo forest",
+        "autumn forest path", "tropical rainforest", "forest sunlight rays",
+        "redwood giant trees", "forest snow winter", "mossy forest creek",
+        "birch forest white", "forest aerial drone", "jungle dense vegetation",
+    ]),
+    ("macro", &[
+        "macro water drops", "macro insect eyes", "macro flower petals",
+        "snowflake macro crystal", "macro spider web dew", "macro feather detail",
+        "macro leaf veins", "macro bubbles", "macro rust texture",
+        "macro ice crystals", "macro dandelion seeds", "macro gemstone mineral",
+    ]),
+    ("weather", &[
+        "lightning storm", "aurora borealis", "tornado storm",
+        "dramatic clouds sky", "rainbow landscape", "blizzard snow storm",
+        "fog mist morning", "sandstorm desert", "sunset dramatic sky",
+        "thunder dark clouds", "ice storm frozen", "monsoon rain tropical",
+    ]),
+    ("vehicles", &[
+        "supercar sports car", "motorcycle road", "vintage classic car",
+        "fighter jet aircraft", "sailboat ocean", "train landscape scenic",
+        "helicopter aerial", "racing car track", "spaceship concept",
+        "submarine underwater", "hot air balloon", "off road 4x4 adventure",
+    ]),
+    ("fantasy", &[
+        "fantasy landscape castle", "dragon fantasy art", "fantasy forest magical",
+        "concept art sci-fi", "fantasy underwater city", "steampunk illustration",
+        "dark fantasy artwork", "celestial fantasy art", "mythical creatures art",
+        "enchanted kingdom", "fantasy warrior artwork", "alien planet landscape",
+    ]),
+    ("pop culture", &[
+        "anime wallpaper", "anime scenery", "manga art style",
+        "video game screenshot", "retro gaming pixel art", "pop art colorful",
+        "synthwave retrowave", "vaporwave aesthetic", "comic book art",
+        "cyberpunk anime", "studio ghibli style", "neon retro 80s",
+    ]),
+];
+
+// -----------------------------------------------------------------------------
+// Themes (themes.json)
+// -----------------------------------------------------------------------------
+#[derive(Serialize, Deserialize, Clone)]
+struct SubTheme {
+    name: String,
+    #[serde(default)]
+    enabled: bool,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+struct Theme {
+    name: String,
+    #[serde(default)]
+    subs: Vec<SubTheme>,
+}
+
+fn default_themes() -> Vec<Theme> {
+    DEFAULT_THEMES
+        .iter()
+        .map(|(name, subs)| Theme {
+            name: name.to_string(),
+            subs: subs
+                .iter()
+                .map(|s| SubTheme { name: s.to_string(), enabled: false })
+                .collect(),
+        })
+        .collect()
+}
+
+fn restore_defaults(themes: &mut Vec<Theme>) {
+    for default in default_themes() {
+        match themes.iter_mut().find(|t| t.name == default.name) {
+            Some(theme) => {
+                for sub in default.subs {
+                    if !theme.subs.iter().any(|s| s.name == sub.name) {
+                        theme.subs.push(sub);
+                    }
+                }
+            }
+            None => themes.push(default),
+        }
+    }
+}
+
+fn add_theme(themes: &mut Vec<Theme>, name: &str) -> bool {
+    let name = name.trim();
+    if name.is_empty() || themes.iter().any(|t| t.name.eq_ignore_ascii_case(name)) {
+        return false;
+    }
+    themes.push(Theme { name: name.to_string(), subs: Vec::new() });
+    true
+}
+
+fn add_sub(theme: &mut Theme, name: &str) -> bool {
+    let name = name.trim();
+    if name.is_empty() || theme.subs.iter().any(|s| s.name.eq_ignore_ascii_case(name)) {
+        return false;
+    }
+    theme.subs.push(SubTheme { name: name.to_string(), enabled: true });
+    true
+}
+
+fn selected_queries(themes: &[Theme]) -> Vec<String> {
+    let mut seen = HashSet::new();
+    themes
+        .iter()
+        .flat_map(|t| t.subs.iter())
+        .filter(|s| s.enabled)
+        .map(|s| s.name.trim().to_string())
+        .filter(|s| !s.is_empty() && seen.insert(s.to_lowercase()))
+        .collect()
+}
+
+fn folder_name(query: &str) -> String {
+    let name: String = query
+        .chars()
+        .map(|c| if c.is_control() || " <>:\"/\\|?*".contains(c) { '_' } else { c })
+        .collect();
+    let name = name.trim_matches('.');
+    if name.is_empty() { "theme".to_string() } else { name.to_string() }
+}
+
+// -----------------------------------------------------------------------------
+// Sizes
+// -----------------------------------------------------------------------------
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(default)]
+struct Sizes {
+    full_hd: bool,
+    qhd: bool,
+    uhd: bool,
+    custom: bool,
+    custom_width: u32,
+    custom_height: u32,
+    exact_only: bool,
+}
+
+impl Default for Sizes {
+    fn default() -> Self {
+        Self {
+            full_hd: true,
+            qhd: false,
+            uhd: true,
+            custom: false,
+            custom_width: 3440,
+            custom_height: 1440,
+            exact_only: false,
+        }
+    }
+}
+
+impl Sizes {
+    fn targets(&self) -> Vec<(u32, u32)> {
+        let mut list = Vec::new();
+        if self.full_hd { list.push((1920, 1080)); }
+        if self.qhd { list.push((2560, 1440)); }
+        if self.uhd { list.push((3840, 2160)); }
+        if self.custom { list.push((self.custom_width, self.custom_height)); }
+        list.sort_by_key(|&(w, h)| std::cmp::Reverse(w as u64 * h as u64));
+        list.dedup();
+        list
+    }
+}
+
+#[derive(Clone)]
+struct SizeFilter {
+    targets: Vec<(u32, u32)>,
+    exact_only: bool,
+}
+
+impl SizeFilter {
+    fn pick(&self, width: u32, height: u32) -> Option<(u32, u32)> {
+        self.targets.iter().copied().find(|&(w, h)| {
+            if self.exact_only {
+                width == w && height == h
+            } else {
+                width >= w && height >= h
+            }
+        })
+    }
+
+    fn orientation(&self) -> Option<&'static str> {
+        if self.targets.iter().all(|(w, h)| w >= h) {
+            Some("landscape")
+        } else if self.targets.iter().all(|(w, h)| h > w) {
+            Some("portrait")
+        } else {
+            None
+        }
+    }
+}
+
+// -----------------------------------------------------------------------------
+// API responses
 // -----------------------------------------------------------------------------
 #[derive(Debug, Deserialize)]
 struct PexelsSearch {
@@ -38,7 +286,7 @@ struct PexelsSearch {
 
 #[derive(Debug, Deserialize)]
 struct PexelsPhoto {
-    id: u32,
+    id: u64,
     width: u32,
     height: u32,
     src: PexelsSrc,
@@ -69,42 +317,62 @@ struct UnsplashUrls {
 
 #[derive(Debug, Deserialize)]
 struct PixabaySearch {
-    hits: Vec<PixabayHit>,
+    hits: Vec<PixabayPhoto>,
 }
 
 #[derive(Debug, Deserialize)]
-#[allow(non_snake_case)]
-struct PixabayHit {
-    id: u32,
-    imageWidth: u32,
-    imageHeight: u32,
-    largeImageURL: Option<String>,
-    webformatURL: Option<String>,
+#[serde(rename_all = "camelCase")]
+struct PixabayPhoto {
+    id: u64,
+    image_width: u32,
+    image_height: u32,
+    #[serde(rename = "imageURL")]
+    image_url: Option<String>,
+    #[serde(rename = "fullHDURL")]
+    full_hd_url: Option<String>,
+    #[serde(rename = "largeImageURL")]
+    large_image_url: Option<String>,
 }
 
-// -----------------------------------------------------------------------------
-// Image unifiée
-// -----------------------------------------------------------------------------
-#[derive(Debug, Clone)]
+fn scale_to_box(width: u32, height: u32, max: u32) -> (u32, u32) {
+    let longest = width.max(height);
+    if longest <= max {
+        return (width, height);
+    }
+    let ratio = max as f64 / longest as f64;
+    (
+        (width as f64 * ratio).round() as u32,
+        (height as f64 * ratio).round() as u32,
+    )
+}
+
+impl PixabayPhoto {
+    fn best_source(&self) -> Option<(&str, u32, u32)> {
+        let (w, h) = (self.image_width, self.image_height);
+        if let Some(url) = &self.image_url {
+            return Some((url, w, h));
+        }
+        if let Some(url) = &self.full_hd_url {
+            let (w, h) = scale_to_box(w, h, 1920);
+            return Some((url, w, h));
+        }
+        self.large_image_url.as_deref().map(|url| {
+            let (w, h) = scale_to_box(w, h, 1280);
+            (url, w, h)
+        })
+    }
+}
+
 struct Image {
     id: String,
     url: String,
     width: u32,
     height: u32,
-}
-
-impl Image {
-    fn dim_str(&self) -> String {
-        format!("{}x{}", self.width, self.height)
-    }
-
-    fn is_valid_size(&self) -> bool {
-        VALID_SIZES.contains(&(self.width, self.height))
-    }
+    resize_locally: bool,
 }
 
 // -----------------------------------------------------------------------------
-// Log des IDs déjà téléchargés
+// Downloaded IDs
 // -----------------------------------------------------------------------------
 async fn load_log(log_file: &Path) -> Result<HashSet<String>> {
     if !log_file.exists() {
@@ -129,477 +397,350 @@ async fn save_log(log_file: &Path, id: &str) -> Result<()> {
     Ok(())
 }
 
+#[derive(Debug)]
+struct HttpError {
+    status: StatusCode,
+    detail: String,
+}
+
+impl std::fmt::Display for HttpError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "HTTP {} {}", self.status, self.detail)
+    }
+}
+
+impl std::error::Error for HttpError {}
+
 async fn http_error(resp: reqwest::Response) -> anyhow::Error {
     let status = resp.status();
     let body = resp.text().await.unwrap_or_default();
     let detail: String = body.trim().chars().take(200).collect();
-    anyhow::anyhow!("HTTP {} {}", status, detail)
+    HttpError { status, detail }.into()
 }
 
-fn collect_source(
-    name: &str,
-    result: Result<(Vec<Image>, usize)>,
-    sources: &mut Vec<Image>,
-    log_tx: &mpsc::Sender<String>,
-) {
-    match result {
-        Ok((images, scanned)) => {
-            let _ = log_tx.send(format!(
-                "  [{}] {} valid images / {} results",
-                name,
-                images.len(),
-                scanned
-            ));
-            sources.extend(images);
-        }
-        Err(e) => {
-            let _ = log_tx.send(format!("  ❌ [{}] {}", name, e));
+fn blocks_source(error: &anyhow::Error) -> bool {
+    error
+        .downcast_ref::<HttpError>()
+        .is_some_and(|e| matches!(e.status.as_u16(), 400 | 401 | 403 | 429))
+}
+
+// -----------------------------------------------------------------------------
+// Sources
+// -----------------------------------------------------------------------------
+#[derive(Clone, Copy, PartialEq)]
+enum Source {
+    Pexels,
+    Unsplash,
+    Pixabay,
+}
+
+impl Source {
+    fn name(self) -> &'static str {
+        match self {
+            Source::Pexels => "Pexels",
+            Source::Unsplash => "Unsplash",
+            Source::Pixabay => "Pixabay",
         }
     }
-}
 
-// -----------------------------------------------------------------------------
-// Fetch Pexels
-// -----------------------------------------------------------------------------
-async fn fetch_pexels(
-    client: &Client,
-    query: &str,
-    max_photos: usize,
-    api_key: &str,
-) -> Result<(Vec<Image>, usize)> {
-    let mut found = Vec::new();
-    let mut scanned = 0;
-    let mut page = 1;
-    let encoded_query = query.replace(' ', "%20");
-
-    while found.len() < max_photos && page <= MAX_PAGES {
-        let url = format!(
-            "https://api.pexels.com/v1/search?query={}&per_page=80&page={}&orientation=landscape",
-            encoded_query, page
-        );
-        let resp = client
-            .get(&url)
-            .header("Authorization", api_key)
-            .send()
-            .await
-            .map_err(reqwest::Error::without_url)?;
-        if !resp.status().is_success() {
-            if scanned == 0 {
-                return Err(http_error(resp).await);
-            }
-            break;
-        }
-        let data: PexelsSearch = resp.json().await.map_err(reqwest::Error::without_url)?;
-        if data.photos.is_empty() {
-            break;
-        }
-        scanned += data.photos.len();
-        for p in data.photos {
-            let img = Image {
-                id: format!("pexels_{}", p.id),
-                url: p.src.original,
-                width: p.width,
-                height: p.height,
-            };
-            if img.is_valid_size() {
-                found.push(img);
-            }
-        }
-        if data.next_page.is_none() {
-            break;
-        }
-        page += 1;
-        sleep(Duration::from_millis(200)).await;
-    }
-    Ok((found.into_iter().take(max_photos).collect(), scanned))
-}
-
-// -----------------------------------------------------------------------------
-// Fetch Unsplash
-// -----------------------------------------------------------------------------
-async fn fetch_unsplash(
-    client: &Client,
-    query: &str,
-    max_photos: usize,
-    api_key: &str,
-) -> Result<(Vec<Image>, usize)> {
-    let mut found = Vec::new();
-    let mut scanned = 0;
-    let mut page = 1;
-    let encoded_query = query.replace(' ', "%20");
-
-    while found.len() < max_photos && page <= MAX_PAGES {
-        let url = format!(
-            "https://api.unsplash.com/search/photos?query={}&per_page=30&page={}&orientation=landscape&client_id={}",
-            encoded_query, page, api_key
-        );
-        let resp = client
-            .get(&url)
-            .send()
-            .await
-            .map_err(reqwest::Error::without_url)?;
-        if !resp.status().is_success() {
-            if scanned == 0 {
-                return Err(http_error(resp).await);
-            }
-            break;
-        }
-        let data: UnsplashSearch = resp.json().await.map_err(reqwest::Error::without_url)?;
-        if data.results.is_empty() {
-            break;
-        }
-        scanned += data.results.len();
-        for p in data.results {
-            let img = Image {
-                id: format!("unsplash_{}", p.id),
-                url: format!(
-                    "{}&w={}&h={}&fit=max&fm=jpg&q=100",
-                    p.urls.raw, p.width, p.height
-                ),
-                width: p.width,
-                height: p.height,
-            };
-            if img.is_valid_size() {
-                found.push(img);
-            }
-        }
-        page += 1;
-        sleep(Duration::from_millis(200)).await;
-    }
-    Ok((found.into_iter().take(max_photos).collect(), scanned))
-}
-
-// -----------------------------------------------------------------------------
-// Fetch Pixabay
-// -----------------------------------------------------------------------------
-async fn fetch_pixabay(
-    client: &Client,
-    query: &str,
-    max_photos: usize,
-    api_key: &str,
-) -> Result<(Vec<Image>, usize)> {
-    let mut found = Vec::new();
-    let mut scanned = 0;
-    let mut page = 1;
-    let encoded_query = query.replace(' ', "%20");
-
-    while found.len() < max_photos && page <= MAX_PAGES {
-        let url = format!(
-            "https://pixabay.com/api/?key={}&q={}&image_type=photo&orientation=horizontal&per_page=200&page={}&safesearch=true",
-            api_key, encoded_query, page
-        );
-        let resp = client
-            .get(&url)
-            .send()
-            .await
-            .map_err(reqwest::Error::without_url)?;
-        if !resp.status().is_success() {
-            if scanned == 0 {
-                return Err(http_error(resp).await);
-            }
-            break;
-        }
-        let data: PixabaySearch = resp.json().await.map_err(reqwest::Error::without_url)?;
-        let hits_len = data.hits.len();
-        if hits_len == 0 {
-            break;
-        }
-        scanned += hits_len;
-        for p in data.hits {
-            let url = p
-                .largeImageURL
-                .as_ref()
-                .or(p.webformatURL.as_ref())
-                .map(|s| s.to_string());
-            if let Some(url) = url {
-                let img = Image {
-                    id: format!("pixabay_{}", p.id),
-                    url,
-                    width: p.imageWidth,
-                    height: p.imageHeight,
-                };
-                if img.is_valid_size() {
-                    found.push(img);
+    fn search_url(self, query: &str, page: u32, key: &str, filter: &SizeFilter) -> Result<Url> {
+        let page = page.to_string();
+        let mut params = vec![("page", page.as_str())];
+        let base = match self {
+            Source::Pexels => {
+                params.extend([("query", query), ("per_page", "80")]);
+                if let Some(o) = filter.orientation() {
+                    params.push(("orientation", o));
                 }
+                "https://api.pexels.com/v1/search"
+            }
+            Source::Unsplash => {
+                params.extend([("query", query), ("per_page", "30"), ("client_id", key)]);
+                if let Some(o) = filter.orientation() {
+                    params.push(("orientation", o));
+                }
+                "https://api.unsplash.com/search/photos"
+            }
+            Source::Pixabay => {
+                let orientation = match filter.orientation() {
+                    Some("landscape") => "horizontal",
+                    Some("portrait") => "vertical",
+                    _ => "all",
+                };
+                params.extend([
+                    ("key", key),
+                    ("q", query),
+                    ("image_type", "photo"),
+                    ("orientation", orientation),
+                    ("per_page", "200"),
+                    ("safesearch", "true"),
+                ]);
+                "https://pixabay.com/api/"
+            }
+        };
+        Ok(Url::parse_with_params(base, &params)?)
+    }
+
+    fn parse(self, body: &[u8], filter: &SizeFilter) -> Result<(Vec<Image>, usize, bool)> {
+        match self {
+            Source::Pexels => {
+                let data: PexelsSearch = serde_json::from_slice(body)?;
+                let scanned = data.photos.len();
+                let more = data.next_page.is_some();
+                let images = data
+                    .photos
+                    .into_iter()
+                    .filter_map(|p| {
+                        let (w, h) = filter.pick(p.width, p.height)?;
+                        let url = if (w, h) == (p.width, p.height) {
+                            p.src.original
+                        } else {
+                            format!(
+                                "{}?auto=compress&cs=tinysrgb&fm=jpg&fit=crop&w={}&h={}",
+                                p.src.original, w, h
+                            )
+                        };
+                        Some(Image {
+                            id: format!("pexels_{}", p.id),
+                            url,
+                            width: w,
+                            height: h,
+                            resize_locally: false,
+                        })
+                    })
+                    .collect();
+                Ok((images, scanned, more))
+            }
+            Source::Unsplash => {
+                let data: UnsplashSearch = serde_json::from_slice(body)?;
+                let scanned = data.results.len();
+                let images = data
+                    .results
+                    .into_iter()
+                    .filter_map(|p| {
+                        let (w, h) = filter.pick(p.width, p.height)?;
+                        Some(Image {
+                            id: format!("unsplash_{}", p.id),
+                            url: format!("{}&w={}&h={}&fit=crop&fm=jpg&q=100", p.urls.raw, w, h),
+                            width: w,
+                            height: h,
+                            resize_locally: false,
+                        })
+                    })
+                    .collect();
+                Ok((images, scanned, scanned > 0))
+            }
+            Source::Pixabay => {
+                let data: PixabaySearch = serde_json::from_slice(body)?;
+                let scanned = data.hits.len();
+                let images = data
+                    .hits
+                    .iter()
+                    .filter_map(|p| {
+                        let (url, avail_w, avail_h) = p.best_source()?;
+                        let (w, h) = filter.pick(avail_w, avail_h)?;
+                        Some(Image {
+                            id: format!("pixabay_{}", p.id),
+                            url: url.to_string(),
+                            width: w,
+                            height: h,
+                            resize_locally: true,
+                        })
+                    })
+                    .collect();
+                Ok((images, scanned, scanned == 200))
             }
         }
-        if hits_len < 200 {
+    }
+}
+
+async fn search(
+    client: &Client,
+    source: Source,
+    query: &str,
+    key: &str,
+    filter: &SizeFilter,
+) -> Result<(Vec<Image>, usize)> {
+    let mut found = Vec::new();
+    let mut scanned = 0;
+
+    for page in 1..=MAX_PAGES {
+        let mut request = client.get(source.search_url(query, page, key, filter)?);
+        if source == Source::Pexels {
+            request = request.header("Authorization", key);
+        }
+        let resp = request.send().await.map_err(reqwest::Error::without_url)?;
+        if !resp.status().is_success() {
+            if scanned == 0 {
+                return Err(http_error(resp).await);
+            }
             break;
         }
-        page += 1;
+        let body = resp.bytes().await.map_err(reqwest::Error::without_url)?;
+        let (images, count, more) = source.parse(&body, filter)?;
+        scanned += count;
+        found.extend(images);
+        if !more || found.len() >= MAX_PER_SOURCE {
+            break;
+        }
         sleep(Duration::from_millis(200)).await;
     }
-    Ok((found.into_iter().take(max_photos).collect(), scanned))
+
+    found.truncate(MAX_PER_SOURCE);
+    Ok((found, scanned))
 }
 
 // -----------------------------------------------------------------------------
-// Téléchargement pour une requête donnée
+// Download
 // -----------------------------------------------------------------------------
-async fn download_all(
-    client: &Client,
-    query: &str,
-    max_per_source: usize,
-    already: &HashSet<String>,
-    log_tx: &mpsc::Sender<String>,
-    output_dir: &Path,
-    log_file: &Path,
-) -> Result<usize> {
-    let folder = output_dir.join(query.replace(' ', "_"));
-    create_dir_all(&folder).await?;
-    create_dir_all(output_dir).await?;
-
-    let _ = log_tx.send(format!("Searching: {}", query));
-
-    let mut sources = Vec::new();
-
-    let pexels_key = env::var("PEXELS_API_KEY").unwrap_or_default();
-    if !pexels_key.is_empty() {
-        let _ = log_tx.send(format!("  [Pexels] '{}'", query));
-        let result = fetch_pexels(client, query, max_per_source, &pexels_key).await;
-        collect_source("Pexels", result, &mut sources, log_tx);
+fn fit_to_size(bytes: &[u8], width: u32, height: u32) -> Result<Vec<u8>> {
+    let decoded = image::load_from_memory(bytes)?;
+    if decoded.width() < width || decoded.height() < height {
+        anyhow::bail!("source is only {}x{}", decoded.width(), decoded.height());
     }
-
-    let unsplash_key = env::var("UNSPLASH_API_KEY").unwrap_or_default();
-    if !unsplash_key.is_empty() {
-        let _ = log_tx.send(format!("  [Unsplash] '{}'", query));
-        let result = fetch_unsplash(client, query, max_per_source, &unsplash_key).await;
-        collect_source("Unsplash", result, &mut sources, log_tx);
+    if (decoded.width(), decoded.height()) == (width, height)
+        && image::guess_format(bytes)? == image::ImageFormat::Jpeg
+    {
+        return Ok(bytes.to_vec());
     }
-
-    let pixabay_key = env::var("PIXABAY_API_KEY").unwrap_or_default();
-    if !pixabay_key.is_empty() {
-        let _ = log_tx.send(format!("  [Pixabay] '{}'", query));
-        let result = fetch_pixabay(client, query, max_per_source, &pixabay_key).await;
-        collect_source("Pixabay", result, &mut sources, log_tx);
-    }
-
-    let mut seen = HashSet::new();
-    let unique: Vec<Image> = sources
-        .into_iter()
-        .filter(|img| !already.contains(&img.id) && seen.insert(img.id.clone()))
-        .collect();
-
-    let _ = log_tx.send(format!("{} new images to download", unique.len()));
-
-    let mut downloaded = 0;
-    for img in &unique {
-        let filename = folder.join(format!("{}_{}.jpg", img.id, img.dim_str()));
-        let response = client.get(&img.url).send().await?;
-        if response.status().is_success() {
-            let bytes = response.bytes().await?;
-            let mut file = File::create(&filename).await?;
-            file.write_all(&bytes).await?;
-            save_log(log_file, &img.id).await?;
-            downloaded += 1;
-            let _ = log_tx.send(format!(
-                "  ✅ [{}/{}] {} — {}",
-                downloaded,
-                unique.len(),
-                img.dim_str(),
-                img.id
-            ));
-        } else {
-            let _ = log_tx.send(format!("  ⚠️  HTTP {} — {}", response.status(), img.id));
-        }
-        sleep(Duration::from_millis(100)).await;
-    }
-
-    let _ = log_tx.send(format!(
-        "✅ {} new wallpapers in '{}'",
-        downloaded,
-        folder.display()
-    ));
-    Ok(downloaded)
+    let resized = decoded
+        .resize_to_fill(width, height, image::imageops::FilterType::Lanczos3)
+        .to_rgb8();
+    let mut out = Vec::new();
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 95).encode_image(&resized)?;
+    Ok(out)
 }
 
-// -----------------------------------------------------------------------------
-// Thèmes
-// -----------------------------------------------------------------------------
-lazy_static::lazy_static! {
-    static ref THEMES: Vec<(&'static str, Vec<&'static str>)> = vec![
-        ("nature landscape", vec![
-            "nature landscape", "countryside fields", "valley panorama",
-            "river stream nature", "waterfall tropical", "prairie wildflowers",
-            "savanna landscape", "desert dunes", "canyon landscape",
-            "lake reflection nature", "spring blossoms landscape", "autumn foliage scenery",
-        ]),
-        ("space galaxy", vec![
-            "space galaxy", "nebula stars", "milky way night sky",
-            "planet surface", "solar system", "aurora borealis sky",
-            "cosmos deep space", "starfield universe", "supernova explosion",
-            "astronaut space", "space station orbit", "moon surface craters",
-        ]),
-        ("architecture", vec![
-            "architecture building", "modern architecture", "gothic cathedral",
-            "skyscraper cityscape", "ancient ruins", "japanese temple",
-            "brutalist architecture", "art deco building", "bridge engineering",
-            "interior design luxury", "mosque architecture", "castle medieval",
-        ]),
-        ("abstract", vec![
-            "abstract colorful", "geometric patterns", "fractal art",
-            "abstract gradient", "minimalist abstract", "liquid abstract",
-            "abstract smoke", "neon abstract", "abstract texture",
-            "abstract waves", "marble texture abstract", "abstract light trails",
-        ]),
-        ("mountains", vec![
-            "mountains landscape", "snowy mountain peaks", "mountain lake alpine",
-            "himalaya mountains", "volcano landscape", "mountain forest fog",
-            "rocky mountains", "mountain sunset", "dolomites italy",
-            "mountain trail hiking", "mountain clouds aerial", "fjord mountains norway",
-        ]),
-        ("art", vec![
-            "renaissance painting", "oil painting classic", "impressionist art",
-            "baroque art painting", "watercolor painting", "surrealist art",
-            "art nouveau illustration", "classical sculpture", "fresco painting",
-            "romantic era painting", "ukiyo-e japanese art", "mosaic art ancient",
-        ]),
-        ("animaux", vec![
-            "wildlife animal", "lion portrait", "eagle bird flight",
-            "underwater fish coral", "wolf forest", "elephant savanna",
-            "butterfly macro", "horse running", "owl night bird",
-            "tiger jungle", "bear wilderness", "fox nature wildlife",
-        ]),
-        ("ocean", vec![
-            "ocean waves", "underwater coral reef", "deep sea creatures",
-            "tropical beach turquoise", "ocean aerial view", "whale underwater",
-            "surfing big wave", "jellyfish underwater", "shipwreck diving",
-            "ocean sunset horizon", "manta ray underwater", "arctic ice ocean",
-        ]),
-        ("city", vec![
-            "city skyline night", "neon city street", "tokyo night city",
-            "new york skyline", "cyberpunk city", "rainy city street",
-            "city aerial view", "hong kong cityscape", "city traffic lights",
-            "dubai skyline", "paris city night", "urban street photography",
-        ]),
-        ("forest", vec![
-            "dark forest fog", "enchanted forest", "bamboo forest",
-            "autumn forest path", "tropical rainforest", "forest sunlight rays",
-            "redwood giant trees", "forest snow winter", "mossy forest creek",
-            "birch forest white", "forest aerial drone", "jungle dense vegetation",
-        ]),
-        ("macro", vec![
-            "macro water drops", "macro insect eyes", "macro flower petals",
-            "snowflake macro crystal", "macro spider web dew", "macro feather detail",
-            "macro leaf veins", "macro bubbles", "macro rust texture",
-            "macro ice crystals", "macro dandelion seeds", "macro gemstone mineral",
-        ]),
-        ("weather", vec![
-            "lightning storm", "aurora borealis", "tornado storm",
-            "dramatic clouds sky", "rainbow landscape", "blizzard snow storm",
-            "fog mist morning", "sandstorm desert", "sunset dramatic sky",
-            "thunder dark clouds", "ice storm frozen", "monsoon rain tropical",
-        ]),
-        ("vehicles", vec![
-            "supercar sports car", "motorcycle road", "vintage classic car",
-            "fighter jet aircraft", "sailboat ocean", "train landscape scenic",
-            "helicopter aerial", "racing car track", "spaceship concept",
-            "submarine underwater", "hot air balloon", "off road 4x4 adventure",
-        ]),
-        ("fantasy", vec![
-            "fantasy landscape castle", "dragon fantasy art", "fantasy forest magical",
-            "concept art sci-fi", "fantasy underwater city", "steampunk illustration",
-            "dark fantasy artwork", "celestial fantasy art", "mythical creatures art",
-            "enchanted kingdom", "fantasy warrior artwork", "alien planet landscape",
-        ]),
-        ("pop culture", vec![
-            "anime wallpaper", "anime scenery", "manga art style",
-            "video game screenshot", "retro gaming pixel art", "pop art colorful",
-            "synthwave retrowave", "vaporwave aesthetic", "comic book art",
-            "cyberpunk anime", "studio ghibli style", "neon retro 80s",
-        ]),
-    ];
+async fn download_image(client: &Client, img: &Image, path: &Path) -> Result<()> {
+    let resp = client
+        .get(&img.url)
+        .send()
+        .await
+        .map_err(reqwest::Error::without_url)?;
+    if !resp.status().is_success() {
+        anyhow::bail!("HTTP {}", resp.status());
+    }
+    let bytes = resp.bytes().await.map_err(reqwest::Error::without_url)?;
+    if img.resize_locally {
+        let fitted = fit_to_size(&bytes, img.width, img.height)?;
+        tokio::fs::write(path, fitted).await?;
+    } else {
+        tokio::fs::write(path, &bytes).await?;
+    }
+    Ok(())
 }
 
-// -----------------------------------------------------------------------------
-// Core download logic
-// -----------------------------------------------------------------------------
-fn run_download(
-    log_tx: mpsc::Sender<String>,
+struct Job {
+    queries: Vec<String>,
+    keys: Vec<(Source, String)>,
+    filter: SizeFilter,
     output_dir: PathBuf,
-    log_file: PathBuf,
-) {
-    let rt = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
-        .expect("tokio runtime");
+    cancel: Arc<AtomicBool>,
+}
 
-    rt.block_on(async move {
-        let client = match Client::builder()
-            .timeout(Duration::from_secs(30))
-            .build()
-        {
-            Ok(c) => c,
-            Err(e) => {
-                let _ = log_tx.send(format!("❌ HTTP client error: {}", e));
-                return;
-            }
-        };
+async fn download_job(client: &Client, job: Job, log: &dyn Fn(String)) -> Result<()> {
+    create_dir_all(&job.output_dir).await?;
+    let log_file = job.output_dir.join("downloaded.txt");
+    let mut already = load_log(&log_file).await?;
+    let mut keys = job.keys;
+    let mut total = 0usize;
 
-        let already = match load_log(&log_file).await {
-            Ok(a) => a,
-            Err(e) => {
-                let _ = log_tx.send(format!("❌ Log read error: {}", e));
-                return;
-            }
-        };
+    for (index, query) in job.queries.iter().enumerate() {
+        if job.cancel.load(Ordering::Relaxed) {
+            log("⏹ Stopped".to_string());
+            break;
+        }
+        if keys.is_empty() {
+            log("❌ No usable source left, stopping".to_string());
+            break;
+        }
+        log(format!("[{}/{}] Searching: {}", index + 1, job.queries.len(), query));
 
-        let mut rng = rand::rng();
-        let masters: Vec<&str> = THEMES
-            .sample(&mut rng, MASTER_THEMES)
-            .map(|(name, _)| *name)
-            .collect();
-
-        let _ = log_tx.send(format!("🎲 Selected themes: {}", masters.join(", ")));
-
-        let mut total = 0usize;
-
-        for master in &masters {
-            let subs = THEMES
-                .iter()
-                .find(|(name, _)| name == master)
-                .map(|(_, subs)| subs)
-                .unwrap();
-            let picked: Vec<&str> = subs
-                .sample(&mut rng, SUB_PER_THEME)
-                .copied()
-                .collect();
-
-            let _ = log_tx.send(format!(
-                "─── 🎨 {} — {}",
-                master.to_uppercase(),
-                picked.join(", ")
-            ));
-
-            for sub in picked {
-                match download_all(
-                    &client,
-                    sub,
-                    50,
-                    &already,
-                    &log_tx,
-                    &output_dir,
-                    &log_file,
-                )
-                .await
-                {
-                    Ok(n) => total += n,
-                    Err(e) => {
-                        let _ = log_tx.send(format!("❌ Error on '{}': {}", sub, e));
+        let mut images = Vec::new();
+        let mut blocked = Vec::new();
+        for (source, key) in &keys {
+            match search(client, *source, query, key, &job.filter).await {
+                Ok((found, scanned)) => {
+                    log(format!(
+                        "  [{}] {} valid images / {} results",
+                        source.name(),
+                        found.len(),
+                        scanned
+                    ));
+                    images.extend(found);
+                }
+                Err(e) => {
+                    log(format!("  ❌ [{}] {}", source.name(), e));
+                    if blocks_source(&e) {
+                        log(format!("  [{}] disabled for the rest of this run", source.name()));
+                        blocked.push(*source);
                     }
                 }
             }
         }
+        keys.retain(|(source, _)| !blocked.contains(source));
 
-        let _ = log_tx.send(format!(
-            "🎉 Done! {} new wallpapers total — {}",
-            total,
-            output_dir.display()
-        ));
-    });
+        let mut seen = HashSet::new();
+        images.retain(|img| !already.contains(&img.id) && seen.insert(img.id.clone()));
+        log(format!("  {} new images to download", images.len()));
+        if images.is_empty() {
+            continue;
+        }
+
+        let folder = job.output_dir.join(folder_name(query));
+        create_dir_all(&folder).await?;
+        let mut downloaded = 0;
+        for img in &images {
+            if job.cancel.load(Ordering::Relaxed) {
+                break;
+            }
+            let size = format!("{}x{}", img.width, img.height);
+            let path = folder.join(format!("{}_{}.jpg", img.id, size));
+            match download_image(client, img, &path).await {
+                Ok(()) => {
+                    save_log(&log_file, &img.id).await?;
+                    already.insert(img.id.clone());
+                    downloaded += 1;
+                    log(format!("  ✅ [{}/{}] {} — {}", downloaded, images.len(), size, img.id));
+                }
+                Err(e) => log(format!("  ⚠️ {} — {}", img.id, e)),
+            }
+            sleep(Duration::from_millis(100)).await;
+        }
+        total += downloaded;
+        log(format!("  {} new wallpapers in '{}'", downloaded, folder.display()));
+    }
+
+    log(format!(
+        "🎉 Done! {} new wallpapers total — {}",
+        total,
+        job.output_dir.display()
+    ));
+    Ok(())
+}
+
+fn run_download(log_tx: mpsc::Sender<String>, job: Job, ctx: egui::Context) {
+    let log = move |msg: String| {
+        let _ = log_tx.send(msg);
+        ctx.request_repaint();
+    };
+    let result = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .map_err(anyhow::Error::from)
+        .and_then(|rt| {
+            rt.block_on(async {
+                let client = Client::builder().timeout(Duration::from_secs(60)).build()?;
+                download_job(&client, job, &log).await
+            })
+        });
+    if let Err(e) = result {
+        log(format!("❌ {}", e));
+    }
 }
 
 // -----------------------------------------------------------------------------
-// GUI — helper: charger un PNG embarqué en TextureHandle
+// GUI helpers
 // -----------------------------------------------------------------------------
 fn load_texture(ctx: &egui::Context, name: &str, bytes: &[u8]) -> egui::TextureHandle {
     let image = image::load_from_memory(bytes)
@@ -613,76 +754,122 @@ fn load_texture(ctx: &egui::Context, name: &str, bytes: &[u8]) -> egui::TextureH
     ctx.load_texture(name, color_image, egui::TextureOptions::LINEAR)
 }
 
+fn path_row(
+    ui: &mut egui::Ui,
+    value: &mut String,
+    hint: &str,
+    enabled: bool,
+) -> (egui::Response, bool) {
+    ui.horizontal(|ui| {
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            let browse = ui.add_enabled(enabled, egui::Button::new("Browse…")).clicked();
+            let edit = ui.add(
+                egui::TextEdit::singleline(value)
+                    .hint_text(hint)
+                    .desired_width(f32::INFINITY),
+            );
+            (edit, browse)
+        })
+        .inner
+    })
+    .inner
+}
+
 // -----------------------------------------------------------------------------
-// Config JSON — persistance portable (à côté de l'exe)
+// Portable JSON files, next to the executable
 // -----------------------------------------------------------------------------
 #[derive(Serialize, Deserialize, Default)]
 struct AppConfig {
     output_dir: Option<String>,
     env_path: Option<String>,
+    #[serde(default)]
+    sizes: Sizes,
 }
 
-fn config_path() -> PathBuf {
+fn config_dir() -> PathBuf {
     env::current_exe()
         .ok()
-        .and_then(|p| p.parent().map(|d| d.join("oxywall_config").join("config.json")))
-        .unwrap_or_else(|| PathBuf::from("oxywall_config").join("config.json"))
+        .and_then(|p| p.parent().map(|d| d.join("oxywall_config")))
+        .unwrap_or_else(|| PathBuf::from("oxywall_config"))
+}
+
+fn write_json<T: Serialize>(name: &str, value: &T) -> Result<()> {
+    let dir = config_dir();
+    std::fs::create_dir_all(&dir)?;
+    std::fs::write(dir.join(name), serde_json::to_string_pretty(value)?)?;
+    Ok(())
 }
 
 fn load_config() -> AppConfig {
-    let path = config_path();
-    if !path.exists() {
-        return AppConfig::default();
-    }
-    std::fs::read_to_string(&path)
+    std::fs::read_to_string(config_dir().join("config.json"))
         .ok()
         .and_then(|s| serde_json::from_str(&s).ok())
         .unwrap_or_default()
 }
 
-fn save_config(cfg: &AppConfig) {
-    let path = config_path();
-    if let Some(dir) = path.parent() {
-        let _ = std::fs::create_dir_all(dir);
-    }
-    if let Ok(json) = serde_json::to_string_pretty(cfg) {
-        let _ = std::fs::write(path, json);
+fn load_themes() -> (Vec<Theme>, Option<String>) {
+    let path = config_dir().join("themes.json");
+    let Ok(content) = std::fs::read_to_string(&path) else {
+        return (default_themes(), None);
+    };
+    match serde_json::from_str(content.trim_start_matches('\u{feff}')) {
+        Ok(themes) => (themes, None),
+        Err(e) => {
+            let backup = path.with_file_name("themes.invalid.json");
+            let _ = std::fs::copy(&path, &backup);
+            let message = format!(
+                "❌ themes.json is invalid ({}). Default themes loaded, copy kept in {}",
+                e,
+                backup.display()
+            );
+            (default_themes(), Some(message))
+        }
     }
 }
 
 // -----------------------------------------------------------------------------
-// GUI — état du dialog en cours (non-bloquant)
+// GUI state
 // -----------------------------------------------------------------------------
-enum DialogPending {
-    None,
-    EnvFile(std::sync::Arc<std::sync::Mutex<Option<Option<PathBuf>>>>),
-    OutputDir(std::sync::Arc<std::sync::Mutex<Option<Option<PathBuf>>>>),
-    SaveEnv(std::sync::Arc<std::sync::Mutex<Option<Option<PathBuf>>>>),
+#[derive(Clone, Copy, PartialEq)]
+enum Tab {
+    Download,
+    Themes,
 }
 
-// -----------------------------------------------------------------------------
-// GUI — App state
-// -----------------------------------------------------------------------------
+#[derive(Clone, Copy)]
+enum DialogKind {
+    EnvFile,
+    OutputDir,
+    SaveEnv,
+}
+
+struct Dialog {
+    kind: DialogKind,
+    result: Arc<Mutex<Option<Option<PathBuf>>>>,
+}
+
 struct OxywallApp {
-    // Theme
     dark_mode: bool,
     tex_dark: egui::TextureHandle,
     tex_light: egui::TextureHandle,
+    tab: Tab,
 
-    // API keys
     pexels_key: String,
     unsplash_key: String,
     pixabay_key: String,
 
-    // Paths
-    env_path: String,       // chemin du .env affiché
-    output_dir: String,     // dossier de destination
+    env_path: String,
+    output_dir: String,
+    sizes: Sizes,
 
-    // Dialog state
-    dialog_pending: DialogPending,
+    themes: Vec<Theme>,
+    new_theme: String,
+    new_subs: HashMap<String, String>,
 
-    // Download state
+    dialog: Option<Dialog>,
+
     is_running: bool,
+    cancel: Arc<AtomicBool>,
     log_lines: Vec<String>,
     log_rx: Option<mpsc::Receiver<String>>,
 }
@@ -692,163 +879,60 @@ impl OxywallApp {
         let ctx = &cc.egui_ctx;
         ctx.set_visuals(egui::Visuals::dark());
 
-        let tex_dark = load_texture(ctx, "logo_dark", LOGO_DARK);
-        let tex_light = load_texture(ctx, "logo_light", LOGO_LIGHT);
-
-        // Dossier par défaut : à côté de l'exe
         let default_output = env::current_exe()
             .ok()
             .and_then(|p| p.parent().map(|d| d.join("wallpapers")))
             .unwrap_or_else(|| PathBuf::from("wallpapers"));
 
-        // Charger la config persistée
         let cfg = load_config();
-        let output_dir = cfg
-            .output_dir
-            .unwrap_or_else(|| default_output.to_string_lossy().into_owned());
-        let env_path = cfg.env_path.unwrap_or_default();
+        let (themes, themes_error) = load_themes();
 
-        // Pré-remplir les clés : d'abord depuis le .env sauvegardé, sinon depuis l'env process
-        let mut pexels_key = env::var("PEXELS_API_KEY").unwrap_or_default();
-        let mut unsplash_key = env::var("UNSPLASH_API_KEY").unwrap_or_default();
-        let mut pixabay_key = env::var("PIXABAY_API_KEY").unwrap_or_default();
-
-        if !env_path.is_empty() {
-            let p = Path::new(&env_path);
-            if p.exists() {
-                if let Ok(content) = std::fs::read_to_string(p) {
-                    for line in content.lines() {
-                        let line = line.trim();
-                        if line.starts_with('#') || line.is_empty() { continue; }
-                        if let Some((key, val)) = line.split_once('=') {
-                            let val = val.trim().trim_matches('"').trim_matches('\'').trim();
-                            match key.trim() {
-                                "PEXELS_API_KEY"   => pexels_key   = val.to_string(),
-                                "UNSPLASH_API_KEY" => unsplash_key = val.to_string(),
-                                "PIXABAY_API_KEY"  => pixabay_key  = val.to_string(),
-                                _ => {}
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        Self {
+        let mut app = Self {
             dark_mode: true,
-            tex_dark,
-            tex_light,
-            pexels_key,
-            unsplash_key,
-            pixabay_key,
-            env_path,
-            output_dir,
-            dialog_pending: DialogPending::None,
+            tex_dark: load_texture(ctx, "logo_dark", LOGO_DARK),
+            tex_light: load_texture(ctx, "logo_light", LOGO_LIGHT),
+            tab: Tab::Download,
+            pexels_key: env::var("PEXELS_API_KEY").unwrap_or_default(),
+            unsplash_key: env::var("UNSPLASH_API_KEY").unwrap_or_default(),
+            pixabay_key: env::var("PIXABAY_API_KEY").unwrap_or_default(),
+            env_path: String::new(),
+            output_dir: cfg
+                .output_dir
+                .unwrap_or_else(|| default_output.to_string_lossy().into_owned()),
+            sizes: cfg.sizes,
+            themes,
+            new_theme: String::new(),
+            new_subs: HashMap::new(),
+            dialog: None,
             is_running: false,
-            log_lines: Vec::new(),
+            cancel: Arc::new(AtomicBool::new(false)),
+            log_lines: themes_error.into_iter().collect(),
             log_rx: None,
+        };
+
+        if let Some(path) = cfg.env_path {
+            app.load_env_file(Path::new(&path));
         }
+        app
     }
 
-    /// Charge un fichier .env et met à jour les champs de clés.
     fn load_env_file(&mut self, path: &Path) {
         self.env_path = path.to_string_lossy().into_owned();
-        if let Ok(content) = std::fs::read_to_string(path) {
-            for line in content.lines() {
-                let line = line.trim();
-                if line.starts_with('#') || line.is_empty() {
-                    continue;
-                }
-                if let Some((key, val)) = line.split_once('=') {
-                    let val = val.trim().trim_matches('"').trim_matches('\'').trim();
-                    match key.trim() {
-                        "PEXELS_API_KEY" => self.pexels_key = val.to_string(),
-                        "UNSPLASH_API_KEY" => self.unsplash_key = val.to_string(),
-                        "PIXABAY_API_KEY" => self.pixabay_key = val.to_string(),
-                        _ => {}
-                    }
-                }
+        let Ok(content) = std::fs::read_to_string(path) else { return };
+        for line in content.trim_start_matches('\u{feff}').lines() {
+            let line = line.trim();
+            if line.starts_with('#') {
+                continue;
+            }
+            let Some((key, val)) = line.split_once('=') else { continue };
+            let val = val.trim().trim_matches('"').trim_matches('\'').trim().to_string();
+            match key.trim() {
+                "PEXELS_API_KEY" => self.pexels_key = val,
+                "UNSPLASH_API_KEY" => self.unsplash_key = val,
+                "PIXABAY_API_KEY" => self.pixabay_key = val,
+                _ => {}
             }
         }
-    }
-
-    fn start_download(&mut self, ctx: &egui::Context) {
-        // Injecter les clés dans l'env pour les fonctions async
-        unsafe {
-            env::set_var("PEXELS_API_KEY", &self.pexels_key);
-            env::set_var("UNSPLASH_API_KEY", &self.unsplash_key);
-            env::set_var("PIXABAY_API_KEY", &self.pixabay_key);
-        }
-
-        let output_dir = PathBuf::from(&self.output_dir);
-        let log_file = output_dir.join("downloaded.txt");
-
-        let (tx, rx) = mpsc::channel::<String>();
-        self.log_rx = Some(rx);
-        self.is_running = true;
-        self.log_lines.clear();
-        self.log_lines.push(format!(
-            "Output dir: {}",
-            output_dir.display()
-        ));
-
-        let ctx_clone = ctx.clone();
-        std::thread::spawn(move || {
-            run_download(tx, output_dir, log_file);
-            ctx_clone.request_repaint();
-        });
-    }
-
-    /// Lance un dialog natif dans un thread séparé et stocke le résultat
-    /// dans un Arc<Mutex<Option<Option<PathBuf>>>> partagé.
-    ///  - None         = dialog encore ouvert
-    ///  - Some(None)   = annulé
-    ///  - Some(Some(p))= chemin choisi
-    fn open_env_dialog(&mut self, ctx: &egui::Context) {
-        let result: std::sync::Arc<std::sync::Mutex<Option<Option<PathBuf>>>> =
-            std::sync::Arc::new(std::sync::Mutex::new(None));
-        let result_clone = result.clone();
-        let ctx_clone = ctx.clone();
-        std::thread::spawn(move || {
-            let picked = rfd::FileDialog::new()
-                .add_filter("Env file", &["env", "txt"])
-                .set_title("Open .env file")
-                .pick_file();
-            *result_clone.lock().unwrap() = Some(picked);
-            ctx_clone.request_repaint();
-        });
-        self.dialog_pending = DialogPending::EnvFile(result);
-    }
-
-    fn open_output_dir_dialog(&mut self, ctx: &egui::Context) {
-        let result: std::sync::Arc<std::sync::Mutex<Option<Option<PathBuf>>>> =
-            std::sync::Arc::new(std::sync::Mutex::new(None));
-        let result_clone = result.clone();
-        let ctx_clone = ctx.clone();
-        std::thread::spawn(move || {
-            let picked = rfd::FileDialog::new()
-                .set_title("Choose wallpaper output folder")
-                .pick_folder();
-            *result_clone.lock().unwrap() = Some(picked);
-            ctx_clone.request_repaint();
-        });
-        self.dialog_pending = DialogPending::OutputDir(result);
-    }
-
-    fn open_save_env_dialog(&mut self, ctx: &egui::Context) {
-        let result: std::sync::Arc<std::sync::Mutex<Option<Option<PathBuf>>>> =
-            std::sync::Arc::new(std::sync::Mutex::new(None));
-        let result_clone = result.clone();
-        let ctx_clone = ctx.clone();
-        std::thread::spawn(move || {
-            let picked = rfd::FileDialog::new()
-                .set_title("Save .env file")
-                .set_file_name(".env")
-                .save_file();
-            *result_clone.lock().unwrap() = Some(picked);
-            ctx_clone.request_repaint();
-        });
-        self.dialog_pending = DialogPending::SaveEnv(result);
     }
 
     fn write_env_file(&mut self, path: &Path) {
@@ -865,57 +949,344 @@ impl OxywallApp {
         }
     }
 
-    fn persist_config(&self) {
-        save_config(&AppConfig {
+    fn persist_config(&mut self) {
+        let config = AppConfig {
             output_dir: Some(self.output_dir.clone()),
-            env_path: if self.env_path.is_empty() {
-                None
-            } else {
-                Some(self.env_path.clone())
-            },
-        });
+            env_path: (!self.env_path.is_empty()).then(|| self.env_path.clone()),
+            sizes: self.sizes.clone(),
+        };
+        if let Err(e) = write_json("config.json", &config) {
+            self.log_lines.push(format!("❌ Failed to save config.json: {}", e));
+        }
     }
 
-    /// Appeler chaque frame pour récupérer le résultat d'un dialog en cours.
-    fn poll_dialog(&mut self) {
-        let resolved = match &self.dialog_pending {
-            DialogPending::None => return,
-            DialogPending::EnvFile(arc) => {
-                let guard = arc.lock().unwrap();
-                guard.clone().map(|r| ("env", r))
-            }
-            DialogPending::OutputDir(arc) => {
-                let guard = arc.lock().unwrap();
-                guard.clone().map(|r| ("outdir", r))
-            }
-            DialogPending::SaveEnv(arc) => {
-                let guard = arc.lock().unwrap();
-                guard.clone().map(|r| ("saveenv", r))
-            }
+    fn persist_themes(&mut self) {
+        if let Err(e) = write_json("themes.json", &self.themes) {
+            self.log_lines.push(format!("❌ Failed to save themes.json: {}", e));
+        }
+    }
+
+    fn keys(&self) -> Vec<(Source, String)> {
+        [
+            (Source::Pexels, &self.pexels_key),
+            (Source::Unsplash, &self.unsplash_key),
+            (Source::Pixabay, &self.pixabay_key),
+        ]
+        .into_iter()
+        .map(|(source, key)| (source, key.trim().to_string()))
+        .filter(|(_, key)| !key.is_empty())
+        .collect()
+    }
+
+    fn start_download(&mut self, ctx: &egui::Context) {
+        self.persist_config();
+        self.cancel = Arc::new(AtomicBool::new(false));
+        let job = Job {
+            queries: selected_queries(&self.themes),
+            keys: self.keys(),
+            filter: SizeFilter {
+                targets: self.sizes.targets(),
+                exact_only: self.sizes.exact_only,
+            },
+            output_dir: PathBuf::from(&self.output_dir),
+            cancel: self.cancel.clone(),
         };
 
-        if let Some((kind, maybe_path)) = resolved {
-            match kind {
-                "env" => {
-                    if let Some(path) = maybe_path {
-                        self.load_env_file(&path);
-                        self.persist_config();
-                    }
+        let (tx, rx) = mpsc::channel::<String>();
+        self.log_rx = Some(rx);
+        self.is_running = true;
+        self.log_lines.clear();
+        self.log_lines.push(format!("Output dir: {}", self.output_dir));
+
+        let ctx = ctx.clone();
+        std::thread::spawn(move || run_download(tx, job, ctx));
+    }
+
+    fn drain_log(&mut self) {
+        let Some(rx) = &self.log_rx else { return };
+        loop {
+            match rx.try_recv() {
+                Ok(msg) => self.log_lines.push(msg),
+                Err(mpsc::TryRecvError::Empty) => break,
+                Err(mpsc::TryRecvError::Disconnected) => {
+                    self.is_running = false;
+                    self.log_rx = None;
+                    break;
                 }
-                "outdir" => {
-                    if let Some(path) = maybe_path {
-                        self.output_dir = path.to_string_lossy().into_owned();
-                        self.persist_config();
-                    }
-                }
-                "saveenv" => {
-                    if let Some(path) = maybe_path {
-                        self.write_env_file(&path);
-                    }
-                }
-                _ => {}
             }
-            self.dialog_pending = DialogPending::None;
+        }
+    }
+
+    fn open_dialog(&mut self, kind: DialogKind, ctx: &egui::Context) {
+        let result = Arc::new(Mutex::new(None));
+        let result_clone = result.clone();
+        let ctx = ctx.clone();
+        std::thread::spawn(move || {
+            let dialog = rfd::FileDialog::new();
+            let picked = match kind {
+                DialogKind::EnvFile => dialog
+                    .add_filter("Env file", &["env", "txt"])
+                    .set_title("Open .env file")
+                    .pick_file(),
+                DialogKind::OutputDir => dialog
+                    .set_title("Choose wallpaper output folder")
+                    .pick_folder(),
+                DialogKind::SaveEnv => dialog
+                    .set_title("Save .env file")
+                    .set_file_name(".env")
+                    .save_file(),
+            };
+            *result_clone.lock().unwrap() = Some(picked);
+            ctx.request_repaint();
+        });
+        self.dialog = Some(Dialog { kind, result });
+    }
+
+    fn poll_dialog(&mut self) {
+        let Some(dialog) = &self.dialog else { return };
+        let Some(picked) = dialog.result.lock().unwrap().clone() else { return };
+        let kind = dialog.kind;
+        self.dialog = None;
+        let Some(path) = picked else { return };
+        match kind {
+            DialogKind::EnvFile => {
+                self.load_env_file(&path);
+                self.persist_config();
+            }
+            DialogKind::OutputDir => {
+                self.output_dir = path.to_string_lossy().into_owned();
+                self.persist_config();
+            }
+            DialogKind::SaveEnv => self.write_env_file(&path),
+        }
+    }
+
+    fn download_tab(&mut self, ui: &mut egui::Ui) {
+        let ctx = ui.ctx().clone();
+        let idle = self.dialog.is_none();
+
+        ui.group(|ui| {
+            ui.label(egui::RichText::new("Environment file (.env)").strong());
+            let (_, browse) = path_row(ui, &mut self.env_path, "Path to .env file (optional)", idle);
+            if browse {
+                self.open_dialog(DialogKind::EnvFile, &ctx);
+            }
+        });
+
+        ui.group(|ui| {
+            ui.set_width(ui.available_width());
+            ui.label(egui::RichText::new("API Keys").strong());
+            egui::Grid::new("api_keys_grid")
+                .num_columns(3)
+                .spacing([8.0, 6.0])
+                .show(ui, |ui| {
+                    for (label, hint, key) in [
+                        ("Pexels", "PEXELS_API_KEY", &mut self.pexels_key),
+                        ("Unsplash", "UNSPLASH_API_KEY", &mut self.unsplash_key),
+                        ("Pixabay", "PIXABAY_API_KEY", &mut self.pixabay_key),
+                    ] {
+                        ui.label(label);
+                        ui.add_sized(
+                            [280.0, 20.0],
+                            egui::TextEdit::singleline(key).hint_text(hint).password(true),
+                        );
+                        if ui.button("📋 Copy").clicked() {
+                            ui.ctx().copy_text(key.clone());
+                        }
+                        ui.end_row();
+                    }
+                });
+            if !self.keys().is_empty() {
+                let label = if self.env_path.is_empty() { "💾 Save .env…" } else { "💾 Update .env…" };
+                if ui.add_enabled(idle, egui::Button::new(label)).clicked() {
+                    self.open_dialog(DialogKind::SaveEnv, &ctx);
+                }
+            }
+        });
+
+        ui.group(|ui| {
+            ui.label(egui::RichText::new("Output folder").strong());
+            let (edit, browse) = path_row(ui, &mut self.output_dir, "Wallpaper output directory", idle);
+            if edit.lost_focus() {
+                self.persist_config();
+            }
+            if browse {
+                self.open_dialog(DialogKind::OutputDir, &ctx);
+            }
+        });
+
+        ui.group(|ui| {
+            ui.set_width(ui.available_width());
+            ui.label(egui::RichText::new("Sizes").strong());
+            let mut changed = false;
+            ui.horizontal_wrapped(|ui| {
+                changed |= ui.checkbox(&mut self.sizes.full_hd, "1920×1080").changed();
+                changed |= ui.checkbox(&mut self.sizes.qhd, "2560×1440").changed();
+                changed |= ui.checkbox(&mut self.sizes.uhd, "3840×2160").changed();
+            });
+            ui.horizontal(|ui| {
+                changed |= ui.checkbox(&mut self.sizes.custom, "Custom").changed();
+                ui.add_enabled_ui(self.sizes.custom, |ui| {
+                    changed |= ui
+                        .add(egui::DragValue::new(&mut self.sizes.custom_width).range(320..=15360))
+                        .changed();
+                    ui.label("×");
+                    changed |= ui
+                        .add(egui::DragValue::new(&mut self.sizes.custom_height).range(320..=15360))
+                        .changed();
+                });
+            });
+            changed |= ui
+                .checkbox(&mut self.sizes.exact_only, "Only originals with this exact size (no crop or resize)")
+                .changed();
+            if changed {
+                self.persist_config();
+            }
+        });
+
+        let selected = selected_queries(&self.themes).len();
+        let problem = if selected == 0 {
+            Some("Check at least one sub-theme in the Themes tab")
+        } else if self.sizes.targets().is_empty() {
+            Some("Check at least one size")
+        } else if self.keys().is_empty() {
+            Some("Enter at least one API key")
+        } else {
+            None
+        };
+
+        ui.horizontal(|ui| {
+            let label = if self.is_running { "⏳ Running…" } else { "⬇ Get" };
+            let button = egui::Button::new(egui::RichText::new(label).size(16.0));
+            if ui.add_enabled(!self.is_running && problem.is_none(), button).clicked() {
+                self.start_download(&ctx);
+            }
+            if self.is_running {
+                if ui.button("⏹ Stop").clicked() {
+                    self.cancel.store(true, Ordering::Relaxed);
+                }
+                ui.spinner();
+            }
+            match problem {
+                Some(text) => ui.label(text),
+                None => ui.label(format!(
+                    "{} sub-themes, up to {} search requests per source",
+                    selected,
+                    selected * MAX_PAGES as usize
+                )),
+            };
+        });
+
+        ui.separator();
+
+        egui::ScrollArea::vertical()
+            .auto_shrink([false; 2])
+            .stick_to_bottom(true)
+            .show(ui, |ui| {
+                let text = self.log_lines.join("\n");
+                ui.add(
+                    egui::TextEdit::multiline(&mut text.as_str())
+                        .font(egui::FontId::monospace(12.0))
+                        .desired_width(f32::INFINITY),
+                );
+            });
+    }
+
+    fn themes_tab(&mut self, ui: &mut egui::Ui) {
+        let mut changed = false;
+
+        ui.horizontal_wrapped(|ui| {
+            if ui.button("Check all").clicked() {
+                self.themes.iter_mut().flat_map(|t| &mut t.subs).for_each(|s| s.enabled = true);
+                changed = true;
+            }
+            if ui.button("Uncheck all").clicked() {
+                self.themes.iter_mut().flat_map(|t| &mut t.subs).for_each(|s| s.enabled = false);
+                changed = true;
+            }
+            if ui.button("Restore default themes").clicked() {
+                restore_defaults(&mut self.themes);
+                changed = true;
+            }
+            ui.label(format!("{} sub-themes checked", selected_queries(&self.themes).len()));
+        });
+
+        ui.horizontal(|ui| {
+            let edit = ui.add(
+                egui::TextEdit::singleline(&mut self.new_theme)
+                    .hint_text("New theme")
+                    .char_limit(MAX_QUERY_LEN),
+            );
+            let enter = edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+            if (ui.button("➕ Add theme").clicked() || enter)
+                && add_theme(&mut self.themes, &self.new_theme)
+            {
+                self.new_theme.clear();
+                changed = true;
+            }
+        });
+
+        ui.separator();
+
+        let mut delete_theme = None;
+        egui::ScrollArea::vertical()
+            .auto_shrink([false; 2])
+            .show(ui, |ui| {
+                for (index, theme) in self.themes.iter_mut().enumerate() {
+                    let id = ui.make_persistent_id(("theme", theme.name.as_str()));
+                    egui::collapsing_header::CollapsingState::load_with_default_open(ui.ctx(), id, false)
+                        .show_header(ui, |ui| {
+                            let checked = theme.subs.iter().filter(|s| s.enabled).count();
+                            let mut all = checked > 0 && checked == theme.subs.len();
+                            let label = format!("{} ({}/{})", theme.name, checked, theme.subs.len());
+                            let checkbox = egui::Checkbox::new(&mut all, label)
+                                .indeterminate(checked > 0 && checked < theme.subs.len());
+                            if ui.add(checkbox).changed() {
+                                theme.subs.iter_mut().for_each(|s| s.enabled = all);
+                                changed = true;
+                            }
+                        })
+                        .body(|ui| {
+                            let mut delete_sub = None;
+                            for (sub_index, sub) in theme.subs.iter_mut().enumerate() {
+                                ui.horizontal(|ui| {
+                                    if ui.small_button("✖").on_hover_text("Delete sub-theme").clicked() {
+                                        delete_sub = Some(sub_index);
+                                    }
+                                    changed |= ui.checkbox(&mut sub.enabled, sub.name.as_str()).changed();
+                                });
+                            }
+                            if let Some(i) = delete_sub {
+                                theme.subs.remove(i);
+                                changed = true;
+                            }
+                            ui.horizontal(|ui| {
+                                let input = self.new_subs.entry(theme.name.clone()).or_default();
+                                let edit = ui.add(
+                                    egui::TextEdit::singleline(input)
+                                        .hint_text("New sub-theme (search words)")
+                                        .char_limit(MAX_QUERY_LEN),
+                                );
+                                let enter = edit.lost_focus()
+                                    && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                                if (ui.button("➕ Add").clicked() || enter) && add_sub(theme, input) {
+                                    input.clear();
+                                    changed = true;
+                                }
+                            });
+                            if ui.button("🗑 Delete theme").clicked() {
+                                delete_theme = Some(index);
+                            }
+                        });
+                }
+            });
+
+        if let Some(i) = delete_theme {
+            self.themes.remove(i);
+            changed = true;
+        }
+        if changed {
+            self.persist_themes();
         }
     }
 }
@@ -923,24 +1294,9 @@ impl OxywallApp {
 impl eframe::App for OxywallApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
-
-        // Récupérer le résultat des dialogs non-bloquants
         self.poll_dialog();
+        self.drain_log();
 
-        // Drainer le channel de logs
-        if let Some(rx) = &self.log_rx {
-            while let Ok(msg) = rx.try_recv() {
-                if msg.starts_with("🎉") {
-                    self.is_running = false;
-                }
-                self.log_lines.push(msg);
-            }
-        }
-        if self.is_running {
-            ctx.request_repaint_after(std::time::Duration::from_millis(150));
-        }
-
-        // ── Header ──────────────────────────────────────────────────────────
         egui::Panel::top("header")
             .min_size(72.0)
             .show(ui, |ui| {
@@ -948,20 +1304,17 @@ impl eframe::App for OxywallApp {
                 ui.horizontal(|ui| {
                     let tex = if self.dark_mode { &self.tex_dark } else { &self.tex_light };
                     let logo_h = 52.0;
-                    let aspect = tex.size_vec2().x / tex.size_vec2().y;
+                    let aspect = tex.resolution_vec2().x / tex.resolution_vec2().y;
                     ui.add(
                         egui::Image::new(tex)
                             .fit_to_exact_size(egui::vec2(logo_h * aspect, logo_h)),
                     );
                     ui.add_space(12.0);
-                    ui.vertical(|ui| {
-                        ui.add_space(6.0);
-                        ui.label(
-                            egui::RichText::new(format!("Oxywall {}", APP_VERSION))
-                                .size(22.0)
-                                .strong(),
-                        );
-                    });
+                    ui.label(
+                        egui::RichText::new(format!("Oxywall {}", APP_VERSION))
+                            .size(22.0)
+                            .strong(),
+                    );
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         let icon = if self.dark_mode { "☀ Light" } else { "🌙 Dark" };
                         if ui.button(icon).clicked() {
@@ -974,163 +1327,16 @@ impl eframe::App for OxywallApp {
                         }
                     });
                 });
-                ui.add_space(6.0);
-            });
-
-        // ── Corps ────────────────────────────────────────────────────────────
-        egui::CentralPanel::default().show(ui, |ui| {
-            ui.add_space(8.0);
-
-            // ── Section : fichier .env ────────────────────────────────────
-            egui::Frame::group(ui.style()).show(ui, |ui| {
-                ui.label(egui::RichText::new("Environment file (.env)").strong());
-                ui.add_space(4.0);
                 ui.horizontal(|ui| {
-                    ui.add(
-                        egui::TextEdit::singleline(&mut self.env_path)
-                            .hint_text("Path to .env file (optional)")
-                            .desired_width(ui.available_width() - 70.0),
-                    );
-                    let browsing_env = matches!(self.dialog_pending, DialogPending::EnvFile(_));
-                    if ui.add_enabled(!browsing_env, egui::Button::new("Browse…")).clicked() {
-                        self.open_env_dialog(&ctx);
-                    }
+                    ui.selectable_value(&mut self.tab, Tab::Download, "Download");
+                    ui.selectable_value(&mut self.tab, Tab::Themes, "Themes");
                 });
-                ui.add_space(2.0);
-                ui.label(
-                    egui::RichText::new("Opening a .env will auto-fill the API keys below.")
-                        .small()
-                        .weak(),
-                );
-            });
-
-            ui.add_space(8.0);
-
-            // ── Section : API Keys ────────────────────────────────────────
-            egui::Frame::group(ui.style()).show(ui, |ui| {
-                ui.label(egui::RichText::new("API Keys").strong());
                 ui.add_space(4.0);
-
-                egui::Grid::new("api_keys_grid")
-                    .num_columns(3)
-                    .spacing([8.0, 6.0])
-                    .show(ui, |ui| {
-                        // Pexels
-                        ui.label("Pexels");
-                        ui.add(
-                            egui::TextEdit::singleline(&mut self.pexels_key)
-                                .hint_text("PEXELS_API_KEY")
-                                .password(true)
-                                .desired_width(280.0),
-                        );
-                        if ui.button("📋 Copy").clicked() {
-                            ctx.copy_text(self.pexels_key.clone());
-                        }
-                        ui.end_row();
-
-                        // Unsplash
-                        ui.label("Unsplash");
-                        ui.add(
-                            egui::TextEdit::singleline(&mut self.unsplash_key)
-                                .hint_text("UNSPLASH_API_KEY")
-                                .password(true)
-                                .desired_width(280.0),
-                        );
-                        if ui.button("📋 Copy").clicked() {
-                            ctx.copy_text(self.unsplash_key.clone());
-                        }
-                        ui.end_row();
-
-                        // Pixabay
-                        ui.label("Pixabay");
-                        ui.add(
-                            egui::TextEdit::singleline(&mut self.pixabay_key)
-                                .hint_text("PIXABAY_API_KEY")
-                                .password(true)
-                                .desired_width(280.0),
-                        );
-                        if ui.button("📋 Copy").clicked() {
-                            ctx.copy_text(self.pixabay_key.clone());
-                        }
-                        ui.end_row();
-                    });
-
-                // Bouton Save .env — visible si au moins une clé est renseignée
-                let has_keys = !self.pexels_key.is_empty()
-                    || !self.unsplash_key.is_empty()
-                    || !self.pixabay_key.is_empty();
-                if has_keys {
-                    ui.add_space(6.0);
-                    ui.horizontal(|ui| {
-                        let saving = matches!(self.dialog_pending, DialogPending::SaveEnv(_));
-                        let btn_label = if self.env_path.is_empty() {
-                            "💾 Save .env…"
-                        } else {
-                            "💾 Update .env…"
-                        };
-                        if ui.add_enabled(!saving, egui::Button::new(btn_label)).clicked() {
-                            self.open_save_env_dialog(&ctx);
-                        }
-                        if !self.env_path.is_empty() {
-                            ui.label(
-                                egui::RichText::new(format!("→ {}", self.env_path))
-                                    .small()
-                                    .weak(),
-                            );
-                        }
-                    });
-                }
             });
 
-            ui.add_space(8.0);
-
-            // ── Section : dossier de sortie ───────────────────────────────
-            egui::Frame::group(ui.style()).show(ui, |ui| {
-                ui.label(egui::RichText::new("Output folder").strong());
-                ui.add_space(4.0);
-                ui.horizontal(|ui| {
-                    ui.add(
-                        egui::TextEdit::singleline(&mut self.output_dir)
-                            .hint_text("Wallpaper output directory")
-                            .desired_width(ui.available_width() - 70.0),
-                    );
-                    let browsing_dir = matches!(self.dialog_pending, DialogPending::OutputDir(_));
-                    if ui.add_enabled(!browsing_dir, egui::Button::new("Browse…")).clicked() {
-                        self.open_output_dir_dialog(&ctx);
-                    }
-                });
-            });
-
-            ui.add_space(10.0);
-
-            // ── Bouton Get ────────────────────────────────────────────────
-            ui.horizontal(|ui| {
-                let btn_label = if self.is_running { "⏳ Running…" } else { "⬇ Get" };
-                let btn = egui::Button::new(egui::RichText::new(btn_label).size(16.0));
-                if ui.add_enabled(!self.is_running, btn).clicked() {
-                    self.start_download(&ctx);
-                }
-                if self.is_running {
-                    ui.spinner();
-                }
-            });
-
-            ui.add_space(8.0);
-            ui.separator();
-            ui.add_space(4.0);
-
-            // ── Log ───────────────────────────────────────────────────────
-            egui::ScrollArea::vertical()
-                .auto_shrink([false; 2])
-                .stick_to_bottom(true)
-                .show(ui, |ui| {
-                    let text = self.log_lines.join("\n");
-                    ui.add(
-                        egui::TextEdit::multiline(&mut text.as_str())
-                            .font(egui::FontId::monospace(12.0))
-                            .desired_width(f32::INFINITY),
-                    );
-                });
+        egui::CentralPanel::default().show(ui, |ui| match self.tab {
+            Tab::Download => self.download_tab(ui),
+            Tab::Themes => self.themes_tab(ui),
         });
     }
 }
@@ -1154,8 +1360,8 @@ fn main() -> eframe::Result {
     let native_options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("Oxywall")
-            .with_inner_size([720.0, 600.0])
-            .with_min_inner_size([500.0, 420.0])
+            .with_inner_size([720.0, 700.0])
+            .with_min_inner_size([560.0, 560.0])
             .with_icon(icon),
         ..Default::default()
     };
