@@ -9,7 +9,7 @@ build = "build.rs"
 # vos dépendances habituelles...
 
 anyhow = "1.0.1"
-eframe = "0.37"
+eframe = "0.38"
 image = { version = "0.25", features = ["jpeg", "png"] }
 lazy_static = "1"
 rand = "0.10"
