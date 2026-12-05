@@ -1,5 +1,8 @@
+mod lang;
+
 use anyhow::Result;
 use eframe::egui;
+use lang::{fill, Lang, Language};
 use reqwest::{Client, StatusCode, Url};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
@@ -593,10 +596,10 @@ async fn search(
 // -----------------------------------------------------------------------------
 // Download
 // -----------------------------------------------------------------------------
-fn fit_to_size(bytes: &[u8], width: u32, height: u32) -> Result<Vec<u8>> {
+fn fit_to_size(bytes: &[u8], width: u32, height: u32, lang: &Lang) -> Result<Vec<u8>> {
     let decoded = image::load_from_memory(bytes)?;
     if decoded.width() < width || decoded.height() < height {
-        anyhow::bail!("source is only {}x{}", decoded.width(), decoded.height());
+        anyhow::bail!(fill(lang.too_small, &[&decoded.width(), &decoded.height()]));
     }
     if (decoded.width(), decoded.height()) == (width, height)
         && image::guess_format(bytes)? == image::ImageFormat::Jpeg
@@ -611,7 +614,7 @@ fn fit_to_size(bytes: &[u8], width: u32, height: u32) -> Result<Vec<u8>> {
     Ok(out)
 }
 
-async fn download_image(client: &Client, img: &Image, path: &Path) -> Result<()> {
+async fn download_image(client: &Client, img: &Image, path: &Path, lang: &Lang) -> Result<()> {
     let resp = client
         .get(&img.url)
         .send()
@@ -622,7 +625,7 @@ async fn download_image(client: &Client, img: &Image, path: &Path) -> Result<()>
     }
     let bytes = resp.bytes().await.map_err(reqwest::Error::without_url)?;
     if img.resize_locally {
-        let fitted = fit_to_size(&bytes, img.width, img.height)?;
+        let fitted = fit_to_size(&bytes, img.width, img.height, lang)?;
         tokio::fs::write(path, fitted).await?;
     } else {
         tokio::fs::write(path, &bytes).await?;
@@ -636,9 +639,11 @@ struct Job {
     filter: SizeFilter,
     output_dir: PathBuf,
     cancel: Arc<AtomicBool>,
+    lang: &'static Lang,
 }
 
 async fn download_job(client: &Client, job: Job, log: &dyn Fn(String)) -> Result<()> {
+    let lang = job.lang;
     create_dir_all(&job.output_dir).await?;
     let log_file = job.output_dir.join("downloaded.txt");
     let mut already = load_log(&log_file).await?;
@@ -647,32 +652,27 @@ async fn download_job(client: &Client, job: Job, log: &dyn Fn(String)) -> Result
 
     for (index, query) in job.queries.iter().enumerate() {
         if job.cancel.load(Ordering::Relaxed) {
-            log("⏹ Stopped".to_string());
+            log(lang.stopped.to_string());
             break;
         }
         if keys.is_empty() {
-            log("❌ No usable source left, stopping".to_string());
+            log(lang.no_source.to_string());
             break;
         }
-        log(format!("[{}/{}] Searching: {}", index + 1, job.queries.len(), query));
+        log(fill(lang.searching, &[&(index + 1), &job.queries.len(), &lang.theme_name(query)]));
 
         let mut images = Vec::new();
         let mut blocked = Vec::new();
         for (source, key) in &keys {
             match search(client, *source, query, key, &job.filter).await {
                 Ok((found, scanned)) => {
-                    log(format!(
-                        "  [{}] {} valid images / {} results",
-                        source.name(),
-                        found.len(),
-                        scanned
-                    ));
+                    log(fill(lang.results, &[&source.name(), &found.len(), &scanned]));
                     images.extend(found);
                 }
                 Err(e) => {
                     log(format!("  ❌ [{}] {}", source.name(), e));
                     if blocks_source(&e) {
-                        log(format!("  [{}] disabled for the rest of this run", source.name()));
+                        log(fill(lang.disabled, &[&source.name()]));
                         blocked.push(*source);
                     }
                 }
@@ -682,7 +682,7 @@ async fn download_job(client: &Client, job: Job, log: &dyn Fn(String)) -> Result
 
         let mut seen = HashSet::new();
         images.retain(|img| !already.contains(&img.id) && seen.insert(img.id.clone()));
-        log(format!("  {} new images to download", images.len()));
+        log(fill(lang.new_images, &[&images.len()]));
         if images.is_empty() {
             continue;
         }
@@ -696,7 +696,7 @@ async fn download_job(client: &Client, job: Job, log: &dyn Fn(String)) -> Result
             }
             let size = format!("{}x{}", img.width, img.height);
             let path = folder.join(format!("{}_{}.jpg", img.id, size));
-            match download_image(client, img, &path).await {
+            match download_image(client, img, &path, lang).await {
                 Ok(()) => {
                     save_log(&log_file, &img.id).await?;
                     already.insert(img.id.clone());
@@ -708,14 +708,10 @@ async fn download_job(client: &Client, job: Job, log: &dyn Fn(String)) -> Result
             sleep(Duration::from_millis(100)).await;
         }
         total += downloaded;
-        log(format!("  {} new wallpapers in '{}'", downloaded, folder.display()));
+        log(fill(lang.folder_done, &[&downloaded, &folder.display()]));
     }
 
-    log(format!(
-        "🎉 Done! {} new wallpapers total — {}",
-        total,
-        job.output_dir.display()
-    ));
+    log(fill(lang.done, &[&total, &job.output_dir.display()]));
     Ok(())
 }
 
@@ -758,11 +754,12 @@ fn path_row(
     ui: &mut egui::Ui,
     value: &mut String,
     hint: &str,
+    browse_label: &str,
     enabled: bool,
 ) -> (egui::Response, bool) {
     ui.horizontal(|ui| {
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let browse = ui.add_enabled(enabled, egui::Button::new("Browse…")).clicked();
+            let browse = ui.add_enabled(enabled, egui::Button::new(browse_label)).clicked();
             let edit = ui.add(
                 egui::TextEdit::singleline(value)
                     .hint_text(hint)
@@ -784,6 +781,8 @@ struct AppConfig {
     env_path: Option<String>,
     #[serde(default)]
     sizes: Sizes,
+    #[serde(default)]
+    language: Language,
 }
 
 fn config_dir() -> PathBuf {
@@ -807,7 +806,7 @@ fn load_config() -> AppConfig {
         .unwrap_or_default()
 }
 
-fn load_themes() -> (Vec<Theme>, Option<String>) {
+fn load_themes(lang: &Lang) -> (Vec<Theme>, Option<String>) {
     let path = config_dir().join("themes.json");
     let Ok(content) = std::fs::read_to_string(&path) else {
         return (default_themes(), None);
@@ -817,11 +816,7 @@ fn load_themes() -> (Vec<Theme>, Option<String>) {
         Err(e) => {
             let backup = path.with_file_name("themes.invalid.json");
             let _ = std::fs::copy(&path, &backup);
-            let message = format!(
-                "❌ themes.json is invalid ({}). Default themes loaded, copy kept in {}",
-                e,
-                backup.display()
-            );
+            let message = fill(lang.themes_invalid, &[&e, &backup.display()]);
             (default_themes(), Some(message))
         }
     }
@@ -834,6 +829,7 @@ fn load_themes() -> (Vec<Theme>, Option<String>) {
 enum Tab {
     Download,
     Themes,
+    Config,
 }
 
 #[derive(Clone, Copy)]
@@ -853,6 +849,7 @@ struct OxywallApp {
     tex_dark: egui::TextureHandle,
     tex_light: egui::TextureHandle,
     tab: Tab,
+    language: Language,
 
     pexels_key: String,
     unsplash_key: String,
@@ -885,13 +882,14 @@ impl OxywallApp {
             .unwrap_or_else(|| PathBuf::from("wallpapers"));
 
         let cfg = load_config();
-        let (themes, themes_error) = load_themes();
+        let (themes, themes_error) = load_themes(cfg.language.text());
 
         let mut app = Self {
             dark_mode: true,
             tex_dark: load_texture(ctx, "logo_dark", LOGO_DARK),
             tex_light: load_texture(ctx, "logo_light", LOGO_LIGHT),
             tab: Tab::Download,
+            language: cfg.language,
             pexels_key: env::var("PEXELS_API_KEY").unwrap_or_default(),
             unsplash_key: env::var("UNSPLASH_API_KEY").unwrap_or_default(),
             pixabay_key: env::var("PIXABAY_API_KEY").unwrap_or_default(),
@@ -943,9 +941,9 @@ impl OxywallApp {
         if std::fs::write(path, content).is_ok() {
             self.env_path = path.to_string_lossy().into_owned();
             self.persist_config();
-            self.log_lines.push(format!("✅ .env saved to {}", path.display()));
+            self.log_lines.push(fill(self.language.text().env_saved, &[&path.display()]));
         } else {
-            self.log_lines.push(format!("❌ Failed to write {}", path.display()));
+            self.log_lines.push(fill(self.language.text().write_failed, &[&path.display()]));
         }
     }
 
@@ -954,15 +952,16 @@ impl OxywallApp {
             output_dir: Some(self.output_dir.clone()),
             env_path: (!self.env_path.is_empty()).then(|| self.env_path.clone()),
             sizes: self.sizes.clone(),
+            language: self.language,
         };
         if let Err(e) = write_json("config.json", &config) {
-            self.log_lines.push(format!("❌ Failed to save config.json: {}", e));
+            self.log_lines.push(fill(self.language.text().save_failed, &[&"config.json", &e]));
         }
     }
 
     fn persist_themes(&mut self) {
         if let Err(e) = write_json("themes.json", &self.themes) {
-            self.log_lines.push(format!("❌ Failed to save themes.json: {}", e));
+            self.log_lines.push(fill(self.language.text().save_failed, &[&"themes.json", &e]));
         }
     }
 
@@ -990,13 +989,14 @@ impl OxywallApp {
             },
             output_dir: PathBuf::from(&self.output_dir),
             cancel: self.cancel.clone(),
+            lang: self.language.text(),
         };
 
         let (tx, rx) = mpsc::channel::<String>();
         self.log_rx = Some(rx);
         self.is_running = true;
         self.log_lines.clear();
-        self.log_lines.push(format!("Output dir: {}", self.output_dir));
+        self.log_lines.push(fill(self.language.text().output_dir, &[&self.output_dir]));
 
         let ctx = ctx.clone();
         std::thread::spawn(move || run_download(tx, job, ctx));
@@ -1021,18 +1021,19 @@ impl OxywallApp {
         let result = Arc::new(Mutex::new(None));
         let result_clone = result.clone();
         let ctx = ctx.clone();
+        let lang = self.language.text();
         std::thread::spawn(move || {
             let dialog = rfd::FileDialog::new();
             let picked = match kind {
                 DialogKind::EnvFile => dialog
-                    .add_filter("Env file", &["env", "txt"])
-                    .set_title("Open .env file")
+                    .add_filter(lang.dialog_env_filter, &["env", "txt"])
+                    .set_title(lang.dialog_open_env)
                     .pick_file(),
                 DialogKind::OutputDir => dialog
-                    .set_title("Choose wallpaper output folder")
+                    .set_title(lang.dialog_output)
                     .pick_folder(),
                 DialogKind::SaveEnv => dialog
-                    .set_title("Save .env file")
+                    .set_title(lang.dialog_save_env)
                     .set_file_name(".env")
                     .save_file(),
             };
@@ -1064,10 +1065,11 @@ impl OxywallApp {
     fn download_tab(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
         let idle = self.dialog.is_none();
+        let lang = self.language.text();
 
         ui.group(|ui| {
-            ui.label(egui::RichText::new("Environment file (.env)").strong());
-            let (_, browse) = path_row(ui, &mut self.env_path, "Path to .env file (optional)", idle);
+            ui.label(egui::RichText::new(lang.env_title).strong());
+            let (_, browse) = path_row(ui, &mut self.env_path, lang.env_hint, lang.browse, idle);
             if browse {
                 self.open_dialog(DialogKind::EnvFile, &ctx);
             }
@@ -1075,7 +1077,7 @@ impl OxywallApp {
 
         ui.group(|ui| {
             ui.set_width(ui.available_width());
-            ui.label(egui::RichText::new("API Keys").strong());
+            ui.label(egui::RichText::new(lang.api_keys).strong());
             egui::Grid::new("api_keys_grid")
                 .num_columns(3)
                 .spacing([8.0, 6.0])
@@ -1090,14 +1092,14 @@ impl OxywallApp {
                             [280.0, 20.0],
                             egui::TextEdit::singleline(key).hint_text(hint).password(true),
                         );
-                        if ui.button("📋 Copy").clicked() {
+                        if ui.button(lang.copy).clicked() {
                             ui.ctx().copy_text(key.clone());
                         }
                         ui.end_row();
                     }
                 });
             if !self.keys().is_empty() {
-                let label = if self.env_path.is_empty() { "💾 Save .env…" } else { "💾 Update .env…" };
+                let label = if self.env_path.is_empty() { lang.env_save } else { lang.env_update };
                 if ui.add_enabled(idle, egui::Button::new(label)).clicked() {
                     self.open_dialog(DialogKind::SaveEnv, &ctx);
                 }
@@ -1105,8 +1107,8 @@ impl OxywallApp {
         });
 
         ui.group(|ui| {
-            ui.label(egui::RichText::new("Output folder").strong());
-            let (edit, browse) = path_row(ui, &mut self.output_dir, "Wallpaper output directory", idle);
+            ui.label(egui::RichText::new(lang.output_title).strong());
+            let (edit, browse) = path_row(ui, &mut self.output_dir, lang.output_hint, lang.browse, idle);
             if edit.lost_focus() {
                 self.persist_config();
             }
@@ -1117,7 +1119,7 @@ impl OxywallApp {
 
         ui.group(|ui| {
             ui.set_width(ui.available_width());
-            ui.label(egui::RichText::new("Sizes").strong());
+            ui.label(egui::RichText::new(lang.sizes).strong());
             let mut changed = false;
             ui.horizontal_wrapped(|ui| {
                 changed |= ui.checkbox(&mut self.sizes.full_hd, "1920×1080").changed();
@@ -1125,7 +1127,7 @@ impl OxywallApp {
                 changed |= ui.checkbox(&mut self.sizes.uhd, "3840×2160").changed();
             });
             ui.horizontal(|ui| {
-                changed |= ui.checkbox(&mut self.sizes.custom, "Custom").changed();
+                changed |= ui.checkbox(&mut self.sizes.custom, lang.custom).changed();
                 ui.add_enabled_ui(self.sizes.custom, |ui| {
                     changed |= ui
                         .add(egui::DragValue::new(&mut self.sizes.custom_width).range(320..=15360))
@@ -1137,7 +1139,7 @@ impl OxywallApp {
                 });
             });
             changed |= ui
-                .checkbox(&mut self.sizes.exact_only, "Only originals with this exact size (no crop or resize)")
+                .checkbox(&mut self.sizes.exact_only, lang.exact_only)
                 .changed();
             if changed {
                 self.persist_config();
@@ -1146,34 +1148,30 @@ impl OxywallApp {
 
         let selected = selected_queries(&self.themes).len();
         let problem = if selected == 0 {
-            Some("Check at least one sub-theme in the Themes tab")
+            Some(lang.need_sub)
         } else if self.sizes.targets().is_empty() {
-            Some("Check at least one size")
+            Some(lang.need_size)
         } else if self.keys().is_empty() {
-            Some("Enter at least one API key")
+            Some(lang.need_key)
         } else {
             None
         };
 
-        ui.horizontal(|ui| {
-            let label = if self.is_running { "⏳ Running…" } else { "⬇ Get" };
+        ui.horizontal_wrapped(|ui| {
+            let label = if self.is_running { lang.running } else { lang.get };
             let button = egui::Button::new(egui::RichText::new(label).size(16.0));
             if ui.add_enabled(!self.is_running && problem.is_none(), button).clicked() {
                 self.start_download(&ctx);
             }
             if self.is_running {
-                if ui.button("⏹ Stop").clicked() {
+                if ui.button(lang.stop).clicked() {
                     self.cancel.store(true, Ordering::Relaxed);
                 }
                 ui.spinner();
             }
             match problem {
                 Some(text) => ui.label(text),
-                None => ui.label(format!(
-                    "{} sub-themes, up to {} search requests per source",
-                    selected,
-                    selected * MAX_PAGES as usize
-                )),
+                None => ui.label(fill(lang.estimate, &[&selected, &(selected * MAX_PAGES as usize)])),
             };
         });
 
@@ -1193,32 +1191,33 @@ impl OxywallApp {
     }
 
     fn themes_tab(&mut self, ui: &mut egui::Ui) {
+        let lang = self.language.text();
         let mut changed = false;
 
         ui.horizontal_wrapped(|ui| {
-            if ui.button("Check all").clicked() {
+            if ui.button(lang.check_all).clicked() {
                 self.themes.iter_mut().flat_map(|t| &mut t.subs).for_each(|s| s.enabled = true);
                 changed = true;
             }
-            if ui.button("Uncheck all").clicked() {
+            if ui.button(lang.uncheck_all).clicked() {
                 self.themes.iter_mut().flat_map(|t| &mut t.subs).for_each(|s| s.enabled = false);
                 changed = true;
             }
-            if ui.button("Restore default themes").clicked() {
+            if ui.button(lang.restore_defaults).clicked() {
                 restore_defaults(&mut self.themes);
                 changed = true;
             }
-            ui.label(format!("{} sub-themes checked", selected_queries(&self.themes).len()));
+            ui.label(fill(lang.checked_count, &[&selected_queries(&self.themes).len()]));
         });
 
         ui.horizontal(|ui| {
             let edit = ui.add(
                 egui::TextEdit::singleline(&mut self.new_theme)
-                    .hint_text("New theme")
+                    .hint_text(lang.new_theme)
                     .char_limit(MAX_QUERY_LEN),
             );
             let enter = edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-            if (ui.button("➕ Add theme").clicked() || enter)
+            if (ui.button(lang.add_theme).clicked() || enter)
                 && add_theme(&mut self.themes, &self.new_theme)
             {
                 self.new_theme.clear();
@@ -1238,7 +1237,12 @@ impl OxywallApp {
                         .show_header(ui, |ui| {
                             let checked = theme.subs.iter().filter(|s| s.enabled).count();
                             let mut all = checked > 0 && checked == theme.subs.len();
-                            let label = format!("{} ({}/{})", theme.name, checked, theme.subs.len());
+                            let label = format!(
+                                "{} ({}/{})",
+                                lang.theme_name(&theme.name),
+                                checked,
+                                theme.subs.len()
+                            );
                             let checkbox = egui::Checkbox::new(&mut all, label)
                                 .indeterminate(checked > 0 && checked < theme.subs.len());
                             if ui.add(checkbox).changed() {
@@ -1250,10 +1254,10 @@ impl OxywallApp {
                             let mut delete_sub = None;
                             for (sub_index, sub) in theme.subs.iter_mut().enumerate() {
                                 ui.horizontal(|ui| {
-                                    if ui.small_button("✖").on_hover_text("Delete sub-theme").clicked() {
+                                    if ui.small_button("✖").on_hover_text(lang.delete_sub).clicked() {
                                         delete_sub = Some(sub_index);
                                     }
-                                    changed |= ui.checkbox(&mut sub.enabled, sub.name.as_str()).changed();
+                                    changed |= ui.checkbox(&mut sub.enabled, lang.theme_name(&sub.name)).changed();
                                 });
                             }
                             if let Some(i) = delete_sub {
@@ -1264,17 +1268,17 @@ impl OxywallApp {
                                 let input = self.new_subs.entry(theme.name.clone()).or_default();
                                 let edit = ui.add(
                                     egui::TextEdit::singleline(input)
-                                        .hint_text("New sub-theme (search words)")
+                                        .hint_text(lang.new_sub)
                                         .char_limit(MAX_QUERY_LEN),
                                 );
                                 let enter = edit.lost_focus()
                                     && ui.input(|i| i.key_pressed(egui::Key::Enter));
-                                if (ui.button("➕ Add").clicked() || enter) && add_sub(theme, input) {
+                                if (ui.button(lang.add).clicked() || enter) && add_sub(theme, input) {
                                     input.clear();
                                     changed = true;
                                 }
                             });
-                            if ui.button("🗑 Delete theme").clicked() {
+                            if ui.button(lang.delete_theme).clicked() {
                                 delete_theme = Some(index);
                             }
                         });
@@ -1291,11 +1295,33 @@ impl OxywallApp {
     }
 }
 
+impl OxywallApp {
+    fn config_tab(&mut self, ui: &mut egui::Ui) {
+        let lang = self.language.text();
+        let mut changed = false;
+        ui.group(|ui| {
+            ui.set_width(ui.available_width());
+            ui.label(egui::RichText::new(lang.language).strong());
+            ui.horizontal(|ui| {
+                for language in Language::ALL {
+                    changed |= ui
+                        .radio_value(&mut self.language, language, language.name())
+                        .changed();
+                }
+            });
+        });
+        if changed {
+            self.persist_config();
+        }
+    }
+}
+
 impl eframe::App for OxywallApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         self.poll_dialog();
         self.drain_log();
+        let lang = self.language.text();
 
         egui::Panel::top("header")
             .min_size(72.0)
@@ -1316,7 +1342,7 @@ impl eframe::App for OxywallApp {
                             .strong(),
                     );
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        let icon = if self.dark_mode { "☀ Light" } else { "🌙 Dark" };
+                        let icon = if self.dark_mode { lang.theme_light } else { lang.theme_dark };
                         if ui.button(icon).clicked() {
                             self.dark_mode = !self.dark_mode;
                             ctx.set_visuals(if self.dark_mode {
@@ -1328,8 +1354,9 @@ impl eframe::App for OxywallApp {
                     });
                 });
                 ui.horizontal(|ui| {
-                    ui.selectable_value(&mut self.tab, Tab::Download, "Download");
-                    ui.selectable_value(&mut self.tab, Tab::Themes, "Themes");
+                    ui.selectable_value(&mut self.tab, Tab::Download, lang.tab_download);
+                    ui.selectable_value(&mut self.tab, Tab::Themes, lang.tab_themes);
+                    ui.selectable_value(&mut self.tab, Tab::Config, lang.tab_config);
                 });
                 ui.add_space(4.0);
             });
@@ -1337,6 +1364,7 @@ impl eframe::App for OxywallApp {
         egui::CentralPanel::default().show(ui, |ui| match self.tab {
             Tab::Download => self.download_tab(ui),
             Tab::Themes => self.themes_tab(ui),
+            Tab::Config => self.config_tab(ui),
         });
     }
 }
