@@ -23,6 +23,7 @@ pub const LOGO_ICON_PNG: &[u8] = include_bytes!("../assets/Oxywall_icon.png");
 // -----------------------------------------------------------------------------
 const MASTER_THEMES: usize = 3;
 const SUB_PER_THEME: usize = 5;
+const MAX_PAGES: u32 = 3;
 const VALID_SIZES: [(u32, u32); 2] = [(3840, 2160), (1920, 1080)];
 const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -128,6 +129,35 @@ async fn save_log(log_file: &Path, id: &str) -> Result<()> {
     Ok(())
 }
 
+async fn http_error(resp: reqwest::Response) -> anyhow::Error {
+    let status = resp.status();
+    let body = resp.text().await.unwrap_or_default();
+    let detail: String = body.trim().chars().take(200).collect();
+    anyhow::anyhow!("HTTP {} {}", status, detail)
+}
+
+fn collect_source(
+    name: &str,
+    result: Result<(Vec<Image>, usize)>,
+    sources: &mut Vec<Image>,
+    log_tx: &mpsc::Sender<String>,
+) {
+    match result {
+        Ok((images, scanned)) => {
+            let _ = log_tx.send(format!(
+                "  [{}] {} valid images / {} results",
+                name,
+                images.len(),
+                scanned
+            ));
+            sources.extend(images);
+        }
+        Err(e) => {
+            let _ = log_tx.send(format!("  ❌ [{}] {}", name, e));
+        }
+    }
+}
+
 // -----------------------------------------------------------------------------
 // Fetch Pexels
 // -----------------------------------------------------------------------------
@@ -136,12 +166,13 @@ async fn fetch_pexels(
     query: &str,
     max_photos: usize,
     api_key: &str,
-) -> Result<Vec<Image>> {
+) -> Result<(Vec<Image>, usize)> {
     let mut found = Vec::new();
+    let mut scanned = 0;
     let mut page = 1;
     let encoded_query = query.replace(' ', "%20");
 
-    while found.len() < max_photos {
+    while found.len() < max_photos && page <= MAX_PAGES {
         let url = format!(
             "https://api.pexels.com/v1/search?query={}&per_page=80&page={}&orientation=landscape",
             encoded_query, page
@@ -150,14 +181,19 @@ async fn fetch_pexels(
             .get(&url)
             .header("Authorization", api_key)
             .send()
-            .await?;
+            .await
+            .map_err(reqwest::Error::without_url)?;
         if !resp.status().is_success() {
+            if scanned == 0 {
+                return Err(http_error(resp).await);
+            }
             break;
         }
-        let data: PexelsSearch = resp.json().await?;
+        let data: PexelsSearch = resp.json().await.map_err(reqwest::Error::without_url)?;
         if data.photos.is_empty() {
             break;
         }
+        scanned += data.photos.len();
         for p in data.photos {
             let img = Image {
                 id: format!("pexels_{}", p.id),
@@ -175,7 +211,7 @@ async fn fetch_pexels(
         page += 1;
         sleep(Duration::from_millis(200)).await;
     }
-    Ok(found.into_iter().take(max_photos).collect())
+    Ok((found.into_iter().take(max_photos).collect(), scanned))
 }
 
 // -----------------------------------------------------------------------------
@@ -186,24 +222,33 @@ async fn fetch_unsplash(
     query: &str,
     max_photos: usize,
     api_key: &str,
-) -> Result<Vec<Image>> {
+) -> Result<(Vec<Image>, usize)> {
     let mut found = Vec::new();
+    let mut scanned = 0;
     let mut page = 1;
     let encoded_query = query.replace(' ', "%20");
 
-    while found.len() < max_photos {
+    while found.len() < max_photos && page <= MAX_PAGES {
         let url = format!(
             "https://api.unsplash.com/search/photos?query={}&per_page=30&page={}&orientation=landscape&client_id={}",
             encoded_query, page, api_key
         );
-        let resp = client.get(&url).send().await?;
+        let resp = client
+            .get(&url)
+            .send()
+            .await
+            .map_err(reqwest::Error::without_url)?;
         if !resp.status().is_success() {
+            if scanned == 0 {
+                return Err(http_error(resp).await);
+            }
             break;
         }
-        let data: UnsplashSearch = resp.json().await?;
+        let data: UnsplashSearch = resp.json().await.map_err(reqwest::Error::without_url)?;
         if data.results.is_empty() {
             break;
         }
+        scanned += data.results.len();
         for p in data.results {
             let img = Image {
                 id: format!("unsplash_{}", p.id),
@@ -221,7 +266,7 @@ async fn fetch_unsplash(
         page += 1;
         sleep(Duration::from_millis(200)).await;
     }
-    Ok(found.into_iter().take(max_photos).collect())
+    Ok((found.into_iter().take(max_photos).collect(), scanned))
 }
 
 // -----------------------------------------------------------------------------
@@ -232,25 +277,34 @@ async fn fetch_pixabay(
     query: &str,
     max_photos: usize,
     api_key: &str,
-) -> Result<Vec<Image>> {
+) -> Result<(Vec<Image>, usize)> {
     let mut found = Vec::new();
+    let mut scanned = 0;
     let mut page = 1;
     let encoded_query = query.replace(' ', "%20");
 
-    while found.len() < max_photos {
+    while found.len() < max_photos && page <= MAX_PAGES {
         let url = format!(
             "https://pixabay.com/api/?key={}&q={}&image_type=photo&orientation=horizontal&per_page=200&page={}&safesearch=true",
             api_key, encoded_query, page
         );
-        let resp = client.get(&url).send().await?;
+        let resp = client
+            .get(&url)
+            .send()
+            .await
+            .map_err(reqwest::Error::without_url)?;
         if !resp.status().is_success() {
+            if scanned == 0 {
+                return Err(http_error(resp).await);
+            }
             break;
         }
-        let data: PixabaySearch = resp.json().await?;
+        let data: PixabaySearch = resp.json().await.map_err(reqwest::Error::without_url)?;
         let hits_len = data.hits.len();
         if hits_len == 0 {
             break;
         }
+        scanned += hits_len;
         for p in data.hits {
             let url = p
                 .largeImageURL
@@ -275,7 +329,7 @@ async fn fetch_pixabay(
         page += 1;
         sleep(Duration::from_millis(200)).await;
     }
-    Ok(found.into_iter().take(max_photos).collect())
+    Ok((found.into_iter().take(max_photos).collect(), scanned))
 }
 
 // -----------------------------------------------------------------------------
@@ -301,24 +355,22 @@ async fn download_all(
     let pexels_key = env::var("PEXELS_API_KEY").unwrap_or_default();
     if !pexels_key.is_empty() {
         let _ = log_tx.send(format!("  [Pexels] '{}'", query));
-        sources.extend(fetch_pexels(client, query, max_per_source, &pexels_key).await?);
-        let _ = log_tx.send(format!("  [Pexels] {} valid images", sources.len()));
+        let result = fetch_pexels(client, query, max_per_source, &pexels_key).await;
+        collect_source("Pexels", result, &mut sources, log_tx);
     }
 
     let unsplash_key = env::var("UNSPLASH_API_KEY").unwrap_or_default();
     if !unsplash_key.is_empty() {
-        let before = sources.len();
         let _ = log_tx.send(format!("  [Unsplash] '{}'", query));
-        sources.extend(fetch_unsplash(client, query, max_per_source, &unsplash_key).await?);
-        let _ = log_tx.send(format!("  [Unsplash] {} valid images", sources.len() - before));
+        let result = fetch_unsplash(client, query, max_per_source, &unsplash_key).await;
+        collect_source("Unsplash", result, &mut sources, log_tx);
     }
 
     let pixabay_key = env::var("PIXABAY_API_KEY").unwrap_or_default();
     if !pixabay_key.is_empty() {
-        let before = sources.len();
         let _ = log_tx.send(format!("  [Pixabay] '{}'", query));
-        sources.extend(fetch_pixabay(client, query, max_per_source, &pixabay_key).await?);
-        let _ = log_tx.send(format!("  [Pixabay] {} valid images", sources.len() - before));
+        let result = fetch_pixabay(client, query, max_per_source, &pixabay_key).await;
+        collect_source("Pixabay", result, &mut sources, log_tx);
     }
 
     let mut seen = HashSet::new();
@@ -669,7 +721,7 @@ impl OxywallApp {
                         let line = line.trim();
                         if line.starts_with('#') || line.is_empty() { continue; }
                         if let Some((key, val)) = line.split_once('=') {
-                            let val = val.trim_matches('"').trim_matches('\'').trim();
+                            let val = val.trim().trim_matches('"').trim_matches('\'').trim();
                             match key.trim() {
                                 "PEXELS_API_KEY"   => pexels_key   = val.to_string(),
                                 "UNSPLASH_API_KEY" => unsplash_key = val.to_string(),
@@ -708,7 +760,7 @@ impl OxywallApp {
                     continue;
                 }
                 if let Some((key, val)) = line.split_once('=') {
-                    let val = val.trim_matches('"').trim_matches('\'').trim();
+                    let val = val.trim().trim_matches('"').trim_matches('\'').trim();
                     match key.trim() {
                         "PEXELS_API_KEY" => self.pexels_key = val.to_string(),
                         "UNSPLASH_API_KEY" => self.unsplash_key = val.to_string(),
@@ -980,7 +1032,7 @@ impl eframe::App for OxywallApp {
                         ui.label("Unsplash");
                         ui.add(
                             egui::TextEdit::singleline(&mut self.unsplash_key)
-                                .hint_text("UNSPLASH_ACCESS_KEY")
+                                .hint_text("UNSPLASH_API_KEY")
                                 .password(true)
                                 .desired_width(280.0),
                         );
@@ -1072,9 +1124,12 @@ impl eframe::App for OxywallApp {
                 .auto_shrink([false; 2])
                 .stick_to_bottom(true)
                 .show(ui, |ui| {
-                    for line in &self.log_lines {
-                        ui.label(egui::RichText::new(line).monospace().size(12.0));
-                    }
+                    let text = self.log_lines.join("\n");
+                    ui.add(
+                        egui::TextEdit::multiline(&mut text.as_str())
+                            .font(egui::FontId::monospace(12.0))
+                            .desired_width(f32::INFINITY),
+                    );
                 });
         });
     }
