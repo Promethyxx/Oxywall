@@ -1,6 +1,6 @@
 [package]
 name = "Oxywall"
-version = "1.0.0"
+version = "1.0.1"
 edition = "2024"
 license = "GPL-3.0-or-later"
 build = "build.rs"
@@ -24,7 +24,7 @@ tokio = { version = "1.54", features = ["full"] }
 # --- Desktop (Windows + Linux) ---
 [target.'cfg(not(target_os = "android"))'.dependencies]
 dirs = "7"
-eframe = "0.38"
+eframe = { version = "0.38", features = ["persistence"] }
 reqwest = { version = "0.13", features = ["json", "stream"] }
 rfd = "0.18"
 
