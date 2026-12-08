@@ -1,13 +1,25 @@
+## [1.0.0] - 2026-12-08
+
+### ⚙️ Miscellaneous Tasks
+
+- Update flatpak
+- Update deps
+- Build Android APK and MSIX package
 ## [0.3.5] - 2026-12-06
 
 ### 🚀 Features
 
 - Add lang fr
 
+### 📚 Documentation
+
+- Changelog
+
 ### ⚙️ Miscellaneous Tasks
 
 - Update dep eframe to 0.38
 - Prepare for 0.3.5
+- Update
 
 ### 💼 Other
 
