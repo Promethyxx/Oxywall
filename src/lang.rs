@@ -26,6 +26,7 @@ impl Language {
     }
 }
 
+#[cfg_attr(target_os = "android", allow(dead_code))]
 pub struct Lang {
     pub theme_names: &'static [(&'static str, &'static str)],
     pub tab_download: &'static str,
@@ -81,6 +82,18 @@ pub struct Lang {
     pub folder_done: &'static str,
     pub done: &'static str,
     pub too_small: &'static str,
+    pub limits_title: &'static str,
+    pub limits_hint: &'static str,
+    pub per_hour: &'static str,
+    pub per_minute: &'static str,
+    pub limit_reached: &'static str,
+    pub all_limited: &'static str,
+    #[cfg(target_os = "android")]
+    pub paste: &'static str,
+    #[cfg(target_os = "android")]
+    pub storage_allow: &'static str,
+    #[cfg(target_os = "android")]
+    pub storage_needed: &'static str,
 }
 
 pub const EN: Lang = Lang {
@@ -138,6 +151,18 @@ pub const EN: Lang = Lang {
     folder_done: "  {} new wallpapers in '{}'",
     done: "🎉 Done! {} new wallpapers total — {}",
     too_small: "source is only {}x{}",
+    limits_title: "API request limits",
+    limits_hint: "Search requests only, image downloads are not counted",
+    per_hour: "/h",
+    per_minute: "/min",
+    limit_reached: "  [{}] limit of {} reached, available again in {}",
+    all_limited: "⏳ All limits reached, try again in {}",
+    #[cfg(target_os = "android")]
+    paste: "📋 Paste",
+    #[cfg(target_os = "android")]
+    storage_allow: "Allow file access",
+    #[cfg(target_os = "android")]
+    storage_needed: "Allow file access to save wallpapers",
 };
 
 pub const FR: Lang = Lang {
@@ -195,6 +220,18 @@ pub const FR: Lang = Lang {
     folder_done: "  {} nouveaux fonds d'écran dans '{}'",
     done: "🎉 Terminé ! {} nouveaux fonds d'écran au total — {}",
     too_small: "la source ne fait que {}x{}",
+    limits_title: "Limites de requêtes par API",
+    limits_hint: "Seules les recherches comptent, pas le téléchargement des images",
+    per_hour: "/h",
+    per_minute: "/min",
+    limit_reached: "  [{}] limite de {} atteinte, de nouveau disponible dans {}",
+    all_limited: "⏳ Toutes les limites sont atteintes, réessaie dans {}",
+    #[cfg(target_os = "android")]
+    paste: "📋 Coller",
+    #[cfg(target_os = "android")]
+    storage_allow: "Autoriser l'accès aux fichiers",
+    #[cfg(target_os = "android")]
+    storage_needed: "Autorise l'accès aux fichiers pour enregistrer les fonds d'écran",
 };
 
 impl Lang {
