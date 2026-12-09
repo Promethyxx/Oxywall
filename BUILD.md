@@ -1,0 +1,20 @@
+# Building from source
+
+## Android (arm64, Android 11+)
+Requires the Android SDK, the NDK and a release keystore.
+
+```powershell
+rustup target add aarch64-linux-android
+cargo install cargo-apk2 --locked
+$env:CARGO_APK_RELEASE_KEYSTORE = "C:\path\to\oxywall.jks"
+$env:CARGO_APK_RELEASE_KEYSTORE_PASSWORD = "password"
+cargo apk2 build --release --lib
+```
+
+The CI uses the `ANDROID_KEYSTORE` (base64) and `ANDROID_STORE_PASSWORD` repository secrets.
+
+## Linux x64, Windows x64
+* cargo build
+
+## Linux ARM64
+* cargo build --target=aarch64-unknown-linux-gnu
