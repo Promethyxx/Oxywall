@@ -1,19 +1,18 @@
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-#[derive(Serialize, Deserialize, Clone, Copy)]
-#[serde(default)]
-pub struct Limits {
-    pub pexels: u32,
-    pub unsplash: u32,
-    pub pixabay: u32,
-}
+#[derive(Serialize, Deserialize, Clone, Default)]
+pub struct Limits(BTreeMap<String, u32>);
 
-impl Default for Limits {
-    fn default() -> Self {
-        Self { pexels: 200, unsplash: 50, pixabay: 100 }
+impl Limits {
+    pub fn get(&self, id: &str, default: u32) -> u32 {
+        self.0.get(id).copied().unwrap_or(default)
+    }
+
+    pub fn get_mut(&mut self, id: &str, default: u32) -> &mut u32 {
+        self.0.entry(id.to_string()).or_insert(default)
     }
 }
 

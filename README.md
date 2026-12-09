@@ -15,7 +15,7 @@
 </p>
 
 - **Platforms:** `Android` · `Linux x64` · `Windows x64`
-- **Languages:** English · French
+- **Languages:** English · Français · Deutsch · Español · Italiano · Nederlands · Polski · Português · Türkçe · Русский · Українська · 中文 · 日本語 · 한국어
 
 Build: [BUILD.md](BUILD.md) · Privacy: [PRIVACY.md](PRIVACY.md)
 
@@ -27,25 +27,32 @@ Build: [BUILD.md](BUILD.md) · Privacy: [PRIVACY.md](PRIVACY.md)
 
 ## Features
 
-- Wallpapers from Pexels, Unsplash and Pixabay
+- Wallpapers from 10 sources: Pexels, Unsplash, Pixabay, Wallhaven, Wallpaper Abyss, Flickr (openly licensed photos only), Openverse, Wikimedia Commons, NASA and the Cleveland Museum of Art (open access)
+- Sources enabled one by one, four of them work without an API key
 - Themes and sub-themes that rotate, with your own themes
 - Sizes: 1920×1080, 2560×1440, 3840×2160 or custom, with an option to keep only originals of the exact size (no crop or resize)
-- Adjustable request limits per API
+- Adjustable request limits per source
 - Images already downloaded are skipped
 - Light and dark themes
+- 14 languages
 
 ## Quick Start
 
 1. Download the latest release from [Releases](https://github.com/Promethyxx/Oxywall/releases)
 2. Run the app
-3. Enter your API keys, or load a .env file (desktop):
+3. In the Config tab, enable the sources you want and enter their API keys, or load a .env file (desktop):
 - PEXELS_API_KEY
-- PIXABAY_API_KEY
 - UNSPLASH_API_KEY
+- PIXABAY_API_KEY
+- WALLHAVEN_API_KEY (optional)
+- ALPHACODERS_API_KEY
+- FLICKR_API_KEY
+
+Openverse, Wikimedia Commons, NASA and the Cleveland Museum of Art need no key.
 
 On Android, wallpapers are saved in `Pictures/Oxywall`, which requires the "All files access" permission.
 
-Request limits per API are set in the Config tab (defaults: Pexels 200/h, Unsplash 50/h, Pixabay 100/min).
+Request limits are set per source in the Config tab (defaults: Pexels 200/h, Unsplash 50/h, Pixabay 100/min, Wallhaven 45/min, Wallpaper Abyss 30/min, Flickr 1000/h, Openverse 60/h, Wikimedia Commons, NASA and Cleveland 500/h).
 
 4. There are categories and subcategories that rotate
 5. Choose your sizes: 1920×1080, 2560×1440, 3840×2160 or a custom one
@@ -58,10 +65,8 @@ Request limits per API are set in the Config tab (defaults: Pexels 200/h, Unspla
 ## 🟡 NEXT
 - MS Store release
 - WinGet release
-### feat:
-- Ability to register additional APIs
 ### chore:
-- Add languages: Portuguese, Spanish, German, Dutch, Italian, Arabic, Turkish, Mandarin, Korean, Russian, Japanese, Hindi, Polish, Ukrainian
+- Add languages: Arabic, Hindi (waiting for right-to-left and complex text shaping in egui)
 ## 🔵 LATER
 ### ci:
 - Automate WinGet, MS Store updates through CI

@@ -2,14 +2,16 @@
 mod android;
 mod lang;
 mod limits;
+mod sources;
 
 use anyhow::Result;
 use eframe::egui;
 use lang::{fill, Lang, Language};
 use limits::{format_wait, Limits, Usage};
-use reqwest::{Client, StatusCode, Url};
+use reqwest::Client;
 use serde::{Deserialize, Serialize};
-use std::collections::{HashMap, HashSet};
+use sources::{blocks_source, http_error, Image, KeyKind, Source};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::env;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -25,6 +27,7 @@ use tokio::time::{sleep, Duration};
 // -----------------------------------------------------------------------------
 const LOGO_DARK: &[u8] = include_bytes!("../assets/Oxywall_dark.png");
 const LOGO_LIGHT: &[u8] = include_bytes!("../assets/Oxywall_light.png");
+const NOTO_CJK: &[u8] = include_bytes!("../assets/fonts/NotoSansCJK-Regular.ttc");
 #[cfg(not(target_os = "android"))]
 const LOGO_ICON_PNG: &[u8] = include_bytes!("../assets/Oxywall_icon.png");
 
@@ -258,13 +261,17 @@ impl Sizes {
 }
 
 #[derive(Clone)]
-struct SizeFilter {
-    targets: Vec<(u32, u32)>,
-    exact_only: bool,
+pub(crate) struct SizeFilter {
+    pub(crate) targets: Vec<(u32, u32)>,
+    pub(crate) exact_only: bool,
 }
 
 impl SizeFilter {
-    fn pick(&self, width: u32, height: u32) -> Option<(u32, u32)> {
+    pub(crate) fn smallest(&self) -> Option<(u32, u32)> {
+        self.targets.iter().copied().min_by_key(|&(w, h)| w as u64 * h as u64)
+    }
+
+    pub(crate) fn pick(&self, width: u32, height: u32) -> Option<(u32, u32)> {
         self.targets.iter().copied().find(|&(w, h)| {
             if self.exact_only {
                 width == w && height == h
@@ -274,7 +281,7 @@ impl SizeFilter {
         })
     }
 
-    fn orientation(&self) -> Option<&'static str> {
+    pub(crate) fn orientation(&self) -> Option<&'static str> {
         if self.targets.iter().all(|(w, h)| w >= h) {
             Some("landscape")
         } else if self.targets.iter().all(|(w, h)| h > w) {
@@ -283,102 +290,6 @@ impl SizeFilter {
             None
         }
     }
-}
-
-// -----------------------------------------------------------------------------
-// API responses
-// -----------------------------------------------------------------------------
-#[derive(Debug, Deserialize)]
-struct PexelsSearch {
-    photos: Vec<PexelsPhoto>,
-    next_page: Option<String>,
-}
-
-#[derive(Debug, Deserialize)]
-struct PexelsPhoto {
-    id: u64,
-    width: u32,
-    height: u32,
-    src: PexelsSrc,
-}
-
-#[derive(Debug, Deserialize)]
-struct PexelsSrc {
-    original: String,
-}
-
-#[derive(Debug, Deserialize)]
-struct UnsplashSearch {
-    results: Vec<UnsplashPhoto>,
-}
-
-#[derive(Debug, Deserialize)]
-struct UnsplashPhoto {
-    id: String,
-    width: u32,
-    height: u32,
-    urls: UnsplashUrls,
-}
-
-#[derive(Debug, Deserialize)]
-struct UnsplashUrls {
-    raw: String,
-}
-
-#[derive(Debug, Deserialize)]
-struct PixabaySearch {
-    hits: Vec<PixabayPhoto>,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct PixabayPhoto {
-    id: u64,
-    image_width: u32,
-    image_height: u32,
-    #[serde(rename = "imageURL")]
-    image_url: Option<String>,
-    #[serde(rename = "fullHDURL")]
-    full_hd_url: Option<String>,
-    #[serde(rename = "largeImageURL")]
-    large_image_url: Option<String>,
-}
-
-fn scale_to_box(width: u32, height: u32, max: u32) -> (u32, u32) {
-    let longest = width.max(height);
-    if longest <= max {
-        return (width, height);
-    }
-    let ratio = max as f64 / longest as f64;
-    (
-        (width as f64 * ratio).round() as u32,
-        (height as f64 * ratio).round() as u32,
-    )
-}
-
-impl PixabayPhoto {
-    fn best_source(&self) -> Option<(&str, u32, u32)> {
-        let (w, h) = (self.image_width, self.image_height);
-        if let Some(url) = &self.image_url {
-            return Some((url, w, h));
-        }
-        if let Some(url) = &self.full_hd_url {
-            let (w, h) = scale_to_box(w, h, 1920);
-            return Some((url, w, h));
-        }
-        self.large_image_url.as_deref().map(|url| {
-            let (w, h) = scale_to_box(w, h, 1280);
-            (url, w, h)
-        })
-    }
-}
-
-struct Image {
-    id: String,
-    url: String,
-    width: u32,
-    height: u32,
-    resize_locally: bool,
 }
 
 // -----------------------------------------------------------------------------
@@ -407,178 +318,6 @@ async fn save_log(log_file: &Path, id: &str) -> Result<()> {
     Ok(())
 }
 
-#[derive(Debug)]
-struct HttpError {
-    status: StatusCode,
-    detail: String,
-}
-
-impl std::fmt::Display for HttpError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "HTTP {} {}", self.status, self.detail)
-    }
-}
-
-impl std::error::Error for HttpError {}
-
-async fn http_error(resp: reqwest::Response) -> anyhow::Error {
-    let status = resp.status();
-    let body = resp.text().await.unwrap_or_default();
-    let detail: String = body.trim().chars().take(200).collect();
-    HttpError { status, detail }.into()
-}
-
-fn blocks_source(error: &anyhow::Error) -> bool {
-    error
-        .downcast_ref::<HttpError>()
-        .is_some_and(|e| matches!(e.status.as_u16(), 400 | 401 | 403 | 429))
-}
-
-// -----------------------------------------------------------------------------
-// Sources
-// -----------------------------------------------------------------------------
-#[derive(Clone, Copy, PartialEq)]
-enum Source {
-    Pexels,
-    Unsplash,
-    Pixabay,
-}
-
-impl Source {
-    fn name(self) -> &'static str {
-        match self {
-            Source::Pexels => "Pexels",
-            Source::Unsplash => "Unsplash",
-            Source::Pixabay => "Pixabay",
-        }
-    }
-
-    fn window(self) -> u64 {
-        match self {
-            Source::Pexels | Source::Unsplash => 3600,
-            Source::Pixabay => 60,
-        }
-    }
-
-    fn limit(self, limits: &Limits) -> u32 {
-        match self {
-            Source::Pexels => limits.pexels,
-            Source::Unsplash => limits.unsplash,
-            Source::Pixabay => limits.pixabay,
-        }
-    }
-
-    fn search_url(self, query: &str, page: u32, key: &str, filter: &SizeFilter) -> Result<Url> {
-        let page = page.to_string();
-        let mut params = vec![("page", page.as_str())];
-        let base = match self {
-            Source::Pexels => {
-                params.extend([("query", query), ("per_page", "80")]);
-                if let Some(o) = filter.orientation() {
-                    params.push(("orientation", o));
-                }
-                "https://api.pexels.com/v1/search"
-            }
-            Source::Unsplash => {
-                params.extend([("query", query), ("per_page", "30"), ("client_id", key)]);
-                if let Some(o) = filter.orientation() {
-                    params.push(("orientation", o));
-                }
-                "https://api.unsplash.com/search/photos"
-            }
-            Source::Pixabay => {
-                let orientation = match filter.orientation() {
-                    Some("landscape") => "horizontal",
-                    Some("portrait") => "vertical",
-                    _ => "all",
-                };
-                params.extend([
-                    ("key", key),
-                    ("q", query),
-                    ("image_type", "photo"),
-                    ("orientation", orientation),
-                    ("per_page", "200"),
-                    ("safesearch", "true"),
-                ]);
-                "https://pixabay.com/api/"
-            }
-        };
-        Ok(Url::parse_with_params(base, &params)?)
-    }
-
-    fn parse(self, body: &[u8], filter: &SizeFilter) -> Result<(Vec<Image>, usize, bool)> {
-        match self {
-            Source::Pexels => {
-                let data: PexelsSearch = serde_json::from_slice(body)?;
-                let scanned = data.photos.len();
-                let more = data.next_page.is_some();
-                let images = data
-                    .photos
-                    .into_iter()
-                    .filter_map(|p| {
-                        let (w, h) = filter.pick(p.width, p.height)?;
-                        let url = if (w, h) == (p.width, p.height) {
-                            p.src.original
-                        } else {
-                            format!(
-                                "{}?auto=compress&cs=tinysrgb&fm=jpg&fit=crop&w={}&h={}",
-                                p.src.original, w, h
-                            )
-                        };
-                        Some(Image {
-                            id: format!("pexels_{}", p.id),
-                            url,
-                            width: w,
-                            height: h,
-                            resize_locally: false,
-                        })
-                    })
-                    .collect();
-                Ok((images, scanned, more))
-            }
-            Source::Unsplash => {
-                let data: UnsplashSearch = serde_json::from_slice(body)?;
-                let scanned = data.results.len();
-                let images = data
-                    .results
-                    .into_iter()
-                    .filter_map(|p| {
-                        let (w, h) = filter.pick(p.width, p.height)?;
-                        Some(Image {
-                            id: format!("unsplash_{}", p.id),
-                            url: format!("{}&w={}&h={}&fit=crop&fm=jpg&q=100", p.urls.raw, w, h),
-                            width: w,
-                            height: h,
-                            resize_locally: false,
-                        })
-                    })
-                    .collect();
-                Ok((images, scanned, scanned > 0))
-            }
-            Source::Pixabay => {
-                let data: PixabaySearch = serde_json::from_slice(body)?;
-                let scanned = data.hits.len();
-                let images = data
-                    .hits
-                    .iter()
-                    .filter_map(|p| {
-                        let (url, avail_w, avail_h) = p.best_source()?;
-                        let (w, h) = filter.pick(avail_w, avail_h)?;
-                        Some(Image {
-                            id: format!("pixabay_{}", p.id),
-                            url: url.to_string(),
-                            width: w,
-                            height: h,
-                            resize_locally: true,
-                        })
-                    })
-                    .collect();
-                Ok((images, scanned, scanned == 200))
-            }
-        }
-    }
-}
-
 struct Quota {
     limits: Limits,
     usage: Usage,
@@ -587,7 +326,7 @@ struct Quota {
 
 impl Quota {
     fn acquire(&mut self, source: Source) -> Result<(), u64> {
-        let limit = source.limit(&self.limits);
+        let limit = self.limits.get(source.id(), source.default_limit());
         self.usage.acquire(source.name(), limit, source.window(), limits::now())?;
         let _ = self.usage.save(&self.path);
         Ok(())
@@ -617,11 +356,9 @@ async fn search(
             }
             break;
         }
-        let mut request = client.get(source.search_url(query, page, key, filter)?);
-        if source == Source::Pexels {
-            request = request.header("Authorization", key);
-        }
-        let resp = request.send().await.map_err(reqwest::Error::without_url)?;
+        let resp = source
+            .request(client, query, page, key, filter)?
+            .send().await.map_err(reqwest::Error::without_url)?;
         if !resp.status().is_success() {
             if scanned == 0 {
                 return Err(http_error(resp).await);
@@ -629,7 +366,7 @@ async fn search(
             break;
         }
         let body = resp.bytes().await.map_err(reqwest::Error::without_url)?;
-        let (images, count, more) = source.parse(&body, filter)?;
+        let (images, count, more) = source.parse(&body, filter, page)?;
         scanned += count;
         found.extend(images);
         if !more || found.len() >= MAX_PER_SOURCE {
@@ -727,7 +464,11 @@ async fn download_job(client: &Client, job: Job, log: &dyn Fn(String)) -> Result
                     waits.push(wait);
                     if announced.insert(source.name()) {
                         let unit = if source.window() == 60 { lang.per_minute } else { lang.per_hour };
-                        let limit = format!("{}{}", source.limit(&quota.limits), unit);
+                        let limit = format!(
+                            "{}{}",
+                            quota.limits.get(source.id(), source.default_limit()),
+                            unit
+                        );
                         log(fill(lang.limit_reached, &[&source.name(), &limit, &format_wait(wait)]));
                     }
                 }
@@ -788,7 +529,9 @@ async fn download_job(client: &Client, job: Job, log: &dyn Fn(String)) -> Result
 }
 
 fn http_client() -> Result<Client> {
-    let builder = Client::builder().timeout(Duration::from_secs(60));
+    let builder = Client::builder()
+        .timeout(Duration::from_secs(60))
+        .user_agent(format!("Oxywall/{} (+https://github.com/Promethyxx/Oxywall)", APP_VERSION));
     #[cfg(target_os = "android")]
     let builder = builder.tls_backend_preconfigured(android::tls_config()?);
     Ok(builder.build()?)
@@ -817,6 +560,17 @@ fn run_download(log_tx: mpsc::Sender<String>, job: Job, ctx: egui::Context) {
 // -----------------------------------------------------------------------------
 // GUI helpers
 // -----------------------------------------------------------------------------
+fn apply_fonts(ctx: &egui::Context, language: Language) {
+    let mut fonts = egui::FontDefinitions::default();
+    let mut cjk = egui::FontData::from_static(NOTO_CJK);
+    cjk.index = language.cjk_face();
+    fonts.font_data.insert("noto_cjk".to_owned(), Arc::new(cjk));
+    for family in [egui::FontFamily::Proportional, egui::FontFamily::Monospace] {
+        fonts.families.entry(family).or_default().push("noto_cjk".to_owned());
+    }
+    ctx.set_fonts(fonts);
+}
+
 fn load_texture(ctx: &egui::Context, name: &str, bytes: &[u8]) -> egui::TextureHandle {
     let image = image::load_from_memory(bytes)
         .expect("Failed to decode image")
@@ -865,6 +619,8 @@ struct AppConfig {
     language: Language,
     #[serde(default)]
     limits: Limits,
+    #[serde(default)]
+    sources: BTreeMap<String, bool>,
 }
 
 /// The executable's directory when it is writable (portable use),
@@ -973,9 +729,8 @@ struct OxywallApp {
     tab: Tab,
     language: Language,
 
-    pexels_key: String,
-    unsplash_key: String,
-    pixabay_key: String,
+    keys: HashMap<Source, String>,
+    enabled: BTreeMap<String, bool>,
 
     env_path: String,
     output_dir: String,
@@ -1006,6 +761,7 @@ impl OxywallApp {
         ctx.set_visuals(egui::Visuals::dark());
 
         let cfg = load_config();
+        apply_fonts(ctx, cfg.language);
         let (themes, themes_error) = load_themes(cfg.language.text());
 
         let mut app = Self {
@@ -1014,9 +770,11 @@ impl OxywallApp {
             tex_light: load_texture(ctx, "logo_light", LOGO_LIGHT),
             tab: Tab::Download,
             language: cfg.language,
-            pexels_key: env::var("PEXELS_API_KEY").unwrap_or_default(),
-            unsplash_key: env::var("UNSPLASH_API_KEY").unwrap_or_default(),
-            pixabay_key: env::var("PIXABAY_API_KEY").unwrap_or_default(),
+            keys: Source::ALL
+                .into_iter()
+                .filter_map(|s| Some((s, env::var(s.env_var()?).ok()?)))
+                .collect(),
+            enabled: cfg.sources,
             env_path: String::new(),
             #[cfg(not(target_os = "android"))]
             output_dir: cfg
@@ -1060,11 +818,9 @@ impl OxywallApp {
             }
             let Some((key, val)) = line.split_once('=') else { continue };
             let val = val.trim().trim_matches('"').trim_matches('\'').trim().to_string();
-            match key.trim() {
-                "PEXELS_API_KEY" => self.pexels_key = val,
-                "UNSPLASH_API_KEY" => self.unsplash_key = val,
-                "PIXABAY_API_KEY" => self.pixabay_key = val,
-                _ => {}
+            let name = key.trim();
+            if let Some(source) = Source::ALL.into_iter().find(|s| s.env_var() == Some(name)) {
+                self.keys.insert(source, val);
             }
         }
     }
@@ -1081,10 +837,13 @@ impl OxywallApp {
     }
 
     fn env_content(&self) -> String {
-        format!(
-            "PEXELS_API_KEY={}\nUNSPLASH_API_KEY={}\nPIXABAY_API_KEY={}\n",
-            self.pexels_key, self.unsplash_key, self.pixabay_key
-        )
+        Source::ALL
+            .into_iter()
+            .filter_map(|s| {
+                let var = s.env_var()?;
+                Some(format!("{}={}\n", var, self.keys.get(&s).map_or("", |k| k.trim())))
+            })
+            .collect()
     }
 
     #[cfg(not(target_os = "android"))]
@@ -1104,7 +863,8 @@ impl OxywallApp {
             env_path: (!self.env_path.is_empty()).then(|| self.env_path.clone()),
             sizes: self.sizes.clone(),
             language: self.language,
-            limits: self.limits,
+            limits: self.limits.clone(),
+            sources: self.enabled.clone(),
         };
         if let Err(e) = write_json("config.json", &config) {
             self.log_lines.push(fill(self.language.text().save_failed, &[&"config.json", &e]));
@@ -1117,16 +877,25 @@ impl OxywallApp {
         }
     }
 
+    fn is_enabled(&self, source: Source) -> bool {
+        self.enabled
+            .get(source.id())
+            .copied()
+            .unwrap_or_else(|| source.enabled_by_default())
+    }
+
+    #[cfg(not(target_os = "android"))]
+    fn has_keys(&self) -> bool {
+        self.keys.values().any(|k| !k.trim().is_empty())
+    }
+
     fn keys(&self) -> Vec<(Source, String)> {
-        [
-            (Source::Pexels, &self.pexels_key),
-            (Source::Unsplash, &self.unsplash_key),
-            (Source::Pixabay, &self.pixabay_key),
-        ]
-        .into_iter()
-        .map(|(source, key)| (source, key.trim().to_string()))
-        .filter(|(_, key)| !key.is_empty())
-        .collect()
+        Source::ALL
+            .into_iter()
+            .filter(|&s| self.is_enabled(s))
+            .map(|s| (s, self.keys.get(&s).map_or("", |k| k.trim()).to_string()))
+            .filter(|(s, key)| !s.key_required() || !key.is_empty())
+            .collect()
     }
 
     fn start_download(&mut self, ctx: &egui::Context) {
@@ -1142,7 +911,7 @@ impl OxywallApp {
             output_dir: PathBuf::from(&self.output_dir),
             cancel: self.cancel.clone(),
             lang: self.language.text(),
-            limits: self.limits,
+            limits: self.limits.clone(),
         };
 
         let (tx, rx) = mpsc::channel::<String>();
@@ -1232,48 +1001,75 @@ impl OxywallApp {
         });
     }
 
-    fn keys_group(&mut self, ui: &mut egui::Ui) {
+    fn sources_group(&mut self, ui: &mut egui::Ui) {
         let lang = self.language.text();
+        let mut changed = false;
         #[cfg(target_os = "android")]
         let mut edited = false;
 
         ui.group(|ui| {
             ui.set_width(ui.available_width());
-            ui.label(egui::RichText::new(lang.api_keys).strong());
-            let field_width = (ui.available_width() - 160.0).clamp(100.0, 280.0);
-            egui::Grid::new("api_keys_grid")
-                .num_columns(3)
+            ui.label(egui::RichText::new(lang.sources_title).strong());
+            let field_width = (ui.available_width() - 360.0).clamp(100.0, 280.0);
+            egui::Grid::new("sources_grid")
+                .num_columns(4)
                 .spacing([8.0, 6.0])
                 .show(ui, |ui| {
-                    for (label, hint, key) in [
-                        ("Pexels", "PEXELS_API_KEY", &mut self.pexels_key),
-                        ("Unsplash", "UNSPLASH_API_KEY", &mut self.unsplash_key),
-                        ("Pixabay", "PIXABAY_API_KEY", &mut self.pixabay_key),
-                    ] {
-                        ui.label(label);
-                        let _field = ui.add_sized(
-                            [field_width, 20.0],
-                            egui::TextEdit::singleline(key).hint_text(hint).password(true),
-                        );
-                        #[cfg(not(target_os = "android"))]
-                        if ui.button(lang.copy).clicked() {
-                            ui.ctx().copy_text(key.clone());
+                    for source in Source::ALL {
+                        let mut enabled = self.is_enabled(source);
+                        if ui.checkbox(&mut enabled, source.name()).changed() {
+                            self.enabled.insert(source.id().to_string(), enabled);
+                            changed = true;
                         }
-                        #[cfg(target_os = "android")]
-                        {
-                            edited |= _field.lost_focus();
-                            if ui.button(lang.paste).clicked()
-                                && let Some(text) = android::clipboard_text()
-                            {
-                                *key = text.trim().to_string();
-                                edited = true;
+                        let hint = match source.key() {
+                            KeyKind::Required(var) => Some(var.to_string()),
+                            KeyKind::Optional(var) => Some(format!("{} ({})", var, lang.optional)),
+                            KeyKind::None => None,
+                        };
+                        match hint {
+                            Some(hint) => {
+                                let key = self.keys.entry(source).or_default();
+                                let _field = ui.add_enabled(
+                                    enabled,
+                                    egui::TextEdit::singleline(key)
+                                        .hint_text(hint)
+                                        .password(true)
+                                        .desired_width(field_width),
+                                );
+                                #[cfg(not(target_os = "android"))]
+                                if ui.add_enabled(enabled, egui::Button::new(lang.copy)).clicked() {
+                                    ui.ctx().copy_text(key.clone());
+                                }
+                                #[cfg(target_os = "android")]
+                                {
+                                    edited |= _field.lost_focus();
+                                    if ui.add_enabled(enabled, egui::Button::new(lang.paste)).clicked()
+                                        && let Some(text) = android::clipboard_text()
+                                    {
+                                        *key = text.trim().to_string();
+                                        edited = true;
+                                    }
+                                }
+                            }
+                            None => {
+                                ui.add_enabled(enabled, egui::Label::new(lang.no_key));
+                                ui.label("");
                             }
                         }
+                        let unit = if source.window() == 60 { lang.per_minute } else { lang.per_hour };
+                        let limit = self.limits.get_mut(source.id(), source.default_limit());
+                        changed |= ui
+                            .add_enabled(
+                                enabled,
+                                egui::DragValue::new(limit).range(1..=100_000).suffix(unit),
+                            )
+                            .changed();
                         ui.end_row();
                     }
                 });
+            ui.label(lang.limits_hint);
             #[cfg(not(target_os = "android"))]
-            if !self.keys().is_empty() {
+            if self.has_keys() {
                 let label = if self.env_path.is_empty() { lang.env_save } else { lang.env_update };
                 if ui.add_enabled(self.dialog.is_none(), egui::Button::new(label)).clicked() {
                     let ctx = ui.ctx().clone();
@@ -1282,6 +1078,9 @@ impl OxywallApp {
             }
         });
 
+        if changed {
+            self.persist_config();
+        }
         #[cfg(target_os = "android")]
         if edited {
             self.save_keys();
@@ -1327,9 +1126,6 @@ impl OxywallApp {
         let ctx = ui.ctx().clone();
         let lang = self.language.text();
 
-        #[cfg(not(target_os = "android"))]
-        self.env_group(ui);
-        self.keys_group(ui);
         self.output_group(ui);
 
         ui.group(|ui| {
@@ -1367,7 +1163,7 @@ impl OxywallApp {
         } else if self.sizes.targets().is_empty() {
             Some(lang.need_size)
         } else if self.keys().is_empty() {
-            Some(lang.need_key)
+            Some(lang.need_source)
         } else {
             None
         };
@@ -1518,42 +1314,32 @@ impl OxywallApp {
 
 impl OxywallApp {
     fn config_tab(&mut self, ui: &mut egui::Ui) {
+        egui::ScrollArea::both()
+            .auto_shrink([false; 2])
+            .show(ui, |ui| {
+                self.language_group(ui);
+                #[cfg(not(target_os = "android"))]
+                self.env_group(ui);
+                self.sources_group(ui);
+            });
+    }
+
+    fn language_group(&mut self, ui: &mut egui::Ui) {
         let lang = self.language.text();
-        let mut changed = false;
+        let previous = self.language;
         ui.group(|ui| {
             ui.set_width(ui.available_width());
             ui.label(egui::RichText::new(lang.language).strong());
-            ui.horizontal(|ui| {
-                for language in Language::ALL {
-                    changed |= ui
-                        .radio_value(&mut self.language, language, language.name())
-                        .changed();
-                }
-            });
-        });
-        ui.group(|ui| {
-            ui.set_width(ui.available_width());
-            ui.label(egui::RichText::new(lang.limits_title).strong());
-            egui::Grid::new("limits_grid")
-                .num_columns(3)
-                .spacing([8.0, 6.0])
-                .show(ui, |ui| {
-                    for (source, value) in [
-                        (Source::Pexels, &mut self.limits.pexels),
-                        (Source::Unsplash, &mut self.limits.unsplash),
-                        (Source::Pixabay, &mut self.limits.pixabay),
-                    ] {
-                        ui.label(source.name());
-                        changed |= ui
-                            .add(egui::DragValue::new(value).range(1..=100_000))
-                            .changed();
-                        ui.label(if source.window() == 60 { lang.per_minute } else { lang.per_hour });
-                        ui.end_row();
+            egui::ComboBox::from_id_salt("language")
+                .selected_text(self.language.name())
+                .show_ui(ui, |ui| {
+                    for language in Language::ALL {
+                        ui.selectable_value(&mut self.language, language, language.name());
                     }
                 });
-            ui.label(lang.limits_hint);
         });
-        if changed {
+        if self.language != previous {
+            apply_fonts(ui.ctx(), self.language);
             self.persist_config();
         }
     }
@@ -1696,4 +1482,42 @@ fn android_main(app: android_activity::AndroidApp) {
         ..Default::default()
     });
     std::process::exit(0);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fonts_cover_every_language() {
+        for language in Language::ALL {
+            let ctx = egui::Context::default();
+            apply_fonts(&ctx, language);
+            ctx.run_ui(Default::default(), |_| {}).textures_delta.clear();
+            let lang = language.text();
+            let mut text: Vec<&str> = lang.theme_names.to_vec();
+            text.extend([
+                language.name(),
+                lang.tab_download,
+                lang.tab_config,
+                lang.need_source,
+                lang.need_sub,
+                lang.exact_only,
+                lang.themes_invalid,
+                lang.limit_reached,
+                lang.all_limited,
+                lang.done,
+                lang.limits_hint,
+                lang.no_key,
+            ]);
+            let missing: String = ctx.fonts_mut(|f| {
+                text.iter()
+                    .flat_map(|s| s.chars())
+                    .filter(|c| c.is_alphanumeric())
+                    .filter(|c| !f.has_glyph(&egui::FontId::proportional(14.0), *c))
+                    .collect()
+            });
+            assert!(missing.is_empty(), "{:?} missing glyphs: {}", language, missing);
+        }
+    }
 }
