@@ -37,6 +37,7 @@ This project is licensed under the GNU General Public License v3.0 — see [LICE
 
 ## 🟢 IN PROGRESS
 ## 🟡 NEXT
+- MS Store release
 - WinGet release
 ### feat:
 - Ability to register additional APIs
@@ -44,5 +45,5 @@ This project is licensed under the GNU General Public License v3.0 — see [LICE
 - Add languages: Portuguese, Spanish, German, Dutch, Italian, Arabic, Turkish, Mandarin, Korean, Russian, Japanese, Hindi, Polish, Ukrainian
 ## 🔵 LATER
 ### ci:
-- Automate WinGet updates through CI pull requests
+- Automate WinGet, MS Store updates through CI
 ---
