@@ -1,3 +1,23 @@
+## [1.0.3] - 2026-12-11
+
+### 🚀 Features
+
+- Add 7 image sources and 12 UI languages
+
+### 📚 Documentation
+
+- Add BUILD.md and PRIVACY.md, align README with other projects
+- Update README
+- Update README
+- Add screenshot, features and badges to README
+
+### ⚙️ Miscellaneous Tasks
+
+- Translate build.rs comments to English
+
+### 💼 Other
+
+- Add oxyshop cargo profile for local release signing and anndroid sdk version 28 >31
 ## [1.0.0] - 2026-12-08
 
 ### 📚 Documentation
