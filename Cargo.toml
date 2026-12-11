@@ -46,7 +46,7 @@ build_targets = ["aarch64-linux-android"]
 resources = "assets/res"
 
 [package.metadata.android.sdk]
-min_sdk_version = 30
+min_sdk_version = 31
 target_sdk_version = 37
 
 [[package.metadata.android.uses_permission]]
@@ -74,3 +74,6 @@ categories = ["android.intent.category.LAUNCHER"]
 
 [profile.release]
 strip = true
+
+[profile.oxywall]
+inherits = "release"
