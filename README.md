@@ -62,8 +62,8 @@ Request limits are set per source in the Config tab (defaults: Pexels 200/h, Uns
 # Roadmap
 
 ## 🟢 IN PROGRESS
-## 🟡 NEXT
 - MS Store release
+## 🟡 NEXT
 - WinGet release
 ### chore:
 - Add languages: Arabic, Hindi (waiting for right-to-left and complex text shaping in egui)
