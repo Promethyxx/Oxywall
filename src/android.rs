@@ -1,7 +1,7 @@
 use android_activity::AndroidApp;
 use anyhow::Result;
 use jni::objects::{JObject, JString, JValue};
-use jni::{jni_sig, jni_str, Env, JavaVM};
+use jni::{Env, JavaVM, jni_sig, jni_str};
 use std::mem::ManuallyDrop;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -53,11 +53,19 @@ pub fn pictures_dir() -> PathBuf {
             )?
             .l()?;
         let path = env
-            .call_method(&file, jni_str!("getAbsolutePath"), jni_sig!("()Ljava/lang/String;"), &[])?
+            .call_method(
+                &file,
+                jni_str!("getAbsolutePath"),
+                jni_sig!("()Ljava/lang/String;"),
+                &[],
+            )?
             .l()?;
         to_string(env, path)
     })
-    .map_or_else(|| PathBuf::from("/storage/emulated/0/Pictures"), PathBuf::from)
+    .map_or_else(
+        || PathBuf::from("/storage/emulated/0/Pictures"),
+        PathBuf::from,
+    )
 }
 
 pub fn has_storage_access() -> bool {
@@ -76,7 +84,12 @@ pub fn has_storage_access() -> bool {
 pub fn request_storage_access() {
     let _ = with_activity(|env, activity| {
         let package = env
-            .call_method(activity, jni_str!("getPackageName"), jni_sig!("()Ljava/lang/String;"), &[])?
+            .call_method(
+                activity,
+                jni_str!("getPackageName"),
+                jni_sig!("()Ljava/lang/String;"),
+                &[],
+            )?
             .l()?;
         let package = to_string(env, package)?;
         let address = env.new_string(format!("package:{package}"))?;
@@ -143,7 +156,12 @@ pub fn clipboard_text() -> Option<String> {
             )?
             .l()?;
         let text = env
-            .call_method(&chars, jni_str!("toString"), jni_sig!("()Ljava/lang/String;"), &[])?
+            .call_method(
+                &chars,
+                jni_str!("toString"),
+                jni_sig!("()Ljava/lang/String;"),
+                &[],
+            )?
             .l()?;
         to_string(env, text).map(Some)
     })
@@ -154,10 +172,20 @@ pub fn clipboard_text() -> Option<String> {
 pub fn system_insets() -> Option<[i32; 4]> {
     with_activity(|env, activity| {
         let window = env
-            .call_method(activity, jni_str!("getWindow"), jni_sig!("()Landroid/view/Window;"), &[])?
+            .call_method(
+                activity,
+                jni_str!("getWindow"),
+                jni_sig!("()Landroid/view/Window;"),
+                &[],
+            )?
             .l()?;
         let view = env
-            .call_method(&window, jni_str!("getDecorView"), jni_sig!("()Landroid/view/View;"), &[])?
+            .call_method(
+                &window,
+                jni_str!("getDecorView"),
+                jni_sig!("()Landroid/view/View;"),
+                &[],
+            )?
             .l()?;
         let insets = env
             .call_method(
@@ -197,15 +225,19 @@ pub fn system_insets() -> Option<[i32; 4]> {
         Ok(Some([
             env.get_field(&area, jni_str!("left"), jni_sig!("I"))?.i()?,
             env.get_field(&area, jni_str!("top"), jni_sig!("I"))?.i()?,
-            env.get_field(&area, jni_str!("right"), jni_sig!("I"))?.i()?,
-            env.get_field(&area, jni_str!("bottom"), jni_sig!("I"))?.i()?,
+            env.get_field(&area, jni_str!("right"), jni_sig!("I"))?
+                .i()?,
+            env.get_field(&area, jni_str!("bottom"), jni_sig!("I"))?
+                .i()?,
         ]))
     })
     .flatten()
 }
 
 pub fn tls_config() -> Result<rustls::ClientConfig> {
-    let roots = rustls::RootCertStore { roots: webpki_roots::TLS_SERVER_ROOTS.to_vec() };
+    let roots = rustls::RootCertStore {
+        roots: webpki_roots::TLS_SERVER_ROOTS.to_vec(),
+    };
     let provider = Arc::new(rustls::crypto::aws_lc_rs::default_provider());
     Ok(rustls::ClientConfig::builder_with_provider(provider)
         .with_safe_default_protocol_versions()?

@@ -6,21 +6,21 @@ mod sources;
 
 use anyhow::Result;
 use eframe::egui;
-use lang::{fill, Lang, Language};
-use limits::{format_wait, Limits, Usage};
+use lang::{Lang, Language, fill};
+use limits::{Limits, Usage, format_wait};
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
-use sources::{blocks_source, http_error, Image, KeyKind, Source};
+use sources::{Image, KeyKind, Source, blocks_source, http_error};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::env;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{mpsc, Arc};
 #[cfg(not(target_os = "android"))]
 use std::sync::Mutex;
-use tokio::fs::{create_dir_all, OpenOptions};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, mpsc};
+use tokio::fs::{OpenOptions, create_dir_all};
 use tokio::io::AsyncWriteExt;
-use tokio::time::{sleep, Duration};
+use tokio::time::{Duration, sleep};
 
 // -----------------------------------------------------------------------------
 // Embedded assets
@@ -43,96 +43,261 @@ const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 // Default themes
 // -----------------------------------------------------------------------------
 const DEFAULT_THEMES: &[(&str, &[&str])] = &[
-    ("nature landscape", &[
-        "nature landscape", "countryside fields", "valley panorama",
-        "river stream nature", "waterfall tropical", "prairie wildflowers",
-        "savanna landscape", "desert dunes", "canyon landscape",
-        "lake reflection nature", "spring blossoms landscape", "autumn foliage scenery",
-    ]),
-    ("space galaxy", &[
-        "space galaxy", "nebula stars", "milky way night sky",
-        "planet surface", "solar system", "aurora borealis sky",
-        "cosmos deep space", "starfield universe", "supernova explosion",
-        "astronaut space", "space station orbit", "moon surface craters",
-    ]),
-    ("architecture", &[
-        "architecture building", "modern architecture", "gothic cathedral",
-        "skyscraper cityscape", "ancient ruins", "japanese temple",
-        "brutalist architecture", "art deco building", "bridge engineering",
-        "interior design luxury", "mosque architecture", "castle medieval",
-    ]),
-    ("abstract", &[
-        "abstract colorful", "geometric patterns", "fractal art",
-        "abstract gradient", "minimalist abstract", "liquid abstract",
-        "abstract smoke", "neon abstract", "abstract texture",
-        "abstract waves", "marble texture abstract", "abstract light trails",
-    ]),
-    ("mountains", &[
-        "mountains landscape", "snowy mountain peaks", "mountain lake alpine",
-        "himalaya mountains", "volcano landscape", "mountain forest fog",
-        "rocky mountains", "mountain sunset", "dolomites italy",
-        "mountain trail hiking", "mountain clouds aerial", "fjord mountains norway",
-    ]),
-    ("art", &[
-        "renaissance painting", "oil painting classic", "impressionist art",
-        "baroque art painting", "watercolor painting", "surrealist art",
-        "art nouveau illustration", "classical sculpture", "fresco painting",
-        "romantic era painting", "ukiyo-e japanese art", "mosaic art ancient",
-    ]),
-    ("animals", &[
-        "wildlife animal", "lion portrait", "eagle bird flight",
-        "underwater fish coral", "wolf forest", "elephant savanna",
-        "butterfly macro", "horse running", "owl night bird",
-        "tiger jungle", "bear wilderness", "fox nature wildlife",
-    ]),
-    ("ocean", &[
-        "ocean waves", "underwater coral reef", "deep sea creatures",
-        "tropical beach turquoise", "ocean aerial view", "whale underwater",
-        "surfing big wave", "jellyfish underwater", "shipwreck diving",
-        "ocean sunset horizon", "manta ray underwater", "arctic ice ocean",
-    ]),
-    ("city", &[
-        "city skyline night", "neon city street", "tokyo night city",
-        "new york skyline", "cyberpunk city", "rainy city street",
-        "city aerial view", "hong kong cityscape", "city traffic lights",
-        "dubai skyline", "paris city night", "urban street photography",
-    ]),
-    ("forest", &[
-        "dark forest fog", "enchanted forest", "bamboo forest",
-        "autumn forest path", "tropical rainforest", "forest sunlight rays",
-        "redwood giant trees", "forest snow winter", "mossy forest creek",
-        "birch forest white", "forest aerial drone", "jungle dense vegetation",
-    ]),
-    ("macro", &[
-        "macro water drops", "macro insect eyes", "macro flower petals",
-        "snowflake macro crystal", "macro spider web dew", "macro feather detail",
-        "macro leaf veins", "macro bubbles", "macro rust texture",
-        "macro ice crystals", "macro dandelion seeds", "macro gemstone mineral",
-    ]),
-    ("weather", &[
-        "lightning storm", "aurora borealis", "tornado storm",
-        "dramatic clouds sky", "rainbow landscape", "blizzard snow storm",
-        "fog mist morning", "sandstorm desert", "sunset dramatic sky",
-        "thunder dark clouds", "ice storm frozen", "monsoon rain tropical",
-    ]),
-    ("vehicles", &[
-        "supercar sports car", "motorcycle road", "vintage classic car",
-        "fighter jet aircraft", "sailboat ocean", "train landscape scenic",
-        "helicopter aerial", "racing car track", "spaceship concept",
-        "submarine underwater", "hot air balloon", "off road 4x4 adventure",
-    ]),
-    ("fantasy", &[
-        "fantasy landscape castle", "dragon fantasy art", "fantasy forest magical",
-        "concept art sci-fi", "fantasy underwater city", "steampunk illustration",
-        "dark fantasy artwork", "celestial fantasy art", "mythical creatures art",
-        "enchanted kingdom", "fantasy warrior artwork", "alien planet landscape",
-    ]),
-    ("pop culture", &[
-        "anime wallpaper", "anime scenery", "manga art style",
-        "video game screenshot", "retro gaming pixel art", "pop art colorful",
-        "synthwave retrowave", "vaporwave aesthetic", "comic book art",
-        "cyberpunk anime", "studio ghibli style", "neon retro 80s",
-    ]),
+    (
+        "nature landscape",
+        &[
+            "nature landscape",
+            "countryside fields",
+            "valley panorama",
+            "river stream nature",
+            "waterfall tropical",
+            "prairie wildflowers",
+            "savanna landscape",
+            "desert dunes",
+            "canyon landscape",
+            "lake reflection nature",
+            "spring blossoms landscape",
+            "autumn foliage scenery",
+        ],
+    ),
+    (
+        "space galaxy",
+        &[
+            "space galaxy",
+            "nebula stars",
+            "milky way night sky",
+            "planet surface",
+            "solar system",
+            "aurora borealis sky",
+            "cosmos deep space",
+            "starfield universe",
+            "supernova explosion",
+            "astronaut space",
+            "space station orbit",
+            "moon surface craters",
+        ],
+    ),
+    (
+        "architecture",
+        &[
+            "architecture building",
+            "modern architecture",
+            "gothic cathedral",
+            "skyscraper cityscape",
+            "ancient ruins",
+            "japanese temple",
+            "brutalist architecture",
+            "art deco building",
+            "bridge engineering",
+            "interior design luxury",
+            "mosque architecture",
+            "castle medieval",
+        ],
+    ),
+    (
+        "abstract",
+        &[
+            "abstract colorful",
+            "geometric patterns",
+            "fractal art",
+            "abstract gradient",
+            "minimalist abstract",
+            "liquid abstract",
+            "abstract smoke",
+            "neon abstract",
+            "abstract texture",
+            "abstract waves",
+            "marble texture abstract",
+            "abstract light trails",
+        ],
+    ),
+    (
+        "mountains",
+        &[
+            "mountains landscape",
+            "snowy mountain peaks",
+            "mountain lake alpine",
+            "himalaya mountains",
+            "volcano landscape",
+            "mountain forest fog",
+            "rocky mountains",
+            "mountain sunset",
+            "dolomites italy",
+            "mountain trail hiking",
+            "mountain clouds aerial",
+            "fjord mountains norway",
+        ],
+    ),
+    (
+        "art",
+        &[
+            "renaissance painting",
+            "oil painting classic",
+            "impressionist art",
+            "baroque art painting",
+            "watercolor painting",
+            "surrealist art",
+            "art nouveau illustration",
+            "classical sculpture",
+            "fresco painting",
+            "romantic era painting",
+            "ukiyo-e japanese art",
+            "mosaic art ancient",
+        ],
+    ),
+    (
+        "animals",
+        &[
+            "wildlife animal",
+            "lion portrait",
+            "eagle bird flight",
+            "underwater fish coral",
+            "wolf forest",
+            "elephant savanna",
+            "butterfly macro",
+            "horse running",
+            "owl night bird",
+            "tiger jungle",
+            "bear wilderness",
+            "fox nature wildlife",
+        ],
+    ),
+    (
+        "ocean",
+        &[
+            "ocean waves",
+            "underwater coral reef",
+            "deep sea creatures",
+            "tropical beach turquoise",
+            "ocean aerial view",
+            "whale underwater",
+            "surfing big wave",
+            "jellyfish underwater",
+            "shipwreck diving",
+            "ocean sunset horizon",
+            "manta ray underwater",
+            "arctic ice ocean",
+        ],
+    ),
+    (
+        "city",
+        &[
+            "city skyline night",
+            "neon city street",
+            "tokyo night city",
+            "new york skyline",
+            "cyberpunk city",
+            "rainy city street",
+            "city aerial view",
+            "hong kong cityscape",
+            "city traffic lights",
+            "dubai skyline",
+            "paris city night",
+            "urban street photography",
+        ],
+    ),
+    (
+        "forest",
+        &[
+            "dark forest fog",
+            "enchanted forest",
+            "bamboo forest",
+            "autumn forest path",
+            "tropical rainforest",
+            "forest sunlight rays",
+            "redwood giant trees",
+            "forest snow winter",
+            "mossy forest creek",
+            "birch forest white",
+            "forest aerial drone",
+            "jungle dense vegetation",
+        ],
+    ),
+    (
+        "macro",
+        &[
+            "macro water drops",
+            "macro insect eyes",
+            "macro flower petals",
+            "snowflake macro crystal",
+            "macro spider web dew",
+            "macro feather detail",
+            "macro leaf veins",
+            "macro bubbles",
+            "macro rust texture",
+            "macro ice crystals",
+            "macro dandelion seeds",
+            "macro gemstone mineral",
+        ],
+    ),
+    (
+        "weather",
+        &[
+            "lightning storm",
+            "aurora borealis",
+            "tornado storm",
+            "dramatic clouds sky",
+            "rainbow landscape",
+            "blizzard snow storm",
+            "fog mist morning",
+            "sandstorm desert",
+            "sunset dramatic sky",
+            "thunder dark clouds",
+            "ice storm frozen",
+            "monsoon rain tropical",
+        ],
+    ),
+    (
+        "vehicles",
+        &[
+            "supercar sports car",
+            "motorcycle road",
+            "vintage classic car",
+            "fighter jet aircraft",
+            "sailboat ocean",
+            "train landscape scenic",
+            "helicopter aerial",
+            "racing car track",
+            "spaceship concept",
+            "submarine underwater",
+            "hot air balloon",
+            "off road 4x4 adventure",
+        ],
+    ),
+    (
+        "fantasy",
+        &[
+            "fantasy landscape castle",
+            "dragon fantasy art",
+            "fantasy forest magical",
+            "concept art sci-fi",
+            "fantasy underwater city",
+            "steampunk illustration",
+            "dark fantasy artwork",
+            "celestial fantasy art",
+            "mythical creatures art",
+            "enchanted kingdom",
+            "fantasy warrior artwork",
+            "alien planet landscape",
+        ],
+    ),
+    (
+        "pop culture",
+        &[
+            "anime wallpaper",
+            "anime scenery",
+            "manga art style",
+            "video game screenshot",
+            "retro gaming pixel art",
+            "pop art colorful",
+            "synthwave retrowave",
+            "vaporwave aesthetic",
+            "comic book art",
+            "cyberpunk anime",
+            "studio ghibli style",
+            "neon retro 80s",
+        ],
+    ),
 ];
 
 // -----------------------------------------------------------------------------
@@ -159,7 +324,10 @@ fn default_themes() -> Vec<Theme> {
             name: name.to_string(),
             subs: subs
                 .iter()
-                .map(|s| SubTheme { name: s.to_string(), enabled: false })
+                .map(|s| SubTheme {
+                    name: s.to_string(),
+                    enabled: false,
+                })
                 .collect(),
         })
         .collect()
@@ -185,7 +353,10 @@ fn add_theme(themes: &mut Vec<Theme>, name: &str) -> bool {
     if name.is_empty() || themes.iter().any(|t| t.name.eq_ignore_ascii_case(name)) {
         return false;
     }
-    themes.push(Theme { name: name.to_string(), subs: Vec::new() });
+    themes.push(Theme {
+        name: name.to_string(),
+        subs: Vec::new(),
+    });
     true
 }
 
@@ -194,7 +365,10 @@ fn add_sub(theme: &mut Theme, name: &str) -> bool {
     if name.is_empty() || theme.subs.iter().any(|s| s.name.eq_ignore_ascii_case(name)) {
         return false;
     }
-    theme.subs.push(SubTheme { name: name.to_string(), enabled: true });
+    theme.subs.push(SubTheme {
+        name: name.to_string(),
+        enabled: true,
+    });
     true
 }
 
@@ -212,10 +386,20 @@ fn selected_queries(themes: &[Theme]) -> Vec<String> {
 fn folder_name(query: &str) -> String {
     let name: String = query
         .chars()
-        .map(|c| if c.is_control() || " <>:\"/\\|?*".contains(c) { '_' } else { c })
+        .map(|c| {
+            if c.is_control() || " <>:\"/\\|?*".contains(c) {
+                '_'
+            } else {
+                c
+            }
+        })
         .collect();
     let name = name.trim_matches('.');
-    if name.is_empty() { "theme".to_string() } else { name.to_string() }
+    if name.is_empty() {
+        "theme".to_string()
+    } else {
+        name.to_string()
+    }
 }
 
 // -----------------------------------------------------------------------------
@@ -250,10 +434,18 @@ impl Default for Sizes {
 impl Sizes {
     fn targets(&self) -> Vec<(u32, u32)> {
         let mut list = Vec::new();
-        if self.full_hd { list.push((1920, 1080)); }
-        if self.qhd { list.push((2560, 1440)); }
-        if self.uhd { list.push((3840, 2160)); }
-        if self.custom { list.push((self.custom_width, self.custom_height)); }
+        if self.full_hd {
+            list.push((1920, 1080));
+        }
+        if self.qhd {
+            list.push((2560, 1440));
+        }
+        if self.uhd {
+            list.push((3840, 2160));
+        }
+        if self.custom {
+            list.push((self.custom_width, self.custom_height));
+        }
         list.sort_by_key(|&(w, h)| std::cmp::Reverse(w as u64 * h as u64));
         list.dedup();
         list
@@ -268,7 +460,10 @@ pub(crate) struct SizeFilter {
 
 impl SizeFilter {
     pub(crate) fn smallest(&self) -> Option<(u32, u32)> {
-        self.targets.iter().copied().min_by_key(|&(w, h)| w as u64 * h as u64)
+        self.targets
+            .iter()
+            .copied()
+            .min_by_key(|&(w, h)| w as u64 * h as u64)
     }
 
     pub(crate) fn pick(&self, width: u32, height: u32) -> Option<(u32, u32)> {
@@ -327,7 +522,8 @@ struct Quota {
 impl Quota {
     fn acquire(&mut self, source: Source) -> Result<(), u64> {
         let limit = self.limits.get(source.id(), source.default_limit());
-        self.usage.acquire(source.name(), limit, source.window(), limits::now())?;
+        self.usage
+            .acquire(source.name(), limit, source.window(), limits::now())?;
         let _ = self.usage.save(&self.path);
         Ok(())
     }
@@ -358,7 +554,9 @@ async fn search(
         }
         let resp = source
             .request(client, query, page, key, filter)?
-            .send().await.map_err(reqwest::Error::without_url)?;
+            .send()
+            .await
+            .map_err(reqwest::Error::without_url)?;
         if !resp.status().is_success() {
             if scanned == 0 {
                 return Err(http_error(resp).await);
@@ -453,7 +651,10 @@ async fn download_job(client: &Client, job: Job, log: &dyn Fn(String)) -> Result
             log(lang.no_source.to_string());
             break;
         }
-        log(fill(lang.searching, &[&(index + 1), &job.queries.len(), &lang.theme_name(query)]));
+        log(fill(
+            lang.searching,
+            &[&(index + 1), &job.queries.len(), &lang.theme_name(query)],
+        ));
 
         let mut images = Vec::new();
         let mut blocked = Vec::new();
@@ -463,18 +664,28 @@ async fn download_job(client: &Client, job: Job, log: &dyn Fn(String)) -> Result
                 Ok(Search::Limited(wait)) => {
                     waits.push(wait);
                     if announced.insert(source.name()) {
-                        let unit = if source.window() == 60 { lang.per_minute } else { lang.per_hour };
+                        let unit = if source.window() == 60 {
+                            lang.per_minute
+                        } else {
+                            lang.per_hour
+                        };
                         let limit = format!(
                             "{}{}",
                             quota.limits.get(source.id(), source.default_limit()),
                             unit
                         );
-                        log(fill(lang.limit_reached, &[&source.name(), &limit, &format_wait(wait)]));
+                        log(fill(
+                            lang.limit_reached,
+                            &[&source.name(), &limit, &format_wait(wait)],
+                        ));
                     }
                 }
                 Ok(Search::Found(found, scanned)) => {
                     announced.remove(source.name());
-                    log(fill(lang.results, &[&source.name(), &found.len(), &scanned]));
+                    log(fill(
+                        lang.results,
+                        &[&source.name(), &found.len(), &scanned],
+                    ));
                     images.extend(found);
                 }
                 Err(e) => {
@@ -514,7 +725,13 @@ async fn download_job(client: &Client, job: Job, log: &dyn Fn(String)) -> Result
                     save_log(&log_file, &img.id).await?;
                     already.insert(img.id.clone());
                     downloaded += 1;
-                    log(format!("  ✅ [{}/{}] {} — {}", downloaded, images.len(), size, img.id));
+                    log(format!(
+                        "  ✅ [{}/{}] {} — {}",
+                        downloaded,
+                        images.len(),
+                        size,
+                        img.id
+                    ));
                 }
                 Err(e) => log(format!("  ⚠️ {} — {}", img.id, e)),
             }
@@ -531,7 +748,10 @@ async fn download_job(client: &Client, job: Job, log: &dyn Fn(String)) -> Result
 fn http_client() -> Result<Client> {
     let builder = Client::builder()
         .timeout(Duration::from_secs(60))
-        .user_agent(format!("Oxywall/{} (+https://github.com/Promethyxx/Oxywall)", APP_VERSION));
+        .user_agent(format!(
+            "Oxywall/{} (+https://github.com/Promethyxx/Oxywall)",
+            APP_VERSION
+        ));
     #[cfg(target_os = "android")]
     let builder = builder.tls_backend_preconfigured(android::tls_config()?);
     Ok(builder.build()?)
@@ -566,7 +786,11 @@ fn apply_fonts(ctx: &egui::Context, language: Language) {
     cjk.index = language.cjk_face();
     fonts.font_data.insert("noto_cjk".to_owned(), Arc::new(cjk));
     for family in [egui::FontFamily::Proportional, egui::FontFamily::Monospace] {
-        fonts.families.entry(family).or_default().push("noto_cjk".to_owned());
+        fonts
+            .families
+            .entry(family)
+            .or_default()
+            .push("noto_cjk".to_owned());
     }
     ctx.set_fonts(fonts);
 }
@@ -576,10 +800,8 @@ fn load_texture(ctx: &egui::Context, name: &str, bytes: &[u8]) -> egui::TextureH
         .expect("Failed to decode image")
         .to_rgba8();
     let (w, h) = image.dimensions();
-    let color_image = egui::ColorImage::from_rgba_unmultiplied(
-        [w as usize, h as usize],
-        image.as_raw(),
-    );
+    let color_image =
+        egui::ColorImage::from_rgba_unmultiplied([w as usize, h as usize], image.as_raw());
     ctx.load_texture(name, color_image, egui::TextureOptions::LINEAR)
 }
 
@@ -593,7 +815,9 @@ fn path_row(
 ) -> (egui::Response, bool) {
     ui.horizontal(|ui| {
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            let browse = ui.add_enabled(enabled, egui::Button::new(browse_label)).clicked();
+            let browse = ui
+                .add_enabled(enabled, egui::Button::new(browse_label))
+                .clicked();
             let edit = ui.add(
                 egui::TextEdit::singleline(value)
                     .hint_text(hint)
@@ -781,7 +1005,10 @@ impl OxywallApp {
                 .output_dir
                 .unwrap_or_else(|| default_output_dir().to_string_lossy().into_owned()),
             #[cfg(target_os = "android")]
-            output_dir: android::pictures_dir().join("Oxywall").to_string_lossy().into_owned(),
+            output_dir: android::pictures_dir()
+                .join("Oxywall")
+                .to_string_lossy()
+                .into_owned(),
             sizes: cfg.sizes,
             themes,
             new_theme: String::new(),
@@ -810,14 +1037,23 @@ impl OxywallApp {
 
     fn load_env_file(&mut self, path: &Path) {
         self.env_path = path.to_string_lossy().into_owned();
-        let Ok(content) = std::fs::read_to_string(path) else { return };
+        let Ok(content) = std::fs::read_to_string(path) else {
+            return;
+        };
         for line in content.trim_start_matches('\u{feff}').lines() {
             let line = line.trim();
             if line.starts_with('#') {
                 continue;
             }
-            let Some((key, val)) = line.split_once('=') else { continue };
-            let val = val.trim().trim_matches('"').trim_matches('\'').trim().to_string();
+            let Some((key, val)) = line.split_once('=') else {
+                continue;
+            };
+            let val = val
+                .trim()
+                .trim_matches('"')
+                .trim_matches('\'')
+                .trim()
+                .to_string();
             let name = key.trim();
             if let Some(source) = Source::ALL.into_iter().find(|s| s.env_var() == Some(name)) {
                 self.keys.insert(source, val);
@@ -829,10 +1065,11 @@ impl OxywallApp {
     fn save_keys(&mut self) {
         let dir = config_dir();
         let path = dir.join(".env");
-        let saved = std::fs::create_dir_all(&dir)
-            .and_then(|()| std::fs::write(&path, self.env_content()));
+        let saved =
+            std::fs::create_dir_all(&dir).and_then(|()| std::fs::write(&path, self.env_content()));
         if saved.is_err() {
-            self.log_lines.push(fill(self.language.text().write_failed, &[&path.display()]));
+            self.log_lines
+                .push(fill(self.language.text().write_failed, &[&path.display()]));
         }
     }
 
@@ -841,7 +1078,11 @@ impl OxywallApp {
             .into_iter()
             .filter_map(|s| {
                 let var = s.env_var()?;
-                Some(format!("{}={}\n", var, self.keys.get(&s).map_or("", |k| k.trim())))
+                Some(format!(
+                    "{}={}\n",
+                    var,
+                    self.keys.get(&s).map_or("", |k| k.trim())
+                ))
             })
             .collect()
     }
@@ -851,9 +1092,11 @@ impl OxywallApp {
         if std::fs::write(path, self.env_content()).is_ok() {
             self.env_path = path.to_string_lossy().into_owned();
             self.persist_config();
-            self.log_lines.push(fill(self.language.text().env_saved, &[&path.display()]));
+            self.log_lines
+                .push(fill(self.language.text().env_saved, &[&path.display()]));
         } else {
-            self.log_lines.push(fill(self.language.text().write_failed, &[&path.display()]));
+            self.log_lines
+                .push(fill(self.language.text().write_failed, &[&path.display()]));
         }
     }
 
@@ -867,13 +1110,19 @@ impl OxywallApp {
             sources: self.enabled.clone(),
         };
         if let Err(e) = write_json("config.json", &config) {
-            self.log_lines.push(fill(self.language.text().save_failed, &[&"config.json", &e]));
+            self.log_lines.push(fill(
+                self.language.text().save_failed,
+                &[&"config.json", &e],
+            ));
         }
     }
 
     fn persist_themes(&mut self) {
         if let Err(e) = write_json("themes.json", &self.themes) {
-            self.log_lines.push(fill(self.language.text().save_failed, &[&"themes.json", &e]));
+            self.log_lines.push(fill(
+                self.language.text().save_failed,
+                &[&"themes.json", &e],
+            ));
         }
     }
 
@@ -918,7 +1167,8 @@ impl OxywallApp {
         self.log_rx = Some(rx);
         self.is_running = true;
         self.log_lines.clear();
-        self.log_lines.push(fill(self.language.text().output_dir, &[&self.output_dir]));
+        self.log_lines
+            .push(fill(self.language.text().output_dir, &[&self.output_dir]));
 
         let ctx = ctx.clone();
         std::thread::spawn(move || run_download(tx, job, ctx));
@@ -952,9 +1202,7 @@ impl OxywallApp {
                     .add_filter(lang.dialog_env_filter, &["env", "txt"])
                     .set_title(lang.dialog_open_env)
                     .pick_file(),
-                DialogKind::OutputDir => dialog
-                    .set_title(lang.dialog_output)
-                    .pick_folder(),
+                DialogKind::OutputDir => dialog.set_title(lang.dialog_output).pick_folder(),
                 DialogKind::SaveEnv => dialog
                     .set_title(lang.dialog_save_env)
                     .set_file_name(".env")
@@ -969,7 +1217,9 @@ impl OxywallApp {
     #[cfg(not(target_os = "android"))]
     fn poll_dialog(&mut self) {
         let Some(dialog) = &self.dialog else { return };
-        let Some(picked) = dialog.result.lock().unwrap().clone() else { return };
+        let Some(picked) = dialog.result.lock().unwrap().clone() else {
+            return;
+        };
         let kind = dialog.kind;
         self.dialog = None;
         let Some(path) = picked else { return };
@@ -1037,13 +1287,18 @@ impl OxywallApp {
                                         .desired_width(field_width),
                                 );
                                 #[cfg(not(target_os = "android"))]
-                                if ui.add_enabled(enabled, egui::Button::new(lang.copy)).clicked() {
+                                if ui
+                                    .add_enabled(enabled, egui::Button::new(lang.copy))
+                                    .clicked()
+                                {
                                     ui.ctx().copy_text(key.clone());
                                 }
                                 #[cfg(target_os = "android")]
                                 {
                                     edited |= _field.lost_focus();
-                                    if ui.add_enabled(enabled, egui::Button::new(lang.paste)).clicked()
+                                    if ui
+                                        .add_enabled(enabled, egui::Button::new(lang.paste))
+                                        .clicked()
                                         && let Some(text) = android::clipboard_text()
                                     {
                                         *key = text.trim().to_string();
@@ -1056,7 +1311,11 @@ impl OxywallApp {
                                 ui.label("");
                             }
                         }
-                        let unit = if source.window() == 60 { lang.per_minute } else { lang.per_hour };
+                        let unit = if source.window() == 60 {
+                            lang.per_minute
+                        } else {
+                            lang.per_hour
+                        };
                         let limit = self.limits.get_mut(source.id(), source.default_limit());
                         changed |= ui
                             .add_enabled(
@@ -1070,8 +1329,15 @@ impl OxywallApp {
             ui.label(lang.limits_hint);
             #[cfg(not(target_os = "android"))]
             if self.has_keys() {
-                let label = if self.env_path.is_empty() { lang.env_save } else { lang.env_update };
-                if ui.add_enabled(self.dialog.is_none(), egui::Button::new(label)).clicked() {
+                let label = if self.env_path.is_empty() {
+                    lang.env_save
+                } else {
+                    lang.env_update
+                };
+                if ui
+                    .add_enabled(self.dialog.is_none(), egui::Button::new(label))
+                    .clicked()
+                {
                     let ctx = ui.ctx().clone();
                     self.open_dialog(DialogKind::SaveEnv, &ctx);
                 }
@@ -1095,7 +1361,13 @@ impl OxywallApp {
 
         ui.group(|ui| {
             ui.label(egui::RichText::new(lang.output_title).strong());
-            let (edit, browse) = path_row(ui, &mut self.output_dir, lang.output_hint, lang.browse, idle);
+            let (edit, browse) = path_row(
+                ui,
+                &mut self.output_dir,
+                lang.output_hint,
+                lang.browse,
+                idle,
+            );
             if edit.lost_focus() {
                 self.persist_config();
             }
@@ -1171,9 +1443,16 @@ impl OxywallApp {
         let problem = problem.or((!self.storage_access).then_some(lang.storage_needed));
 
         ui.horizontal_wrapped(|ui| {
-            let label = if self.is_running { lang.running } else { lang.get };
+            let label = if self.is_running {
+                lang.running
+            } else {
+                lang.get
+            };
             let button = egui::Button::new(egui::RichText::new(label).size(16.0));
-            if ui.add_enabled(!self.is_running && problem.is_none(), button).clicked() {
+            if ui
+                .add_enabled(!self.is_running && problem.is_none(), button)
+                .clicked()
+            {
                 self.start_download(&ctx);
             }
             if self.is_running {
@@ -1184,7 +1463,10 @@ impl OxywallApp {
             }
             match problem {
                 Some(text) => ui.label(text),
-                None => ui.label(fill(lang.estimate, &[&selected, &(selected * MAX_PAGES as usize)])),
+                None => ui.label(fill(
+                    lang.estimate,
+                    &[&selected, &(selected * MAX_PAGES as usize)],
+                )),
             };
         });
 
@@ -1196,15 +1478,14 @@ impl OxywallApp {
             .stick_to_bottom(true);
         #[cfg(target_os = "android")]
         let scroll = scroll.max_height(240.0);
-        scroll
-            .show(ui, |ui| {
-                let text = self.log_lines.join("\n");
-                ui.add(
-                    egui::TextEdit::multiline(&mut text.as_str())
-                        .font(egui::FontId::monospace(12.0))
-                        .desired_width(f32::INFINITY),
-                );
-            });
+        scroll.show(ui, |ui| {
+            let text = self.log_lines.join("\n");
+            ui.add(
+                egui::TextEdit::multiline(&mut text.as_str())
+                    .font(egui::FontId::monospace(12.0))
+                    .desired_width(f32::INFINITY),
+            );
+        });
     }
 
     fn themes_tab(&mut self, ui: &mut egui::Ui) {
@@ -1213,18 +1494,27 @@ impl OxywallApp {
 
         ui.horizontal_wrapped(|ui| {
             if ui.button(lang.check_all).clicked() {
-                self.themes.iter_mut().flat_map(|t| &mut t.subs).for_each(|s| s.enabled = true);
+                self.themes
+                    .iter_mut()
+                    .flat_map(|t| &mut t.subs)
+                    .for_each(|s| s.enabled = true);
                 changed = true;
             }
             if ui.button(lang.uncheck_all).clicked() {
-                self.themes.iter_mut().flat_map(|t| &mut t.subs).for_each(|s| s.enabled = false);
+                self.themes
+                    .iter_mut()
+                    .flat_map(|t| &mut t.subs)
+                    .for_each(|s| s.enabled = false);
                 changed = true;
             }
             if ui.button(lang.restore_defaults).clicked() {
                 restore_defaults(&mut self.themes);
                 changed = true;
             }
-            ui.label(fill(lang.checked_count, &[&selected_queries(&self.themes).len()]));
+            ui.label(fill(
+                lang.checked_count,
+                &[&selected_queries(&self.themes).len()],
+            ));
         });
 
         ui.horizontal(|ui| {
@@ -1250,55 +1540,65 @@ impl OxywallApp {
             .show(ui, |ui| {
                 for (index, theme) in self.themes.iter_mut().enumerate() {
                     let id = ui.make_persistent_id(("theme", theme.name.as_str()));
-                    egui::collapsing_header::CollapsingState::load_with_default_open(ui.ctx(), id, false)
-                        .show_header(ui, |ui| {
-                            let checked = theme.subs.iter().filter(|s| s.enabled).count();
-                            let mut all = checked > 0 && checked == theme.subs.len();
-                            let label = format!(
-                                "{} ({}/{})",
-                                lang.theme_name(&theme.name),
-                                checked,
-                                theme.subs.len()
-                            );
-                            let checkbox = egui::Checkbox::new(&mut all, label)
-                                .indeterminate(checked > 0 && checked < theme.subs.len());
-                            if ui.add(checkbox).changed() {
-                                theme.subs.iter_mut().for_each(|s| s.enabled = all);
-                                changed = true;
-                            }
-                        })
-                        .body(|ui| {
-                            let mut delete_sub = None;
-                            for (sub_index, sub) in theme.subs.iter_mut().enumerate() {
-                                ui.horizontal(|ui| {
-                                    if ui.small_button("✖").on_hover_text(lang.delete_sub).clicked() {
-                                        delete_sub = Some(sub_index);
-                                    }
-                                    changed |= ui.checkbox(&mut sub.enabled, lang.theme_name(&sub.name)).changed();
-                                });
-                            }
-                            if let Some(i) = delete_sub {
-                                theme.subs.remove(i);
-                                changed = true;
-                            }
+                    egui::collapsing_header::CollapsingState::load_with_default_open(
+                        ui.ctx(),
+                        id,
+                        false,
+                    )
+                    .show_header(ui, |ui| {
+                        let checked = theme.subs.iter().filter(|s| s.enabled).count();
+                        let mut all = checked > 0 && checked == theme.subs.len();
+                        let label = format!(
+                            "{} ({}/{})",
+                            lang.theme_name(&theme.name),
+                            checked,
+                            theme.subs.len()
+                        );
+                        let checkbox = egui::Checkbox::new(&mut all, label)
+                            .indeterminate(checked > 0 && checked < theme.subs.len());
+                        if ui.add(checkbox).changed() {
+                            theme.subs.iter_mut().for_each(|s| s.enabled = all);
+                            changed = true;
+                        }
+                    })
+                    .body(|ui| {
+                        let mut delete_sub = None;
+                        for (sub_index, sub) in theme.subs.iter_mut().enumerate() {
                             ui.horizontal(|ui| {
-                                let input = self.new_subs.entry(theme.name.clone()).or_default();
-                                let edit = ui.add(
-                                    egui::TextEdit::singleline(input)
-                                        .hint_text(lang.new_sub)
-                                        .char_limit(MAX_QUERY_LEN),
-                                );
-                                let enter = edit.lost_focus()
-                                    && ui.input(|i| i.key_pressed(egui::Key::Enter));
-                                if (ui.button(lang.add).clicked() || enter) && add_sub(theme, input) {
-                                    input.clear();
-                                    changed = true;
+                                if ui
+                                    .small_button("✖")
+                                    .on_hover_text(lang.delete_sub)
+                                    .clicked()
+                                {
+                                    delete_sub = Some(sub_index);
                                 }
+                                changed |= ui
+                                    .checkbox(&mut sub.enabled, lang.theme_name(&sub.name))
+                                    .changed();
                             });
-                            if ui.button(lang.delete_theme).clicked() {
-                                delete_theme = Some(index);
+                        }
+                        if let Some(i) = delete_sub {
+                            theme.subs.remove(i);
+                            changed = true;
+                        }
+                        ui.horizontal(|ui| {
+                            let input = self.new_subs.entry(theme.name.clone()).or_default();
+                            let edit = ui.add(
+                                egui::TextEdit::singleline(input)
+                                    .hint_text(lang.new_sub)
+                                    .char_limit(MAX_QUERY_LEN),
+                            );
+                            let enter =
+                                edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                            if (ui.button(lang.add).clicked() || enter) && add_sub(theme, input) {
+                                input.clear();
+                                changed = true;
                             }
                         });
+                        if ui.button(lang.delete_theme).clicked() {
+                            delete_theme = Some(index);
+                        }
+                    });
                 }
             });
 
@@ -1383,43 +1683,48 @@ impl eframe::App for OxywallApp {
         self.system_bars(ui);
         let lang = self.language.text();
 
-        egui::Panel::top("header")
-            .min_size(72.0)
-            .show(ui, |ui| {
-                ui.add_space(8.0);
-                ui.horizontal(|ui| {
-                    let tex = if self.dark_mode { &self.tex_dark } else { &self.tex_light };
-                    let logo_h = 52.0;
-                    let aspect = tex.resolution_vec2().x / tex.resolution_vec2().y;
-                    ui.add(
-                        egui::Image::new(tex)
-                            .fit_to_exact_size(egui::vec2(logo_h * aspect, logo_h)),
-                    );
-                    ui.add_space(12.0);
-                    ui.label(
-                        egui::RichText::new(format!("Oxywall {}", APP_VERSION))
-                            .size(22.0)
-                            .strong(),
-                    );
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        let icon = if self.dark_mode { lang.theme_light } else { lang.theme_dark };
-                        if ui.button(icon).clicked() {
-                            self.dark_mode = !self.dark_mode;
-                            ctx.set_visuals(if self.dark_mode {
-                                egui::Visuals::dark()
-                            } else {
-                                egui::Visuals::light()
-                            });
-                        }
-                    });
+        egui::Panel::top("header").min_size(72.0).show(ui, |ui| {
+            ui.add_space(8.0);
+            ui.horizontal(|ui| {
+                let tex = if self.dark_mode {
+                    &self.tex_dark
+                } else {
+                    &self.tex_light
+                };
+                let logo_h = 52.0;
+                let aspect = tex.resolution_vec2().x / tex.resolution_vec2().y;
+                ui.add(
+                    egui::Image::new(tex).fit_to_exact_size(egui::vec2(logo_h * aspect, logo_h)),
+                );
+                ui.add_space(12.0);
+                ui.label(
+                    egui::RichText::new(format!("Oxywall {}", APP_VERSION))
+                        .size(22.0)
+                        .strong(),
+                );
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    let icon = if self.dark_mode {
+                        lang.theme_light
+                    } else {
+                        lang.theme_dark
+                    };
+                    if ui.button(icon).clicked() {
+                        self.dark_mode = !self.dark_mode;
+                        ctx.set_visuals(if self.dark_mode {
+                            egui::Visuals::dark()
+                        } else {
+                            egui::Visuals::light()
+                        });
+                    }
                 });
-                ui.horizontal(|ui| {
-                    ui.selectable_value(&mut self.tab, Tab::Download, lang.tab_download);
-                    ui.selectable_value(&mut self.tab, Tab::Themes, lang.tab_themes);
-                    ui.selectable_value(&mut self.tab, Tab::Config, lang.tab_config);
-                });
-                ui.add_space(4.0);
             });
+            ui.horizontal(|ui| {
+                ui.selectable_value(&mut self.tab, Tab::Download, lang.tab_download);
+                ui.selectable_value(&mut self.tab, Tab::Themes, lang.tab_themes);
+                ui.selectable_value(&mut self.tab, Tab::Config, lang.tab_config);
+            });
+            ui.add_space(4.0);
+        });
 
         egui::CentralPanel::default().show(ui, |ui| match self.tab {
             #[cfg(not(target_os = "android"))]
@@ -1493,7 +1798,9 @@ mod tests {
         for language in Language::ALL {
             let ctx = egui::Context::default();
             apply_fonts(&ctx, language);
-            ctx.run_ui(Default::default(), |_| {}).textures_delta.clear();
+            ctx.run_ui(Default::default(), |_| {})
+                .textures_delta
+                .clear();
             let lang = language.text();
             let mut text: Vec<&str> = lang.theme_names.to_vec();
             text.extend([
@@ -1517,7 +1824,12 @@ mod tests {
                     .filter(|c| !f.has_glyph(&egui::FontId::proportional(14.0), *c))
                     .collect()
             });
-            assert!(missing.is_empty(), "{:?} missing glyphs: {}", language, missing);
+            assert!(
+                missing.is_empty(),
+                "{:?} missing glyphs: {}",
+                language,
+                missing
+            );
         }
     }
 }
