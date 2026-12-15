@@ -8,6 +8,7 @@ pub const NL: Lang = Lang {
     theme_light: "☀ Licht",
     theme_dark: "🌙 Donker",
     language: "Taal",
+    lang_auto: "Automatisch",
     env_title: "Omgevingsbestand (.env)",
     env_hint: "Pad naar .env-bestand (optioneel)",
     browse: "Bladeren…",

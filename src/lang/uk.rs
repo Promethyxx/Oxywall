@@ -8,6 +8,7 @@ pub const UK: Lang = Lang {
     theme_light: "☀ Світла",
     theme_dark: "🌙 Темна",
     language: "Мова",
+    lang_auto: "Автоматично",
     env_title: "Файл оточення (.env)",
     env_hint: "Шлях до файлу .env (необов'язково)",
     browse: "Огляд…",

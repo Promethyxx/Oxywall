@@ -8,6 +8,7 @@ pub const JA: Lang = Lang {
     theme_light: "☀ ライト",
     theme_dark: "🌙 ダーク",
     language: "言語",
+    lang_auto: "自動",
     env_title: "環境ファイル (.env)",
     env_hint: ".env ファイルのパス（任意）",
     browse: "参照…",

@@ -101,6 +101,11 @@ jobs:
             <Resource Language="zh-cn" />
             <Resource Language="ja-jp" />
             <Resource Language="ko-kr" />
+            <Resource Language="id-id" />
+            <Resource Language="vi-vn" />
+            <Resource Language="fil-ph" />
+            <Resource Language="sw-ke" />
+            <Resource Language="ha-latn-ng" />
           </Resources>
           <Applications>
             <Application Id="Oxywall" Executable="Oxywall.exe" EntryPoint="Windows.FullTrustApplication">

@@ -28,6 +28,7 @@ use tokio::time::{Duration, sleep};
 const LOGO_DARK: &[u8] = include_bytes!("../assets/Oxywall_dark.png");
 const LOGO_LIGHT: &[u8] = include_bytes!("../assets/Oxywall_light.png");
 const NOTO_CJK: &[u8] = include_bytes!("../assets/fonts/NotoSansCJK-Regular.ttc");
+const NOTO_SANS: &[u8] = include_bytes!("../assets/fonts/NotoSans-Regular.ttf");
 #[cfg(not(target_os = "android"))]
 const LOGO_ICON_PNG: &[u8] = include_bytes!("../assets/Oxywall_icon.png");
 
@@ -815,12 +816,14 @@ fn apply_fonts(ctx: &egui::Context, language: Language) {
     let mut cjk = egui::FontData::from_static(NOTO_CJK);
     cjk.index = language.cjk_face();
     fonts.font_data.insert("noto_cjk".to_owned(), Arc::new(cjk));
+    fonts.font_data.insert(
+        "noto_sans".to_owned(),
+        Arc::new(egui::FontData::from_static(NOTO_SANS)),
+    );
     for family in [egui::FontFamily::Proportional, egui::FontFamily::Monospace] {
-        fonts
-            .families
-            .entry(family)
-            .or_default()
-            .push("noto_cjk".to_owned());
+        let faces = fonts.families.entry(family).or_default();
+        faces.push("noto_cjk".to_owned());
+        faces.push("noto_sans".to_owned());
     }
     ctx.set_fonts(fonts);
 }
@@ -863,7 +866,7 @@ fn path_row(
 // -----------------------------------------------------------------------------
 // JSON files
 // -----------------------------------------------------------------------------
-#[derive(Serialize, Deserialize, Default)]
+#[derive(Serialize, Deserialize)]
 struct AppConfig {
     output_dir: Option<String>,
     env_path: Option<String>,
@@ -872,9 +875,25 @@ struct AppConfig {
     #[serde(default)]
     language: Language,
     #[serde(default)]
+    lang_auto: bool,
+    #[serde(default)]
     limits: Limits,
     #[serde(default)]
     sources: BTreeMap<String, bool>,
+}
+
+impl Default for AppConfig {
+    fn default() -> Self {
+        Self {
+            output_dir: None,
+            env_path: None,
+            sizes: Sizes::default(),
+            language: Language::default(),
+            lang_auto: true,
+            limits: Limits::default(),
+            sources: BTreeMap::new(),
+        }
+    }
 }
 
 /// The executable's directory when it is writable (portable use),
@@ -982,6 +1001,7 @@ struct OxywallApp {
     tex_light: egui::TextureHandle,
     tab: Tab,
     language: Language,
+    lang_auto: bool,
 
     keys: HashMap<Source, String>,
     enabled: BTreeMap<String, bool>,
@@ -1015,15 +1035,21 @@ impl OxywallApp {
         ctx.set_visuals(egui::Visuals::dark());
 
         let cfg = load_config();
-        apply_fonts(ctx, cfg.language);
-        let (themes, themes_error) = load_themes(cfg.language.text());
+        let language = if cfg.lang_auto {
+            lang::detect()
+        } else {
+            cfg.language
+        };
+        apply_fonts(ctx, language);
+        let (themes, themes_error) = load_themes(language.text());
 
         let mut app = Self {
             dark_mode: true,
             tex_dark: load_texture(ctx, "logo_dark", LOGO_DARK),
             tex_light: load_texture(ctx, "logo_light", LOGO_LIGHT),
             tab: Tab::Download,
-            language: cfg.language,
+            language,
+            lang_auto: cfg.lang_auto,
             keys: Source::ALL
                 .into_iter()
                 .filter_map(|s| Some((s, env::var(s.env_var()?).ok()?)))
@@ -1136,6 +1162,7 @@ impl OxywallApp {
             env_path: (!self.env_path.is_empty()).then(|| self.env_path.clone()),
             sizes: self.sizes.clone(),
             language: self.language,
+            lang_auto: self.lang_auto,
             limits: self.limits.clone(),
             sources: self.enabled.clone(),
         };
@@ -1695,18 +1722,39 @@ impl OxywallApp {
     fn language_group(&mut self, ui: &mut egui::Ui) {
         let lang = self.language.text();
         let previous = self.language;
+        let previous_auto = self.lang_auto;
         ui.group(|ui| {
             ui.set_width(ui.available_width());
             ui.label(egui::RichText::new(lang.language).strong());
             egui::ComboBox::from_id_salt("language")
-                .selected_text(self.language.name())
+                .selected_text(if self.lang_auto {
+                    lang.lang_auto
+                } else {
+                    self.language.name()
+                })
                 .show_ui(ui, |ui| {
+                    if ui
+                        .selectable_label(self.lang_auto, lang.lang_auto)
+                        .clicked()
+                    {
+                        self.lang_auto = true;
+                        self.language = lang::detect();
+                    }
                     for language in Language::ALL {
-                        ui.selectable_value(&mut self.language, language, language.name());
+                        if ui
+                            .selectable_label(
+                                !self.lang_auto && self.language == language,
+                                language.name(),
+                            )
+                            .clicked()
+                        {
+                            self.language = language;
+                            self.lang_auto = false;
+                        }
                     }
                 });
         });
-        if self.language != previous {
+        if self.language != previous || self.lang_auto != previous_auto {
             apply_fonts(ui.ctx(), self.language);
             self.persist_config();
         }

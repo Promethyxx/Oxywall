@@ -8,6 +8,7 @@ pub const TR: Lang = Lang {
     theme_light: "☀ Açık",
     theme_dark: "🌙 Koyu",
     language: "Dil",
+    lang_auto: "Otomatik",
     env_title: "Ortam dosyası (.env)",
     env_hint: ".env dosyasının yolu (isteğe bağlı)",
     browse: "Gözat…",

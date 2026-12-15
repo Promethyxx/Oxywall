@@ -8,6 +8,7 @@ pub const RU: Lang = Lang {
     theme_light: "☀ Светлая",
     theme_dark: "🌙 Тёмная",
     language: "Язык",
+    lang_auto: "Автоматически",
     env_title: "Файл окружения (.env)",
     env_hint: "Путь к файлу .env (необязательно)",
     browse: "Обзор…",
