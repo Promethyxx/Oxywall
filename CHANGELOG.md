@@ -1,12 +1,36 @@
-## [1.1.0] - 2026-12-15
+## [1.2.0] - 2026-12-15
 
 ### 🚀 Features
 
 - 6 new languages and automatic language detection
+- *(android)* Save wallpapers without the all files access permission
 
 ### 🐛 Bug Fixes
 
 - *(lang)* Use native names for new languages
+
+### 📚 Documentation
+
+- *(readme)* Update language roadmap
+- *(readme)* Add macOS to supported platforms
+- Rename LICENSE.MD to LICENSE
+- *(contributing)* Restore Markdown formatting
+
+### 🚜 Refactor
+
+- Split lib.rs into config, themes, download and ui modules
+
+### 🧪 Testing
+
+- Cover rate limiting, themes, sizes and download helpers
+
+### ⚙️ Miscellaneous Tasks
+
+- Bump version to 1.1.0
+- Run checks on pull requests
+- *(msix)* Document why Nigerian Pidgin is not listed
+- *(github)* Add bug report and feature request issue templates
+- *(build)* Remove stray src/build.rs and translate build.rs comments to English
 ## [1.0.5] - 2026-12-15
 
 ### 🚀 Features
