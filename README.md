@@ -51,7 +51,7 @@ Build: [BUILD.md](BUILD.md) · Privacy: [PRIVACY.md](PRIVACY.md)
 
 Openverse, Wikimedia Commons, NASA and the Cleveland Museum of Art need no key.
 
-On Android, wallpapers are saved in `Pictures/Oxywall`, which requires the "All files access" permission.
+On Android, wallpapers are saved in `Pictures/Oxywall`. No storage permission is required.
 
 Request limits are set per source in the Config tab (defaults: Pexels 200/h, Unsplash 50/h, Pixabay 100/min, Wallhaven 45/min, Wallpaper Abyss 30/min, Flickr 1000/h, Openverse 60/h, Wikimedia Commons, NASA and Cleveland 500/h).
 

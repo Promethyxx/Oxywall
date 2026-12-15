@@ -196,10 +196,6 @@ pub struct Lang {
     pub all_limited: &'static str,
     #[cfg(target_os = "android")]
     pub paste: &'static str,
-    #[cfg(target_os = "android")]
-    pub storage_allow: &'static str,
-    #[cfg(target_os = "android")]
-    pub storage_needed: &'static str,
 }
 
 impl Lang {

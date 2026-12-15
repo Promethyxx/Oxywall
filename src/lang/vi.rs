@@ -65,10 +65,6 @@ pub const VI: Lang = Lang {
     all_limited: "⏳ Mọi giới hạn đều đạt, thử lại sau {}",
     #[cfg(target_os = "android")]
     paste: "📋 Dán",
-    #[cfg(target_os = "android")]
-    storage_allow: "Cho phép truy cập tệp",
-    #[cfg(target_os = "android")]
-    storage_needed: "Cho phép truy cập tệp để lưu hình nền",
 };
 
 const THEMES: [&str; THEME_COUNT] = [

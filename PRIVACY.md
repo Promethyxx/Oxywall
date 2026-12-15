@@ -10,7 +10,7 @@ Oxywall is a wallpaper downloader. It downloads images from the third-party imag
 
 - **Settings**: your output folder, image sizes, language, enabled sources and request limits (`config.json`), your themes (`themes.json`) and your request counters (`usage.json`).
 - **API keys**: stored in a `.env` file, unencrypted. On desktop, you choose where it is saved. On Android, it is kept in the app's private storage.
-- **Download history**: a `downloaded.txt` file in your output folder lists the IDs of the images already downloaded, so they are not downloaded twice.
+- **Download history**: a `downloaded.txt` file lists the IDs of the images already downloaded, so they are not downloaded twice. On desktop it is kept in your output folder, on Android in the app's private storage.
 - **Wallpapers**: saved in your output folder (`wallpapers` next to the executable, or your Pictures folder; `Pictures/Oxywall` on Android).
 
 On desktop, settings are stored in an `oxywall_config` folder next to the executable when that folder is writable, otherwise in your local application data folder (`oxywall`).
@@ -39,7 +39,6 @@ Like any website, these services also see your IP address.
 ## Permissions
 
 - **Internet** (Android): used to contact the services above.
-- **All files access** (Android): used only to save wallpapers in `Pictures/Oxywall`.
 
 ## Deleting your data
 

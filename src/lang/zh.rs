@@ -65,10 +65,6 @@ pub const ZH: Lang = Lang {
     all_limited: "⏳ 所有上限均已达到，请在 {} 后重试",
     #[cfg(target_os = "android")]
     paste: "📋 粘贴",
-    #[cfg(target_os = "android")]
-    storage_allow: "允许访问文件",
-    #[cfg(target_os = "android")]
-    storage_needed: "请允许访问文件以保存壁纸",
 };
 
 const THEMES: [&str; THEME_COUNT] = [

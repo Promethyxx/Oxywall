@@ -65,10 +65,6 @@ pub const FR: Lang = Lang {
     all_limited: "⏳ Toutes les limites sont atteintes, réessaie dans {}",
     #[cfg(target_os = "android")]
     paste: "📋 Coller",
-    #[cfg(target_os = "android")]
-    storage_allow: "Autoriser l'accès aux fichiers",
-    #[cfg(target_os = "android")]
-    storage_needed: "Autorise l'accès aux fichiers pour enregistrer les fonds d'écran",
 };
 
 const THEMES: [&str; THEME_COUNT] = [

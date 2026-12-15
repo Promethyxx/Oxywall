@@ -65,10 +65,6 @@ pub const RU: Lang = Lang {
     all_limited: "⏳ Все лимиты исчерпаны, попробуй снова через {}",
     #[cfg(target_os = "android")]
     paste: "📋 Вставить",
-    #[cfg(target_os = "android")]
-    storage_allow: "Разрешить доступ к файлам",
-    #[cfg(target_os = "android")]
-    storage_needed: "Разреши доступ к файлам, чтобы сохранять обои",
 };
 
 const THEMES: [&str; THEME_COUNT] = [

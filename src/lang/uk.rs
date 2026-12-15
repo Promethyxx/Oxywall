@@ -65,10 +65,6 @@ pub const UK: Lang = Lang {
     all_limited: "⏳ Усі ліміти вичерпано, спробуй знову через {}",
     #[cfg(target_os = "android")]
     paste: "📋 Вставити",
-    #[cfg(target_os = "android")]
-    storage_allow: "Дозволити доступ до файлів",
-    #[cfg(target_os = "android")]
-    storage_needed: "Дозволь доступ до файлів, щоб зберігати шпалери",
 };
 
 const THEMES: [&str; THEME_COUNT] = [

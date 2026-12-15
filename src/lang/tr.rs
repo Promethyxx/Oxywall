@@ -65,10 +65,6 @@ pub const TR: Lang = Lang {
     all_limited: "⏳ Tüm sınırlara ulaşıldı, {} sonra yeniden dene",
     #[cfg(target_os = "android")]
     paste: "📋 Yapıştır",
-    #[cfg(target_os = "android")]
-    storage_allow: "Dosya erişimine izin ver",
-    #[cfg(target_os = "android")]
-    storage_needed: "Duvar kâğıtlarını kaydetmek için dosya erişimine izin ver",
 };
 
 const THEMES: [&str; THEME_COUNT] = [

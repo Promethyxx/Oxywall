@@ -53,9 +53,6 @@ target_sdk_version = 37
 [[package.metadata.android.uses_permission]]
 name = "android.permission.INTERNET"
 
-[[package.metadata.android.uses_permission]]
-name = "android.permission.MANAGE_EXTERNAL_STORAGE"
-
 [package.metadata.android.application]
 label = "Oxywall"
 icon = "@mipmap/ic_launcher"

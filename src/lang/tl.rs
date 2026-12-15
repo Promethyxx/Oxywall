@@ -65,10 +65,6 @@ pub const TL: Lang = Lang {
     all_limited: "⏳ Naabot ang lahat ng limitasyon, subukan muli pagkatapos ng {}",
     #[cfg(target_os = "android")]
     paste: "📋 I-paste",
-    #[cfg(target_os = "android")]
-    storage_allow: "Payagan ang pag-access sa file",
-    #[cfg(target_os = "android")]
-    storage_needed: "Payagan ang pag-access sa file para i-save ang mga wallpaper",
 };
 
 const THEMES: [&str; THEME_COUNT] = [

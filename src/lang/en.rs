@@ -65,8 +65,4 @@ pub const EN: Lang = Lang {
     all_limited: "⏳ All limits reached, try again in {}",
     #[cfg(target_os = "android")]
     paste: "📋 Paste",
-    #[cfg(target_os = "android")]
-    storage_allow: "Allow file access",
-    #[cfg(target_os = "android")]
-    storage_needed: "Allow file access to save wallpapers",
 };

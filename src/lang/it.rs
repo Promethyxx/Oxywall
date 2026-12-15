@@ -65,10 +65,6 @@ pub const IT: Lang = Lang {
     all_limited: "⏳ Tutti i limiti raggiunti, riprova tra {}",
     #[cfg(target_os = "android")]
     paste: "📋 Incolla",
-    #[cfg(target_os = "android")]
-    storage_allow: "Consenti l'accesso ai file",
-    #[cfg(target_os = "android")]
-    storage_needed: "Consenti l'accesso ai file per salvare gli sfondi",
 };
 
 const THEMES: [&str; THEME_COUNT] = [

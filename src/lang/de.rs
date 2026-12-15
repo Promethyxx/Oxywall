@@ -65,10 +65,6 @@ pub const DE: Lang = Lang {
     all_limited: "⏳ Alle Limits erreicht, versuche es in {} erneut",
     #[cfg(target_os = "android")]
     paste: "📋 Einfügen",
-    #[cfg(target_os = "android")]
-    storage_allow: "Dateizugriff erlauben",
-    #[cfg(target_os = "android")]
-    storage_needed: "Erlaube den Dateizugriff, um Hintergrundbilder zu speichern",
 };
 
 const THEMES: [&str; THEME_COUNT] = [

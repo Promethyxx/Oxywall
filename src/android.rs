@@ -68,55 +68,6 @@ pub fn pictures_dir() -> PathBuf {
     )
 }
 
-pub fn has_storage_access() -> bool {
-    with_activity(|env, _| {
-        env.call_static_method(
-            jni_str!("android/os/Environment"),
-            jni_str!("isExternalStorageManager"),
-            jni_sig!("()Z"),
-            &[],
-        )?
-        .z()
-    })
-    .unwrap_or(false)
-}
-
-pub fn request_storage_access() {
-    let _ = with_activity(|env, activity| {
-        let package = env
-            .call_method(
-                activity,
-                jni_str!("getPackageName"),
-                jni_sig!("()Ljava/lang/String;"),
-                &[],
-            )?
-            .l()?;
-        let package = to_string(env, package)?;
-        let address = env.new_string(format!("package:{package}"))?;
-        let uri = env
-            .call_static_method(
-                jni_str!("android/net/Uri"),
-                jni_str!("parse"),
-                jni_sig!("(Ljava/lang/String;)Landroid/net/Uri;"),
-                &[JValue::Object(address.as_ref())],
-            )?
-            .l()?;
-        let action = env.new_string("android.settings.MANAGE_APP_ALL_FILES_ACCESS_PERMISSION")?;
-        let intent = env.new_object(
-            jni_str!("android/content/Intent"),
-            jni_sig!("(Ljava/lang/String;Landroid/net/Uri;)V"),
-            &[JValue::Object(action.as_ref()), JValue::Object(&uri)],
-        )?;
-        env.call_method(
-            activity,
-            jni_str!("startActivity"),
-            jni_sig!("(Landroid/content/Intent;)V"),
-            &[JValue::Object(&intent)],
-        )?;
-        Ok(())
-    });
-}
-
 pub fn clipboard_text() -> Option<String> {
     with_activity(|env, activity| {
         let name = env.new_string("clipboard")?;

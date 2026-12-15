@@ -65,10 +65,6 @@ pub const PT: Lang = Lang {
     all_limited: "⏳ Todos os limites atingidos, tente de novo em {}",
     #[cfg(target_os = "android")]
     paste: "📋 Colar",
-    #[cfg(target_os = "android")]
-    storage_allow: "Permitir acesso aos arquivos",
-    #[cfg(target_os = "android")]
-    storage_needed: "Permita o acesso aos arquivos para salvar os papéis de parede",
 };
 
 const THEMES: [&str; THEME_COUNT] = [

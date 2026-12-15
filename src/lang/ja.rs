@@ -65,10 +65,6 @@ pub const JA: Lang = Lang {
     all_limited: "⏳ すべての上限に達しました。{} 後にもう一度お試しください",
     #[cfg(target_os = "android")]
     paste: "📋 貼り付け",
-    #[cfg(target_os = "android")]
-    storage_allow: "ファイルへのアクセスを許可",
-    #[cfg(target_os = "android")]
-    storage_needed: "壁紙を保存するにはファイルへのアクセスを許可してください",
 };
 
 const THEMES: [&str; THEME_COUNT] = [

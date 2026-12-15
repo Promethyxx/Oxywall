@@ -65,10 +65,6 @@ pub const NL: Lang = Lang {
     all_limited: "⏳ Alle limieten bereikt, probeer het over {} opnieuw",
     #[cfg(target_os = "android")]
     paste: "📋 Plakken",
-    #[cfg(target_os = "android")]
-    storage_allow: "Toegang tot bestanden toestaan",
-    #[cfg(target_os = "android")]
-    storage_needed: "Sta toegang tot bestanden toe om achtergronden op te slaan",
 };
 
 const THEMES: [&str; THEME_COUNT] = [

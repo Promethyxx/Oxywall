@@ -65,10 +65,6 @@ pub const ID: Lang = Lang {
     all_limited: "⏳ Semua batas tercapai, coba lagi dalam {}",
     #[cfg(target_os = "android")]
     paste: "📋 Tempel",
-    #[cfg(target_os = "android")]
-    storage_allow: "Izinkan akses berkas",
-    #[cfg(target_os = "android")]
-    storage_needed: "Izinkan akses berkas untuk menyimpan wallpaper",
 };
 
 const THEMES: [&str; THEME_COUNT] = [

@@ -65,10 +65,6 @@ pub const KO: Lang = Lang {
     all_limited: "⏳ 모든 한도에 도달했습니다. {} 후 다시 시도하세요",
     #[cfg(target_os = "android")]
     paste: "📋 붙여넣기",
-    #[cfg(target_os = "android")]
-    storage_allow: "파일 접근 허용",
-    #[cfg(target_os = "android")]
-    storage_needed: "배경화면을 저장하려면 파일 접근을 허용하세요",
 };
 
 const THEMES: [&str; THEME_COUNT] = [

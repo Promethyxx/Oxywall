@@ -65,10 +65,6 @@ pub const SW: Lang = Lang {
     all_limited: "⏳ Vikomo vyote vimefikiwa, jaribu tena baada ya {}",
     #[cfg(target_os = "android")]
     paste: "📋 Bandika",
-    #[cfg(target_os = "android")]
-    storage_allow: "Ruhusu kufikia faili",
-    #[cfg(target_os = "android")]
-    storage_needed: "Ruhusu kufikia faili ili kuhifadhi mandhari",
 };
 
 const THEMES: [&str; THEME_COUNT] = [

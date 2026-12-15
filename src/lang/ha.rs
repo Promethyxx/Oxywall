@@ -65,10 +65,6 @@ pub const HA: Lang = Lang {
     all_limited: "⏳ An kai dukkan iyakoki, sake gwadawa bayan {}",
     #[cfg(target_os = "android")]
     paste: "📋 Liƙa",
-    #[cfg(target_os = "android")]
-    storage_allow: "Yarda da samun damar fayil",
-    #[cfg(target_os = "android")]
-    storage_needed: "Yarda da samun damar fayil don ajiye bango",
 };
 
 const THEMES: [&str; THEME_COUNT] = [

@@ -65,10 +65,6 @@ pub const PL: Lang = Lang {
     all_limited: "⏳ Osiągnięto wszystkie limity, spróbuj ponownie za {}",
     #[cfg(target_os = "android")]
     paste: "📋 Wklej",
-    #[cfg(target_os = "android")]
-    storage_allow: "Zezwól na dostęp do plików",
-    #[cfg(target_os = "android")]
-    storage_needed: "Zezwól na dostęp do plików, aby zapisywać tapety",
 };
 
 const THEMES: [&str; THEME_COUNT] = [

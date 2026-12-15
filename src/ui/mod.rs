@@ -58,8 +58,6 @@ pub(crate) struct OxywallApp {
     #[cfg(not(target_os = "android"))]
     dialog: Option<Dialog>,
     #[cfg(target_os = "android")]
-    storage_access: bool,
-    #[cfg(target_os = "android")]
     insets: ([i32; 4], f64),
 
     is_running: bool,
@@ -111,8 +109,6 @@ impl OxywallApp {
             limits: cfg.limits,
             #[cfg(not(target_os = "android"))]
             dialog: None,
-            #[cfg(target_os = "android")]
-            storage_access: false,
             #[cfg(target_os = "android")]
             insets: ([0; 4], 0.0),
             is_running: false,

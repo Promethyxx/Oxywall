@@ -65,10 +65,6 @@ pub const PCM: Lang = Lang {
     all_limited: "⏳ All di limits don finish, try again in {}",
     #[cfg(target_os = "android")]
     paste: "📋 Paste",
-    #[cfg(target_os = "android")]
-    storage_allow: "Allow file access",
-    #[cfg(target_os = "android")]
-    storage_needed: "Allow file access to save di wallpaper dem",
 };
 
 const THEMES: [&str; THEME_COUNT] = [

@@ -78,19 +78,13 @@ impl OxywallApp {
     }
 
     #[cfg(target_os = "android")]
-    fn output_group(&mut self, ui: &mut egui::Ui) {
+    fn output_group(&self, ui: &mut egui::Ui) {
         let lang = self.language.text();
-        if !self.storage_access {
-            self.storage_access = crate::android::has_storage_access();
-        }
 
         ui.group(|ui| {
             ui.set_width(ui.available_width());
             ui.label(egui::RichText::new(lang.output_title).strong());
             ui.label(&self.output_dir);
-            if !self.storage_access && ui.button(lang.storage_allow).clicked() {
-                crate::android::request_storage_access();
-            }
         });
     }
 
@@ -149,8 +143,6 @@ impl OxywallApp {
         } else {
             None
         };
-        #[cfg(target_os = "android")]
-        let problem = problem.or((!self.storage_access).then_some(lang.storage_needed));
 
         ui.horizontal_wrapped(|ui| {
             let label = if self.is_running {

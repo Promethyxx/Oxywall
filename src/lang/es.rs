@@ -65,10 +65,6 @@ pub const ES: Lang = Lang {
     all_limited: "⏳ Todos los límites alcanzados, vuelve a intentarlo en {}",
     #[cfg(target_os = "android")]
     paste: "📋 Pegar",
-    #[cfg(target_os = "android")]
-    storage_allow: "Permitir el acceso a archivos",
-    #[cfg(target_os = "android")]
-    storage_needed: "Permite el acceso a archivos para guardar los fondos",
 };
 
 const THEMES: [&str; THEME_COUNT] = [

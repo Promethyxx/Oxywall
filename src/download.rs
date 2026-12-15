@@ -16,6 +16,22 @@ use tokio::time::{Duration, sleep};
 pub(crate) const MAX_PAGES: u32 = 3;
 const MAX_PER_SOURCE: usize = 50;
 
+#[cfg(not(target_os = "android"))]
+fn log_path(output_dir: &Path) -> PathBuf {
+    output_dir.join("downloaded.txt")
+}
+
+#[cfg(target_os = "android")]
+fn log_path(output_dir: &Path) -> PathBuf {
+    let dir = config_dir();
+    let path = dir.join("downloaded.txt");
+    let _ = std::fs::create_dir_all(&dir);
+    if !path.exists() {
+        let _ = std::fs::copy(output_dir.join("downloaded.txt"), &path);
+    }
+    path
+}
+
 async fn load_log(log_file: &Path) -> Result<HashSet<String>> {
     if !log_file.exists() {
         return Ok(HashSet::new());
@@ -172,7 +188,7 @@ pub(crate) struct Job {
 async fn download_job(client: &Client, job: Job, log: &dyn Fn(String)) -> Result<()> {
     let lang = job.lang;
     create_dir_all(&job.output_dir).await?;
-    let log_file = job.output_dir.join("downloaded.txt");
+    let log_file = log_path(&job.output_dir);
     let mut already = load_log(&log_file).await?;
     let mut keys = job.keys;
     let mut total = 0usize;
@@ -362,6 +378,13 @@ mod tests {
     fn folder_name_cannot_escape_the_output_dir() {
         assert!(!folder_name("../../etc").contains('/'));
         assert!(!folder_name("..\\..\\x").contains('\\'));
+    }
+
+    #[cfg(not(target_os = "android"))]
+    #[test]
+    fn log_lives_in_the_output_dir_on_desktop() {
+        let dir = Path::new("wallpapers");
+        assert_eq!(log_path(dir), dir.join("downloaded.txt"));
     }
 
     #[tokio::test]
