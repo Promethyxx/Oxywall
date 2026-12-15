@@ -1,3 +1,35 @@
+## [1.1.0] - 2026-12-15
+
+### 🚀 Features
+
+- 6 new languages and automatic language detection
+
+### 🐛 Bug Fixes
+
+- *(lang)* Use native names for new languages
+## [1.0.5] - 2026-12-15
+
+### 🚀 Features
+
+- *(ui)* Add select-all checkbox above themes list
+
+### 🐛 Bug Fixes
+
+- Allow font and certificate data licenses for cargo-deny
+
+### 📚 Documentation
+
+- Update README
+- *(readme)* Point checks badge to oxywall_check workflow
+
+### ⚙️ Miscellaneous Tasks
+
+- Run fmt, clippy, tests and cargo-deny on push and PRs
+- Split workflows into check, release, flatpak, dmg and android
+- Publish to the Microsoft Store after release
+- Read Microsoft Store product ID from repo variable
+- Run checks only from the release workflow or manually
+- Bump version to 1.0.5
 ## [1.0.3] - 2026-12-11
 
 ### 🚀 Features
