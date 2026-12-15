@@ -5,28 +5,22 @@ permissions:
   contents: write
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
-  APP_ID: io.github.Promethyxx.Oxywall
+  MSSTORE_PRODUCT_ID: 9PDNJC4SG67D
 jobs:
-  build:
-    strategy:
-      matrix:
-        include:
-          - os: windows-latest
-            target: x86_64-pc-windows-msvc
-            label: Win_x64
-            artifact_name: Oxywall_Win_x64.exe
-          - os: ubuntu-latest
-            target: x86_64-unknown-linux-gnu
-            label: Lin_x64
-            artifact_name: Oxywall_Lin_x64
-    runs-on: ${{ matrix.os }}
-    name: Build ${{ matrix.label }}
+  check:
+    name: Checks
+    uses: ./.github/workflows/oxywall_check.yaml
+
+  build-windows:
+    needs: check
+    runs-on: windows-latest
+    name: Build Win_x64
     steps:
     - uses: actions/checkout@v7
     - name: Install Rust
       uses: dtolnay/rust-toolchain@stable
       with:
-        targets: ${{ matrix.target }}
+        targets: x86_64-pc-windows-msvc
     - name: Cache Cargo
       uses: actions/cache@v5
       with:
@@ -34,28 +28,16 @@ jobs:
           ~/.cargo/registry
           ~/.cargo/git
           target
-        key: ${{ matrix.label }}-cargo-${{ hashFiles('**/Cargo.lock') }}
-        restore-keys: ${{ matrix.label }}-cargo-
-    - name: Install Linux deps
-      if: runner.os == 'Linux'
-      run: |
-        sudo apt-get update
-        sudo apt-get install -y gcc g++ cmake pkg-config libfontconfig1-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libwayland-dev libxkbcommon-dev libssl-dev
+        key: Win_x64-cargo-${{ hashFiles('**/Cargo.lock') }}
+        restore-keys: Win_x64-cargo-
     - name: Build
-      run: cargo build --release --target ${{ matrix.target }}
+      run: cargo build --release --locked --target x86_64-pc-windows-msvc
       env:
-        RUSTFLAGS: ${{ runner.os == 'Windows' && '-C target-feature=+crt-static' || '' }}
-    - name: Prepare binary (Windows)
-      if: runner.os == 'Windows'
-      run: Copy-Item target/${{ matrix.target }}/release/Oxywall.exe ${{ matrix.artifact_name }}
+        RUSTFLAGS: -C target-feature=+crt-static
+    - name: Prepare binary
+      run: Copy-Item target/x86_64-pc-windows-msvc/release/Oxywall.exe Oxywall_Win_x64.exe
       shell: pwsh
-    - name: Prepare binary (Linux)
-      if: runner.os == 'Linux'
-      run: |
-        cp target/${{ matrix.target }}/release/Oxywall ${{ matrix.artifact_name }}
-        chmod +x ${{ matrix.artifact_name }}
     - name: Build MSIX
-      if: runner.os == 'Windows'
       shell: pwsh
       run: |
         $ErrorActionPreference = 'Stop'
@@ -64,7 +46,7 @@ jobs:
         if ($version.StartsWith('0.')) { throw "The Microsoft Store rejects versions starting with 0: $version" }
 
         New-Item -ItemType Directory -Force msix/Assets | Out-Null
-        Copy-Item target/${{ matrix.target }}/release/Oxywall.exe msix/Oxywall.exe
+        Copy-Item target/x86_64-pc-windows-msvc/release/Oxywall.exe msix/Oxywall.exe
 
         Add-Type -AssemblyName System.Drawing
         $source = [System.Drawing.Image]::FromFile((Resolve-Path assets/Oxywall_icon.png).Path)
@@ -145,177 +127,18 @@ jobs:
     - name: Upload artifact
       uses: actions/upload-artifact@v7
       with:
-        name: binary-${{ matrix.label }}
-        path: ${{ matrix.artifact_name }}
+        name: binary-Win_x64
+        path: Oxywall_Win_x64.exe
+        if-no-files-found: error
     - name: Upload MSIX
-      if: runner.os == 'Windows'
       uses: actions/upload-artifact@v7
       with:
         name: msix-Win_x64
         path: Oxywall_Win_x64.msix
         if-no-files-found: error
 
-  flatpak:
-    needs: build
-    runs-on: ubuntu-latest
-    name: Package Flatpak
-    steps:
-    - uses: actions/checkout@v7
-    - name: Download Linux binary
-      uses: actions/download-artifact@v8
-      with:
-        name: binary-Lin_x64
-    - name: Install Flatpak tooling
-      run: |
-        sudo apt-get update
-        sudo apt-get install -y flatpak flatpak-builder
-    - name: Setup Flatpak runtime
-      run: |
-        flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-        flatpak install --user -y --noninteractive flathub org.freedesktop.Platform//26.08 org.freedesktop.Sdk//26.08
-    - name: Build Flatpak
-      run: |
-        VERSION=$(grep '^version' Cargo.toml | head -1 | sed 's/.*"\(.*\)".*/\1/')
-        LICENSE=$(grep '^license' Cargo.toml | head -1 | sed 's/.*"\(.*\)".*/\1/')
-        if [ -z "$LICENSE" ]; then echo "license missing in Cargo.toml"; exit 1; fi
-
-        cat > Oxywall.desktop <<EOF
-        [Desktop Entry]
-        Type=Application
-        Name=Oxywall
-        Exec=Oxywall
-        Icon=${APP_ID}
-        StartupWMClass=${APP_ID}
-        Categories=Utility;
-        Terminal=false
-        EOF
-
-        cat > Oxywall.metainfo.xml <<EOF
-        <?xml version="1.0" encoding="UTF-8"?>
-        <component type="desktop-application">
-          <id>${APP_ID}</id>
-          <name>Oxywall</name>
-          <summary>Oxywall</summary>
-          <metadata_license>CC0-1.0</metadata_license>
-          <project_license>${LICENSE}</project_license>
-          <developer_name>Promethyxx</developer_name>
-          <url type="homepage">https://github.com/Promethyxx/Oxywall</url>
-          <description>
-            <p>Oxywall</p>
-          </description>
-          <launchable type="desktop-id">${APP_ID}.desktop</launchable>
-          <provides>
-            <binary>Oxywall</binary>
-          </provides>
-          <releases>
-            <release version="${VERSION}" date="$(date +%F)"/>
-          </releases>
-        </component>
-        EOF
-
-        cat > Oxywall_Lin_x64.yaml <<EOF
-        app-id: ${APP_ID}
-        runtime: org.freedesktop.Platform
-        runtime-version: '26.08'
-        sdk: org.freedesktop.Sdk
-        command: Oxywall
-        finish-args:
-          - --share=ipc
-          - --share=network
-          - --socket=x11
-          - --socket=wayland
-          - --device=dri
-          - --filesystem=home
-        modules:
-          - name: Oxywall
-            buildsystem: simple
-            build-commands:
-              - install -Dm755 Oxywall /app/bin/Oxywall
-              - install -Dm644 app.desktop /app/share/applications/${APP_ID}.desktop
-              - install -Dm644 app.metainfo.xml /app/share/metainfo/${APP_ID}.metainfo.xml
-              - install -Dm644 icon.png /app/share/icons/hicolor/512x512/apps/${APP_ID}.png
-            sources:
-              - type: file
-                path: Oxywall_Lin_x64
-                dest-filename: Oxywall
-              - type: file
-                path: Oxywall.desktop
-                dest-filename: app.desktop
-              - type: file
-                path: Oxywall.metainfo.xml
-                dest-filename: app.metainfo.xml
-              - type: file
-                path: assets/Oxywall_icon.png
-                dest-filename: icon.png
-        EOF
-
-        flatpak-builder --user --force-clean --disable-rofiles-fuse --arch=x86_64 --repo=repo build-dir Oxywall_Lin_x64.yaml
-        flatpak build-bundle --arch=x86_64 repo Oxywall_Lin_x64.flatpak ${APP_ID}
-    - name: Upload Flatpak
-      uses: actions/upload-artifact@v7
-      with:
-        name: flatpak-Lin_x64
-        path: Oxywall_Lin_x64.flatpak
-        if-no-files-found: error
-
-  build-android:
-    runs-on: ubuntu-latest
-    name: Build Android APK
-    steps:
-    - uses: actions/checkout@v7
-    - name: Install Rust
-      uses: dtolnay/rust-toolchain@stable
-      with:
-        targets: aarch64-linux-android
-    - name: Cache Cargo
-      uses: actions/cache@v5
-      with:
-        path: |
-          ~/.cargo/registry
-          ~/.cargo/git
-          target
-        key: android-cargo-${{ hashFiles('**/Cargo.lock') }}
-        restore-keys: android-cargo-
-    - name: Setup Java
-      uses: actions/setup-java@v5
-      with:
-        distribution: temurin
-        java-version: 21
-    - name: Setup Android SDK
-      uses: android-actions/setup-android@v4
-    - name: Install Android NDK and Platform
-      run: |
-        sdkmanager "ndk;30.0.14904198" "platforms;android-37.0"
-        echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/30.0.14904198" >> $GITHUB_ENV
-        echo "ANDROID_NDK_ROOT=$ANDROID_SDK_ROOT/ndk/30.0.14904198" >> $GITHUB_ENV
-        ln -sf $ANDROID_SDK_ROOT/platforms/android-37.0 $ANDROID_SDK_ROOT/platforms/android-37
-    - name: Setup keystore
-      env:
-        KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE }}
-        STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
-      run: |
-        echo "$KEYSTORE_B64" | base64 -d > "$GITHUB_WORKSPACE/keystore.jks"
-        printf '\n[package.metadata.android.signing.release]\npath = "%s/keystore.jks"\n' "$GITHUB_WORKSPACE" >> Cargo.toml
-        printf 'keystore_password = "%s"\n' "$STORE_PASSWORD" >> Cargo.toml
-    - name: Install cargo-apk2
-      run: cargo install cargo-apk2 --locked
-    - name: Build APK
-      run: cargo apk2 build --release --lib
-      env:
-        ANDROID_NDK_HOME: ${{ env.ANDROID_NDK_HOME }}
-        ANDROID_NDK_ROOT: ${{ env.ANDROID_NDK_HOME }}
-    - name: Rename APK
-      run: |
-        mkdir -p apk_out
-        find target -name "*.apk" ! -name "*-unaligned.apk" -exec cp {} apk_out/Oxywall_And.apk \;
-    - name: Upload APK
-      uses: actions/upload-artifact@v7
-      with:
-        name: apk-android
-        path: apk_out/Oxywall_And.apk
-
   release:
-    needs: [build, flatpak, build-android]
+    needs: build-windows
     runs-on: ubuntu-latest
     name: Release
     steps:
@@ -338,16 +161,42 @@ jobs:
           ## Platforms
           | Platform | Oxywall | Name |
           |---|:---:|---|
-          | Android | ✅ | Oxywall_And.apk |
-          | Linux x64 (Flatpak) | ✅ | Oxywall_Lin_x64.flatpak |
+          | Android (added on demand) | ✅ | Oxywall_And.apk |
+          | Linux x64 (added on demand) | ✅ | Oxywall_Lin_x64.flatpak |
+          | macOS ARM64 (added on demand) | ✅ | Oxywall_Mac_ARM64.dmg |
           | Windows x64 | ✅ | Oxywall_Win_x64.exe |
           | Windows x64 (Microsoft Store package) | ✅ | Oxywall_Win_x64.msix |
 
           The `.msix` is unsigned and cannot be installed directly: it is the package submitted to the Microsoft Store.
+
+          ## Linux install
+          `flatpak install --user Oxywall_Lin_x64.flatpak`
+
+          ## macOS install
+          Open the `.dmg` and drag Oxywall into Applications. The app is not notarized by Apple: after the first blocked launch, go to System Settings > Privacy & Security and click Open Anyway.
         files: |
           Oxywall_Win_x64.exe
           Oxywall_Win_x64.msix
-          Oxywall_And.apk
-          Oxywall_Lin_x64.flatpak
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  publish-store:
+    needs: release
+    runs-on: windows-latest
+    name: Publish to Microsoft Store
+    steps:
+    - name: Download MSIX
+      uses: actions/download-artifact@v8
+      with:
+        name: msix-Win_x64
+    - name: Setup Microsoft Store CLI
+      uses: microsoft/microsoft-store-apppublisher@v1.4
+    - name: Configure credentials
+      run: >
+        msstore reconfigure
+        --tenantId ${{ secrets.AZURE_AD_TENANT_ID }}
+        --sellerId ${{ secrets.SELLER_ID }}
+        --clientId ${{ secrets.AZURE_AD_APPLICATION_CLIENT_ID }}
+        --clientSecret ${{ secrets.AZURE_AD_APPLICATION_SECRET }}
+    - name: Submit update
+      run: msstore publish Oxywall_Win_x64.msix -id ${{ env.MSSTORE_PRODUCT_ID }}
