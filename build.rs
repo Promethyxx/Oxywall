@@ -1,5 +1,5 @@
 fn main() {
-    // Windows : attacher l'icône .ico à l'exécutable + supprimer la console en release
+    // Windows: embed the .ico icon in the executable and hide the console in release
     #[cfg(target_os = "windows")]
     {
         let mut res = winresource::WindowsResource::new();
@@ -9,5 +9,5 @@ fn main() {
         println!("cargo:rustc-link-arg-bins=/SUBSYSTEM:WINDOWS");
         println!("cargo:rustc-link-arg-bins=/ENTRY:mainCRTStartup");
     }
-    // Sur Linux/macOS : rien à faire
+    // Nothing to do on Linux/macOS
 }
