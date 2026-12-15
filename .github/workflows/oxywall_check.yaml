@@ -1,5 +1,9 @@
 name: Oxywall checks
 on:
+  pull_request:
+    paths-ignore:
+    - '**.md'
+    - LICENSE
   workflow_dispatch:
   workflow_call:
 permissions:
