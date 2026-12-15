@@ -67,7 +67,8 @@ Request limits are set per source in the Config tab (defaults: Pexels 200/h, Uns
 ## 🟡 NEXT
 - WinGet release
 ### chore:
-- Add languages: Arabic, Hindi (waiting for right-to-left and complex text shaping in egui)
+- Add languages: Amharic
+- Add languages: Arabic, Bengali, Egyptian Arabic, Hindi, Iranian Persian, Marathi, Tamil, Telugu, Thai, Urdu (waiting for right-to-left and complex text shaping in egui)
 ## 🔵 LATER
 ### ci:
 - Automate WinGet, MS Store updates through CI
