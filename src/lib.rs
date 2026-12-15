@@ -405,44 +405,74 @@ fn folder_name(query: &str) -> String {
 // -----------------------------------------------------------------------------
 // Sizes
 // -----------------------------------------------------------------------------
+const RATIOS: [(&str, [(u32, u32); 3]); 5] = [
+    ("16/9", [(1920, 1080), (2560, 1440), (3840, 2160)]),
+    ("16/10", [(1920, 1200), (2560, 1600), (3840, 2400)]),
+    ("21/9", [(2560, 1080), (3440, 1440), (5120, 2160)]),
+    ("32/9", [(3840, 1080), (5120, 1440), (7680, 2160)]),
+    ("3/2", [(2160, 1440), (3000, 2000), (3840, 2560)]),
+];
+
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(default)]
 struct Sizes {
-    full_hd: bool,
-    qhd: bool,
-    uhd: bool,
+    selected: Vec<(u32, u32)>,
     custom: bool,
     custom_width: u32,
     custom_height: u32,
     exact_only: bool,
+    #[serde(skip_serializing)]
+    full_hd: Option<bool>,
+    #[serde(skip_serializing)]
+    qhd: Option<bool>,
+    #[serde(skip_serializing)]
+    uhd: Option<bool>,
 }
 
 impl Default for Sizes {
     fn default() -> Self {
         Self {
-            full_hd: true,
-            qhd: false,
-            uhd: true,
+            selected: vec![(1920, 1080), (3840, 2160)],
             custom: false,
             custom_width: 3440,
             custom_height: 1440,
             exact_only: false,
+            full_hd: None,
+            qhd: None,
+            uhd: None,
         }
     }
 }
 
 impl Sizes {
+    fn migrated(mut self) -> Self {
+        if self.full_hd.is_some() || self.qhd.is_some() || self.uhd.is_some() {
+            self.selected.clear();
+            for (flag, size) in [
+                (self.full_hd, (1920, 1080)),
+                (self.qhd, (2560, 1440)),
+                (self.uhd, (3840, 2160)),
+            ] {
+                if flag.unwrap_or(false) {
+                    self.selected.push(size);
+                }
+            }
+            self.full_hd = None;
+            self.qhd = None;
+            self.uhd = None;
+        }
+        self
+    }
+
+    fn toggle(&mut self, size: (u32, u32), on: bool) {
+        self.selected.retain(|&s| s != size);
+        if on {
+            self.selected.push(size);
+        }
+    }
+
     fn targets(&self) -> Vec<(u32, u32)> {
-        let mut list = Vec::new();
-        if self.full_hd {
-            list.push((1920, 1080));
-        }
-        if self.qhd {
-            list.push((2560, 1440));
-        }
-        if self.uhd {
-            list.push((3840, 2160));
-        }
+        let mut list = self.selected.clone();
         if self.custom {
             list.push((self.custom_width, self.custom_height));
         }
@@ -1009,7 +1039,7 @@ impl OxywallApp {
                 .join("Oxywall")
                 .to_string_lossy()
                 .into_owned(),
-            sizes: cfg.sizes,
+            sizes: cfg.sizes.migrated(),
             themes,
             new_theme: String::new(),
             new_subs: HashMap::new(),
@@ -1404,11 +1434,21 @@ impl OxywallApp {
             ui.set_width(ui.available_width());
             ui.label(egui::RichText::new(lang.sizes).strong());
             let mut changed = false;
-            ui.horizontal_wrapped(|ui| {
-                changed |= ui.checkbox(&mut self.sizes.full_hd, "1920×1080").changed();
-                changed |= ui.checkbox(&mut self.sizes.qhd, "2560×1440").changed();
-                changed |= ui.checkbox(&mut self.sizes.uhd, "3840×2160").changed();
-            });
+            for (ratio, sizes) in RATIOS {
+                ui.horizontal_wrapped(|ui| {
+                    ui.add_sized([48.0, 20.0], egui::Label::new(ratio));
+                    for size in sizes {
+                        let mut on = self.sizes.selected.contains(&size);
+                        if ui
+                            .checkbox(&mut on, format!("{}×{}", size.0, size.1))
+                            .changed()
+                        {
+                            self.sizes.toggle(size, on);
+                            changed = true;
+                        }
+                    }
+                });
+            }
             ui.horizontal(|ui| {
                 changed |= ui.checkbox(&mut self.sizes.custom, lang.custom).changed();
                 ui.add_enabled_ui(self.sizes.custom, |ui| {
@@ -1533,6 +1573,34 @@ impl OxywallApp {
         });
 
         ui.separator();
+
+        let total: usize = self.themes.iter().map(|t| t.subs.len()).sum();
+        let checked_total: usize = self
+            .themes
+            .iter()
+            .flat_map(|t| &t.subs)
+            .filter(|s| s.enabled)
+            .count();
+        let mut all_checked = total > 0 && checked_total == total;
+        let partial = checked_total > 0 && checked_total < total;
+        let indent = ui.spacing().indent;
+        let master_changed = ui
+            .horizontal(|ui| {
+                let spacing = ui.spacing().item_spacing.x;
+                ui.spacing_mut().item_spacing.x = 0.0;
+                ui.add_space(indent);
+                ui.spacing_mut().item_spacing.x = spacing;
+                ui.add(egui::Checkbox::new(&mut all_checked, lang.check_all).indeterminate(partial))
+                    .changed()
+            })
+            .inner;
+        if master_changed {
+            self.themes
+                .iter_mut()
+                .flat_map(|t| &mut t.subs)
+                .for_each(|s| s.enabled = all_checked);
+            changed = true;
+        }
 
         let mut delete_theme = None;
         egui::ScrollArea::vertical()
