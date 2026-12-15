@@ -11,7 +11,7 @@
   <a href="https://github.com/Promethyxx/Oxywall/releases"><img src="https://img.shields.io/github/v/release/Promethyxx/Oxywall" alt="Release"></a>
   <a href="https://github.com/Promethyxx/Oxywall/releases"><img src="https://img.shields.io/github/downloads/Promethyxx/Oxywall/total" alt="Downloads"></a>
   <a href="LICENSE.MD"><img src="https://img.shields.io/badge/license-GPL--3.0-blue.svg" alt="License"></a>
-  <a href="https://github.com/Promethyxx/Oxywall/actions/workflows/checks.yaml"><img src="https://img.shields.io/github/actions/workflow/status/Promethyxx/Oxywall/checks.yaml?label=checks" alt="Checks"></a>
+  <a href="https://github.com/Promethyxx/Oxywall/actions/workflows/oxywall_check.yaml"><img src="https://img.shields.io/github/actions/workflow/status/Promethyxx/Oxywall/oxywall_check.yaml?label=checks" alt="Checks"></a>
   <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/rust-2024%20edition-orange.svg" alt="Rust"></a>
 </p>
 
