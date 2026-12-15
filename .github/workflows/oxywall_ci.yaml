@@ -87,6 +87,7 @@ jobs:
             <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26100.0" />
           </Dependencies>
           <Resources>
+            <!-- Nigerian Pidgin (pcm) is not a Microsoft Store supported language, so it is not listed -->
             <Resource Language="en-us" />
             <Resource Language="fr-fr" />
             <Resource Language="de-de" />
