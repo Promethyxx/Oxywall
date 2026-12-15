@@ -5,7 +5,6 @@ permissions:
   contents: write
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
-  MSSTORE_PRODUCT_ID: 9PDNJC4SG67D
 jobs:
   check:
     name: Checks
@@ -182,6 +181,7 @@ jobs:
 
   publish-store:
     needs: release
+    if: vars.MSSTORE_PRODUCT_ID != ''
     runs-on: windows-latest
     name: Publish to Microsoft Store
     steps:
@@ -199,4 +199,4 @@ jobs:
         --clientId ${{ secrets.AZURE_AD_APPLICATION_CLIENT_ID }}
         --clientSecret ${{ secrets.AZURE_AD_APPLICATION_SECRET }}
     - name: Submit update
-      run: msstore publish Oxywall_Win_x64.msix -id ${{ env.MSSTORE_PRODUCT_ID }}
+      run: msstore publish Oxywall_Win_x64.msix -id ${{ vars.MSSTORE_PRODUCT_ID }}
