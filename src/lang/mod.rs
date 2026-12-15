@@ -2,15 +2,21 @@ mod de;
 mod en;
 mod es;
 mod fr;
+mod ha;
+mod id;
 mod it;
 mod ja;
 mod ko;
 mod nl;
+mod pcm;
 mod pl;
 mod pt;
 mod ru;
+mod sw;
+mod tl;
 mod tr;
 mod uk;
+mod vi;
 mod zh;
 
 use serde::{Deserialize, Serialize};
@@ -33,24 +39,36 @@ pub enum Language {
     Zh,
     Ja,
     Ko,
+    Id,
+    Vi,
+    Tl,
+    Sw,
+    Ha,
+    Pcm,
 }
 
 impl Language {
-    pub const ALL: [Language; 14] = [
+    pub const ALL: [Language; 20] = [
+        Language::Zh,
+        Language::Nl,
         Language::En,
         Language::Fr,
         Language::De,
-        Language::Es,
+        Language::Ha,
+        Language::Id,
         Language::It,
-        Language::Nl,
-        Language::Pl,
-        Language::Pt,
-        Language::Tr,
-        Language::Ru,
-        Language::Uk,
-        Language::Zh,
         Language::Ja,
         Language::Ko,
+        Language::Pcm,
+        Language::Pl,
+        Language::Pt,
+        Language::Ru,
+        Language::Es,
+        Language::Sw,
+        Language::Tl,
+        Language::Tr,
+        Language::Uk,
+        Language::Vi,
     ];
 
     pub fn name(self) -> &'static str {
@@ -69,6 +87,12 @@ impl Language {
             Language::Zh => "中文",
             Language::Ja => "日本語",
             Language::Ko => "한국어",
+            Language::Id => "Indonesian",
+            Language::Vi => "Vietnamese",
+            Language::Tl => "Tagalog",
+            Language::Sw => "Swahili",
+            Language::Ha => "Hausa",
+            Language::Pcm => "Nigerian Pidgin",
         }
     }
 
@@ -88,6 +112,12 @@ impl Language {
             Language::Zh => &zh::ZH,
             Language::Ja => &ja::JA,
             Language::Ko => &ko::KO,
+            Language::Id => &id::ID,
+            Language::Vi => &vi::VI,
+            Language::Tl => &tl::TL,
+            Language::Sw => &sw::SW,
+            Language::Ha => &ha::HA,
+            Language::Pcm => &pcm::PCM,
         }
     }
 
@@ -109,6 +139,7 @@ pub struct Lang {
     pub theme_light: &'static str,
     pub theme_dark: &'static str,
     pub language: &'static str,
+    pub lang_auto: &'static str,
     pub env_title: &'static str,
     pub env_hint: &'static str,
     pub browse: &'static str,
@@ -177,6 +208,33 @@ impl Lang {
             .iter()
             .position(|key| *key == name)
             .map_or(name, |i| self.theme_names[i])
+    }
+}
+
+/// The language of the system locale, English when there is none.
+pub fn detect() -> Language {
+    let locale = sys_locale::get_locale().unwrap_or_default();
+    let base = locale.split(['-', '_', '.']).next().unwrap_or_default();
+    match base {
+        "zh" => Language::Zh,
+        "nl" => Language::Nl,
+        "fr" => Language::Fr,
+        "de" => Language::De,
+        "ha" => Language::Ha,
+        "in" | "id" => Language::Id,
+        "ja" => Language::Ja,
+        "ko" => Language::Ko,
+        "pcm" => Language::Pcm,
+        "pl" => Language::Pl,
+        "pt" => Language::Pt,
+        "ru" => Language::Ru,
+        "es" => Language::Es,
+        "sw" => Language::Sw,
+        "fil" | "tl" => Language::Tl,
+        "tr" => Language::Tr,
+        "uk" => Language::Uk,
+        "vi" => Language::Vi,
+        _ => Language::En,
     }
 }
 

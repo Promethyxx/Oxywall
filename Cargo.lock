@@ -17,6 +17,7 @@ dependencies = [
  "rustls",
  "serde",
  "serde_json",
+ "sys-locale",
  "tokio",
  "webpki-roots",
  "winresource",

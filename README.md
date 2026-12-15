@@ -16,7 +16,7 @@
 </p>
 
 - **Platforms:** `Android` · `Linux x64` · `Windows x64`
-- **Languages:** English · Français · Deutsch · Español · Italiano · Nederlands · Polski · Português · Türkçe · Русский · Українська · 中文 · 日本語 · 한국어
+- **Languages:** 中文 · Nederlands · English · Français · Deutsch · Hausa · Bahasa Indonesia · Italiano · 日本語 · 한국어 · Naijá · Polski · Português · Русский · Español · Kiswahili · Tagalog · Türkçe · Українська · Tiếng Việt
 
 Build: [BUILD.md](BUILD.md) · Privacy: [PRIVACY.md](PRIVACY.md)
 
@@ -35,7 +35,7 @@ Build: [BUILD.md](BUILD.md) · Privacy: [PRIVACY.md](PRIVACY.md)
 - Adjustable request limits per source
 - Images already downloaded are skipped
 - Light and dark themes
-- 14 languages
+- 20 languages, with an automatic option that follows the system language
 
 ## Quick Start
 

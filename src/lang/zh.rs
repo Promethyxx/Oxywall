@@ -8,6 +8,7 @@ pub const ZH: Lang = Lang {
     theme_light: "☀ 浅色",
     theme_dark: "🌙 深色",
     language: "语言",
+    lang_auto: "自动",
     env_title: "环境文件 (.env)",
     env_hint: ".env 文件路径（可选）",
     browse: "浏览…",

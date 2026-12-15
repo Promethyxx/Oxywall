@@ -8,6 +8,7 @@ pub const ES: Lang = Lang {
     theme_light: "☀ Claro",
     theme_dark: "🌙 Oscuro",
     language: "Idioma",
+    lang_auto: "Automático",
     env_title: "Archivo de entorno (.env)",
     env_hint: "Ruta del archivo .env (opcional)",
     browse: "Examinar…",

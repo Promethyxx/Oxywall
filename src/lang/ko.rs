@@ -8,6 +8,7 @@ pub const KO: Lang = Lang {
     theme_light: "☀ 라이트",
     theme_dark: "🌙 다크",
     language: "언어",
+    lang_auto: "자동",
     env_title: "환경 파일 (.env)",
     env_hint: ".env 파일 경로 (선택)",
     browse: "찾아보기…",
