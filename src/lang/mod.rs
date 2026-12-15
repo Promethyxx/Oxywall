@@ -87,12 +87,12 @@ impl Language {
             Language::Zh => "中文",
             Language::Ja => "日本語",
             Language::Ko => "한국어",
-            Language::Id => "Indonesian",
-            Language::Vi => "Vietnamese",
+            Language::Id => "Bahasa Indonesia",
+            Language::Vi => "Tiếng Việt",
             Language::Tl => "Tagalog",
-            Language::Sw => "Swahili",
+            Language::Sw => "Kiswahili",
             Language::Ha => "Hausa",
-            Language::Pcm => "Nigerian Pidgin",
+            Language::Pcm => "Naijá",
         }
     }
 
