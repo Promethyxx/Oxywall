@@ -356,3 +356,134 @@ pub(crate) fn load_themes(lang: &Lang) -> (Vec<Theme>, Option<String>) {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn theme(name: &str, subs: &[(&str, bool)]) -> Theme {
+        Theme {
+            name: name.to_string(),
+            subs: subs
+                .iter()
+                .map(|&(name, enabled)| SubTheme {
+                    name: name.to_string(),
+                    enabled,
+                })
+                .collect(),
+        }
+    }
+
+    #[test]
+    fn default_themes_start_unchecked_and_unique() {
+        let themes = default_themes();
+        assert_eq!(themes.len(), DEFAULT_THEMES.len());
+        assert!(themes.iter().flat_map(|t| &t.subs).all(|s| !s.enabled));
+        let mut names: Vec<_> = themes.iter().map(|t| t.name.as_str()).collect();
+        names.sort_unstable();
+        names.dedup();
+        assert_eq!(names.len(), themes.len());
+    }
+
+    #[test]
+    fn selected_queries_keeps_only_enabled_subs() {
+        let themes = vec![
+            theme("a", &[("x", true), ("y", false)]),
+            theme("b", &[("z", true)]),
+        ];
+        assert_eq!(selected_queries(&themes), vec!["x", "z"]);
+    }
+
+    #[test]
+    fn selected_queries_trims_and_deduplicates_ignoring_case() {
+        let themes = vec![
+            theme("a", &[("  Sky ", true), ("", true), ("   ", true)]),
+            theme("b", &[("sky", true), ("SKY", true), ("sea", true)]),
+        ];
+        assert_eq!(selected_queries(&themes), vec!["Sky", "sea"]);
+    }
+
+    #[test]
+    fn selected_queries_is_empty_without_selection() {
+        assert!(selected_queries(&[]).is_empty());
+        assert!(selected_queries(&default_themes()).is_empty());
+    }
+
+    #[test]
+    fn add_theme_trims_and_rejects_blank_or_duplicate_names() {
+        let mut themes = vec![theme("Space", &[])];
+        assert!(!add_theme(&mut themes, "   "));
+        assert!(!add_theme(&mut themes, "space"));
+        assert!(add_theme(&mut themes, "  Cats "));
+        assert_eq!(themes.len(), 2);
+        assert_eq!(themes[1].name, "Cats");
+        assert!(themes[1].subs.is_empty());
+    }
+
+    #[test]
+    fn add_sub_trims_enables_and_rejects_duplicates() {
+        let mut theme = theme("a", &[("Sky", false)]);
+        assert!(!add_sub(&mut theme, ""));
+        assert!(!add_sub(&mut theme, " sky "));
+        assert!(add_sub(&mut theme, " sea "));
+        assert_eq!(theme.subs.len(), 2);
+        assert_eq!(theme.subs[1].name, "sea");
+        assert!(theme.subs[1].enabled);
+    }
+
+    #[test]
+    fn restore_defaults_adds_missing_themes_and_subs() {
+        let mut themes = Vec::new();
+        restore_defaults(&mut themes);
+        assert_eq!(themes.len(), DEFAULT_THEMES.len());
+
+        let first = &DEFAULT_THEMES[0];
+        let mut themes = vec![theme(first.0, &[(first.1[0], true)])];
+        restore_defaults(&mut themes);
+        assert_eq!(themes.len(), DEFAULT_THEMES.len());
+        assert_eq!(themes[0].subs.len(), first.1.len());
+    }
+
+    #[test]
+    fn restore_defaults_keeps_user_choices() {
+        let first = &DEFAULT_THEMES[0];
+        let mut themes = vec![theme(first.0, &[(first.1[0], true), ("custom", true)])];
+        restore_defaults(&mut themes);
+        assert!(themes[0].subs[0].enabled);
+        assert!(
+            themes[0]
+                .subs
+                .iter()
+                .any(|s| s.name == "custom" && s.enabled)
+        );
+        assert_eq!(themes[0].subs.len(), first.1.len() + 1);
+    }
+
+    #[test]
+    fn restore_defaults_is_idempotent() {
+        let mut themes = default_themes();
+        restore_defaults(&mut themes);
+        let total: usize = themes.iter().map(|t| t.subs.len()).sum();
+        let expected: usize = DEFAULT_THEMES.iter().map(|t| t.1.len()).sum();
+        assert_eq!(total, expected);
+    }
+
+    #[test]
+    fn themes_round_trip_through_json() -> anyhow::Result<()> {
+        let themes = vec![theme("a", &[("x", true), ("y", false)])];
+        let json = serde_json::to_string(&themes)?;
+        let back: Vec<Theme> = serde_json::from_str(&json)?;
+        assert_eq!(back.len(), 1);
+        assert_eq!(back[0].name, "a");
+        assert!(back[0].subs[0].enabled);
+        assert!(!back[0].subs[1].enabled);
+        Ok(())
+    }
+
+    #[test]
+    fn missing_enabled_flag_defaults_to_unchecked() -> anyhow::Result<()> {
+        let themes: Vec<Theme> = serde_json::from_str(r#"[{"name":"a","subs":[{"name":"x"}]}]"#)?;
+        assert!(!themes[0].subs[0].enabled);
+        Ok(())
+    }
+}

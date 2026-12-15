@@ -207,3 +207,177 @@ pub(crate) fn load_config() -> AppConfig {
         .and_then(|s| serde_json::from_str(&s).ok())
         .unwrap_or_default()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn default_sizes_are_full_hd_and_uhd() {
+        assert_eq!(Sizes::default().targets(), vec![(3840, 2160), (1920, 1080)]);
+    }
+
+    #[test]
+    fn targets_are_sorted_from_largest_and_deduplicated() {
+        let sizes = Sizes {
+            selected: vec![(1920, 1080), (3840, 2160), (2560, 1440)],
+            custom: true,
+            custom_width: 2560,
+            custom_height: 1440,
+            ..Sizes::default()
+        };
+        assert_eq!(
+            sizes.targets(),
+            vec![(3840, 2160), (2560, 1440), (1920, 1080)]
+        );
+    }
+
+    #[test]
+    fn custom_size_is_ignored_when_disabled() {
+        let sizes = Sizes {
+            selected: vec![(1920, 1080)],
+            custom: false,
+            ..Sizes::default()
+        };
+        assert_eq!(sizes.targets(), vec![(1920, 1080)]);
+    }
+
+    #[test]
+    fn targets_can_be_empty() {
+        let sizes = Sizes {
+            selected: Vec::new(),
+            ..Sizes::default()
+        };
+        assert!(sizes.targets().is_empty());
+    }
+
+    #[test]
+    fn toggle_adds_once_and_removes() {
+        let mut sizes = Sizes {
+            selected: Vec::new(),
+            ..Sizes::default()
+        };
+        sizes.toggle((1920, 1080), true);
+        sizes.toggle((1920, 1080), true);
+        assert_eq!(sizes.selected, vec![(1920, 1080)]);
+        sizes.toggle((1920, 1080), false);
+        assert!(sizes.selected.is_empty());
+    }
+
+    #[test]
+    fn legacy_flags_are_migrated_to_sizes() {
+        let sizes = Sizes {
+            full_hd: Some(true),
+            qhd: Some(false),
+            uhd: Some(true),
+            ..Sizes::default()
+        }
+        .migrated();
+        assert_eq!(sizes.selected, vec![(1920, 1080), (3840, 2160)]);
+        assert!(sizes.full_hd.is_none() && sizes.qhd.is_none() && sizes.uhd.is_none());
+    }
+
+    #[test]
+    fn legacy_flags_all_off_migrate_to_nothing() {
+        let sizes = Sizes {
+            full_hd: Some(false),
+            ..Sizes::default()
+        }
+        .migrated();
+        assert!(sizes.selected.is_empty());
+    }
+
+    #[test]
+    fn migration_leaves_current_config_untouched() {
+        let sizes = Sizes {
+            selected: vec![(2560, 1440)],
+            ..Sizes::default()
+        }
+        .migrated();
+        assert_eq!(sizes.selected, vec![(2560, 1440)]);
+    }
+
+    #[test]
+    fn legacy_json_is_migrated_end_to_end() -> anyhow::Result<()> {
+        let config: AppConfig = serde_json::from_str(
+            r#"{"output_dir":null,"env_path":null,"sizes":{"full_hd":false,"qhd":true,"uhd":false}}"#,
+        )?;
+        assert_eq!(config.sizes.migrated().selected, vec![(2560, 1440)]);
+        Ok(())
+    }
+
+    #[test]
+    fn migrated_flags_are_not_written_back() -> anyhow::Result<()> {
+        let json = serde_json::to_string(&Sizes::default().migrated())?;
+        assert!(!json.contains("full_hd") && !json.contains("qhd") && !json.contains("uhd"));
+        Ok(())
+    }
+
+    #[test]
+    fn app_config_defaults_apply_to_missing_fields() -> anyhow::Result<()> {
+        let config: AppConfig = serde_json::from_str(r#"{"output_dir":"x","env_path":null}"#)?;
+        assert_eq!(config.output_dir.as_deref(), Some("x"));
+        assert_eq!(config.sizes.selected, Sizes::default().selected);
+        assert!(config.sources.is_empty());
+        Ok(())
+    }
+
+    fn filter(targets: &[(u32, u32)], exact_only: bool) -> SizeFilter {
+        SizeFilter {
+            targets: targets.to_vec(),
+            exact_only,
+        }
+    }
+
+    #[test]
+    fn pick_returns_the_largest_target_that_fits() {
+        let filter = filter(&[(3840, 2160), (1920, 1080)], false);
+        assert_eq!(filter.pick(4000, 3000), Some((3840, 2160)));
+        assert_eq!(filter.pick(2560, 1440), Some((1920, 1080)));
+        assert_eq!(filter.pick(1920, 1080), Some((1920, 1080)));
+        assert_eq!(filter.pick(1920, 1000), None);
+    }
+
+    #[test]
+    fn pick_requires_both_dimensions() {
+        let filter = filter(&[(1920, 1080)], false);
+        assert_eq!(filter.pick(1920, 1079), None);
+        assert_eq!(filter.pick(1919, 1080), None);
+    }
+
+    #[test]
+    fn pick_with_exact_only_needs_an_exact_match() {
+        let filter = filter(&[(3840, 2160), (1920, 1080)], true);
+        assert_eq!(filter.pick(1920, 1080), Some((1920, 1080)));
+        assert_eq!(filter.pick(2560, 1440), None);
+    }
+
+    #[test]
+    fn smallest_picks_the_lowest_pixel_count() {
+        assert_eq!(
+            filter(&[(3840, 2160), (1920, 1080), (2560, 1080)], false).smallest(),
+            Some((1920, 1080))
+        );
+        assert_eq!(filter(&[], false).smallest(), None);
+    }
+
+    #[test]
+    fn orientation_follows_the_targets() {
+        assert_eq!(
+            filter(&[(1920, 1080)], false).orientation(),
+            Some("landscape")
+        );
+        assert_eq!(
+            filter(&[(1080, 1920)], false).orientation(),
+            Some("portrait")
+        );
+        assert_eq!(
+            filter(&[(1080, 1080)], false).orientation(),
+            Some("landscape")
+        );
+        assert_eq!(
+            filter(&[(1920, 1080), (1080, 1920)], false).orientation(),
+            None
+        );
+    }
+}

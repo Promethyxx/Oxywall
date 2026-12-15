@@ -318,3 +318,116 @@ pub(crate) fn run_download(log_tx: mpsc::Sender<String>, job: Job, ctx: egui::Co
         log(format!("❌ {}", e));
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::lang::Language;
+
+    fn temp_dir(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("oxywall_{}_{}", name, std::process::id()));
+        std::fs::create_dir_all(&dir).ok();
+        dir
+    }
+
+    fn encode(width: u32, height: u32, format: image::ImageFormat) -> anyhow::Result<Vec<u8>> {
+        let img = image::DynamicImage::new_rgb8(width, height);
+        let mut out = std::io::Cursor::new(Vec::new());
+        img.write_to(&mut out, format)?;
+        Ok(out.into_inner())
+    }
+
+    #[test]
+    fn folder_name_keeps_plain_queries() {
+        assert_eq!(folder_name("nature_landscape"), "nature_landscape");
+        assert_eq!(folder_name("café 山"), "café_山");
+    }
+
+    #[test]
+    fn folder_name_replaces_forbidden_characters() {
+        assert_eq!(folder_name("a b"), "a_b");
+        assert_eq!(folder_name("a/b\\c"), "a_b_c");
+        assert_eq!(folder_name("a<b>c:d\"e|f?g*h"), "a_b_c_d_e_f_g_h");
+        assert_eq!(folder_name("a\tb\nc"), "a_b_c");
+    }
+
+    #[test]
+    fn folder_name_trims_dots_and_never_returns_empty() {
+        assert_eq!(folder_name("..hidden.."), "hidden");
+        assert_eq!(folder_name(".."), "theme");
+        assert_eq!(folder_name(""), "theme");
+    }
+
+    #[test]
+    fn folder_name_cannot_escape_the_output_dir() {
+        assert!(!folder_name("../../etc").contains('/'));
+        assert!(!folder_name("..\\..\\x").contains('\\'));
+    }
+
+    #[tokio::test]
+    async fn log_round_trips_ids() -> Result<()> {
+        let dir = temp_dir("log");
+        let file = dir.join("downloaded.txt");
+        assert!(load_log(&file).await?.is_empty());
+        save_log(&file, "a1").await?;
+        save_log(&file, "b2").await?;
+        save_log(&file, "a1").await?;
+        let ids = load_log(&file).await?;
+        assert_eq!(ids.len(), 2);
+        assert!(ids.contains("a1") && ids.contains("b2"));
+        std::fs::remove_dir_all(dir).ok();
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn log_ignores_blank_lines_and_padding() -> Result<()> {
+        let dir = temp_dir("log_blank");
+        let file = dir.join("downloaded.txt");
+        tokio::fs::write(&file, "  a1  \n\n   \nb2\n").await?;
+        let ids = load_log(&file).await?;
+        assert_eq!(ids.len(), 2);
+        assert!(ids.contains("a1") && ids.contains("b2"));
+        std::fs::remove_dir_all(dir).ok();
+        Ok(())
+    }
+
+    #[test]
+    fn fit_to_size_rejects_images_that_are_too_small() -> Result<()> {
+        let bytes = encode(100, 100, image::ImageFormat::Jpeg)?;
+        let lang = Language::En.text();
+        assert!(fit_to_size(&bytes, 200, 100, lang).is_err());
+        assert!(fit_to_size(&bytes, 100, 200, lang).is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn fit_to_size_keeps_exact_jpegs_untouched() -> Result<()> {
+        let bytes = encode(64, 36, image::ImageFormat::Jpeg)?;
+        let fitted = fit_to_size(&bytes, 64, 36, Language::En.text())?;
+        assert_eq!(fitted, bytes);
+        Ok(())
+    }
+
+    #[test]
+    fn fit_to_size_crops_to_the_exact_size() -> Result<()> {
+        let bytes = encode(128, 128, image::ImageFormat::Jpeg)?;
+        let fitted = fit_to_size(&bytes, 64, 36, Language::En.text())?;
+        let decoded = image::load_from_memory(&fitted)?;
+        assert_eq!((decoded.width(), decoded.height()), (64, 36));
+        assert_eq!(image::guess_format(&fitted)?, image::ImageFormat::Jpeg);
+        Ok(())
+    }
+
+    #[test]
+    fn fit_to_size_reencodes_png_as_jpeg_even_at_the_right_size() -> Result<()> {
+        let bytes = encode(64, 36, image::ImageFormat::Png)?;
+        let fitted = fit_to_size(&bytes, 64, 36, Language::En.text())?;
+        assert_eq!(image::guess_format(&fitted)?, image::ImageFormat::Jpeg);
+        Ok(())
+    }
+
+    #[test]
+    fn fit_to_size_rejects_garbage() {
+        assert!(fit_to_size(b"not an image", 10, 10, Language::En.text()).is_err());
+    }
+}
