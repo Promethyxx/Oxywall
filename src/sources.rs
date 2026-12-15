@@ -1,4 +1,4 @@
-use crate::SizeFilter;
+use crate::config::SizeFilter;
 use anyhow::Result;
 use reqwest::{Client, RequestBuilder, StatusCode, Url};
 use serde::{Deserialize, Deserializer};

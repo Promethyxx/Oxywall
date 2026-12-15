@@ -1,0 +1,200 @@
+use super::OxywallApp;
+#[cfg(not(target_os = "android"))]
+use super::dialog::{DialogKind, path_row};
+use crate::config::{RATIOS, SizeFilter};
+use crate::download::{Job, MAX_PAGES, run_download};
+use crate::lang::fill;
+use crate::themes::selected_queries;
+use eframe::egui;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, mpsc};
+
+impl OxywallApp {
+    fn start_download(&mut self, ctx: &egui::Context) {
+        self.persist_config();
+        self.cancel = Arc::new(AtomicBool::new(false));
+        let job = Job {
+            queries: selected_queries(&self.themes),
+            keys: self.keys(),
+            filter: SizeFilter {
+                targets: self.sizes.targets(),
+                exact_only: self.sizes.exact_only,
+            },
+            output_dir: PathBuf::from(&self.output_dir),
+            cancel: self.cancel.clone(),
+            lang: self.language.text(),
+            limits: self.limits.clone(),
+        };
+
+        let (tx, rx) = mpsc::channel::<String>();
+        self.log_rx = Some(rx);
+        self.is_running = true;
+        self.log_lines.clear();
+        self.log_lines
+            .push(fill(self.language.text().output_dir, &[&self.output_dir]));
+
+        let ctx = ctx.clone();
+        std::thread::spawn(move || run_download(tx, job, ctx));
+    }
+
+    pub(super) fn drain_log(&mut self) {
+        let Some(rx) = &self.log_rx else { return };
+        loop {
+            match rx.try_recv() {
+                Ok(msg) => self.log_lines.push(msg),
+                Err(mpsc::TryRecvError::Empty) => break,
+                Err(mpsc::TryRecvError::Disconnected) => {
+                    self.is_running = false;
+                    self.log_rx = None;
+                    break;
+                }
+            }
+        }
+    }
+
+    #[cfg(not(target_os = "android"))]
+    fn output_group(&mut self, ui: &mut egui::Ui) {
+        let ctx = ui.ctx().clone();
+        let idle = self.dialog.is_none();
+        let lang = self.language.text();
+
+        ui.group(|ui| {
+            ui.label(egui::RichText::new(lang.output_title).strong());
+            let (edit, browse) = path_row(
+                ui,
+                &mut self.output_dir,
+                lang.output_hint,
+                lang.browse,
+                idle,
+            );
+            if edit.lost_focus() {
+                self.persist_config();
+            }
+            if browse {
+                self.open_dialog(DialogKind::OutputDir, &ctx);
+            }
+        });
+    }
+
+    #[cfg(target_os = "android")]
+    fn output_group(&mut self, ui: &mut egui::Ui) {
+        let lang = self.language.text();
+        if !self.storage_access {
+            self.storage_access = crate::android::has_storage_access();
+        }
+
+        ui.group(|ui| {
+            ui.set_width(ui.available_width());
+            ui.label(egui::RichText::new(lang.output_title).strong());
+            ui.label(&self.output_dir);
+            if !self.storage_access && ui.button(lang.storage_allow).clicked() {
+                crate::android::request_storage_access();
+            }
+        });
+    }
+
+    pub(super) fn download_tab(&mut self, ui: &mut egui::Ui) {
+        let ctx = ui.ctx().clone();
+        let lang = self.language.text();
+
+        self.output_group(ui);
+
+        ui.group(|ui| {
+            ui.set_width(ui.available_width());
+            ui.label(egui::RichText::new(lang.sizes).strong());
+            let mut changed = false;
+            for (ratio, sizes) in RATIOS {
+                ui.horizontal_wrapped(|ui| {
+                    ui.add_sized([48.0, 20.0], egui::Label::new(ratio));
+                    for size in sizes {
+                        let mut on = self.sizes.selected.contains(&size);
+                        if ui
+                            .checkbox(&mut on, format!("{}×{}", size.0, size.1))
+                            .changed()
+                        {
+                            self.sizes.toggle(size, on);
+                            changed = true;
+                        }
+                    }
+                });
+            }
+            ui.horizontal(|ui| {
+                changed |= ui.checkbox(&mut self.sizes.custom, lang.custom).changed();
+                ui.add_enabled_ui(self.sizes.custom, |ui| {
+                    changed |= ui
+                        .add(egui::DragValue::new(&mut self.sizes.custom_width).range(320..=15360))
+                        .changed();
+                    ui.label("×");
+                    changed |= ui
+                        .add(egui::DragValue::new(&mut self.sizes.custom_height).range(320..=15360))
+                        .changed();
+                });
+            });
+            changed |= ui
+                .checkbox(&mut self.sizes.exact_only, lang.exact_only)
+                .changed();
+            if changed {
+                self.persist_config();
+            }
+        });
+
+        let selected = selected_queries(&self.themes).len();
+        let problem = if selected == 0 {
+            Some(lang.need_sub)
+        } else if self.sizes.targets().is_empty() {
+            Some(lang.need_size)
+        } else if self.keys().is_empty() {
+            Some(lang.need_source)
+        } else {
+            None
+        };
+        #[cfg(target_os = "android")]
+        let problem = problem.or((!self.storage_access).then_some(lang.storage_needed));
+
+        ui.horizontal_wrapped(|ui| {
+            let label = if self.is_running {
+                lang.running
+            } else {
+                lang.get
+            };
+            let button = egui::Button::new(egui::RichText::new(label).size(16.0));
+            if ui
+                .add_enabled(!self.is_running && problem.is_none(), button)
+                .clicked()
+            {
+                self.start_download(&ctx);
+            }
+            if self.is_running {
+                if ui.button(lang.stop).clicked() {
+                    self.cancel.store(true, Ordering::Relaxed);
+                }
+                ui.spinner();
+            }
+            match problem {
+                Some(text) => ui.label(text),
+                None => ui.label(fill(
+                    lang.estimate,
+                    &[&selected, &(selected * MAX_PAGES as usize)],
+                )),
+            };
+        });
+
+        ui.separator();
+
+        let scroll = egui::ScrollArea::vertical()
+            .id_salt("log")
+            .auto_shrink([false; 2])
+            .stick_to_bottom(true);
+        #[cfg(target_os = "android")]
+        let scroll = scroll.max_height(240.0);
+        scroll.show(ui, |ui| {
+            let text = self.log_lines.join("\n");
+            ui.add(
+                egui::TextEdit::multiline(&mut text.as_str())
+                    .font(egui::FontId::monospace(12.0))
+                    .desired_width(f32::INFINITY),
+            );
+        });
+    }
+}
