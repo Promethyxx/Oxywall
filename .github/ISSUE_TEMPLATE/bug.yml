@@ -1,0 +1,36 @@
+name: Bug report
+description: Report something that does not work as expected
+labels:
+  - bug
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The version of Oxywall you are using.
+      placeholder: "1.1.0"
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: OS
+      description: Your operating system.
+      placeholder: Windows 11, macOS Sonoma, Ubuntu 24.04, Android 15
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: What you did, what you expected and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Paste the application logs, or attach them as a file.
+      render: text
+    validations:
+      required: true
