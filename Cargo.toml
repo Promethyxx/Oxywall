@@ -2,6 +2,8 @@
 name = "Oxywall"
 version = "1.2.0"
 edition = "2024"
+rust-version = "1.100"
+description = "Portable GUI wallpaper downloader"
 license = "GPL-3.0-or-later"
 build = "build.rs"
 
