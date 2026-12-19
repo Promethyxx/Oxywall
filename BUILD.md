@@ -1,6 +1,6 @@
 # Building from source
 
-## Android (arm64, Android 11+)
+## Android (arm64, Android 12+)
 Requires the Android SDK, the NDK and a release keystore.
 
 ```powershell
