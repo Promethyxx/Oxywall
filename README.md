@@ -18,7 +18,7 @@
 - **Platforms:** `Android` · `Linux x64` · `macOS ARM64` · `Windows x64`
 - **Languages:** 中文 · Nederlands · English · Français · Deutsch · Hausa · Bahasa Indonesia · Italiano · 日本語 · 한국어 · Naijá · Polski · Português · Русский · Español · Kiswahili · Tagalog · Türkçe · Українська · Tiếng Việt
 
-Build: [BUILD.md](BUILD.md) · Privacy: [PRIVACY.md](PRIVACY.md)
+Docs: [Usage](docs/USAGE.md) · [Configuration](docs/CONFIGURATION.md) · [Sources](docs/SOURCES.md) · Build: [BUILD.md](BUILD.md) · Privacy: [PRIVACY.md](PRIVACY.md)
 
 ## Screenshots
 
@@ -30,8 +30,8 @@ Build: [BUILD.md](BUILD.md) · Privacy: [PRIVACY.md](PRIVACY.md)
 
 - Wallpapers from 10 sources: Pexels, Unsplash, Pixabay, Wallhaven, Wallpaper Abyss, Flickr (openly licensed photos only), Openverse, Wikimedia Commons, NASA and the Cleveland Museum of Art (open access)
 - Sources enabled one by one, four of them work without an API key
-- Themes and sub-themes that rotate, with your own themes
-- Sizes: 1920×1080, 2560×1440, 3840×2160 or custom, with an option to keep only originals of the exact size (no crop or resize)
+- 15 built-in themes with 12 sub-themes each, plus your own themes and keywords
+- Sizes: 15 presets across 16/9, 16/10, 21/9, 32/9 and 3/2, or a custom size, with an option to keep only originals of the exact size (no crop or resize)
 - Adjustable request limits per source
 - Images already downloaded are skipped
 - Light and dark themes
@@ -55,8 +55,9 @@ On Android, wallpapers are saved in `Pictures/Oxywall`. No storage permission is
 
 Request limits are set per source in the Config tab (defaults: Pexels 200/h, Unsplash 50/h, Pixabay 100/min, Wallhaven 45/min, Wallpaper Abyss 30/min, Flickr 1000/h, Openverse 60/h, Wikimedia Commons, NASA and Cleveland 500/h).
 
-4. There are categories and subcategories that rotate
-5. Choose your sizes: 1920×1080, 2560×1440, 3840×2160 or a custom one
-6. Enjoy !
+4. In the Themes tab, check the sub-themes you want to search
+5. In the Download tab, choose your sizes and press Get
+
+Wallpapers are saved in one folder per sub-theme. See [docs/USAGE.md](docs/USAGE.md) for how it works and [docs/CONFIGURATION.md](docs/CONFIGURATION.md) for all settings.
 
 ---
