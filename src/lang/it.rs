@@ -2,7 +2,7 @@ use super::{Lang, THEME_COUNT};
 
 pub const IT: Lang = Lang {
     theme_names: &THEMES,
-    tab_download: "Download",
+    tab_download: "Scaricamento",
     tab_themes: "Temi",
     tab_config: "Impostazioni",
     theme_light: "☀ Chiaro",
@@ -58,7 +58,7 @@ pub const IT: Lang = Lang {
     folder_done: "  {} nuovi sfondi in '{}'",
     done: "🎉 Fatto! {} nuovi sfondi in totale — {}",
     too_small: "la fonte misura solo {}x{}",
-    limits_hint: "Contano solo le ricerche, non il download delle immagini",
+    limits_hint: "Contano solo le ricerche, non lo scaricamento delle immagini",
     per_hour: "/h",
     per_minute: "/min",
     limit_reached: "  [{}] limite di {} raggiunto, di nuovo disponibile tra {}",

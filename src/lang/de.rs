@@ -2,7 +2,7 @@ use super::{Lang, THEME_COUNT};
 
 pub const DE: Lang = Lang {
     theme_names: &THEMES,
-    tab_download: "Download",
+    tab_download: "Herunterladen",
     tab_themes: "Themen",
     tab_config: "Einstellungen",
     theme_light: "☀ Hell",
