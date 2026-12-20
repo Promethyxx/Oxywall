@@ -1,3 +1,35 @@
+## [1.2.1] - 2026-12-20
+
+### 🚀 Features
+
+- *(ui)* Show English name before native name in language list
+
+### 🐛 Bug Fixes
+
+- *(ui)* Set window app_id to match desktop entry on Wayland
+- *(i18n)* Translate download tab in German, Italian and Portuguese
+
+### 📚 Documentation
+
+- Update README roadmap
+- Extract roadmap from README and add ROADMAP.MD
+- Update ROADMAP
+- Update ROADMAP
+- Update ROADMAP
+- Add usage guide
+- Add configuration guide
+- Add sources reference
+- *(readme)* Link the new docs and fix feature descriptions
+- *(build)* Fix minimum Android version
+- *(readme)* Rename and replace screenshots
+
+### ⚙️ Miscellaneous Tasks
+
+- Update Cargo.lock
+
+### 💼 Other
+
+- Raise the minimum Rust version to 1.100
 ## [1.2.0] - 2026-12-15
 
 ### 🚀 Features
