@@ -2,6 +2,8 @@ mod config_tab;
 #[cfg(not(target_os = "android"))]
 mod dialog;
 mod download_tab;
+#[cfg(feature = "screenshots")]
+mod shots;
 mod themes_tab;
 
 #[cfg(target_os = "android")]
@@ -64,6 +66,9 @@ pub(crate) struct OxywallApp {
     cancel: Arc<AtomicBool>,
     log_lines: Vec<String>,
     log_rx: Option<mpsc::Receiver<String>>,
+
+    #[cfg(feature = "screenshots")]
+    shots: shots::Shots,
 }
 
 impl OxywallApp {
@@ -115,6 +120,8 @@ impl OxywallApp {
             cancel: Arc::new(AtomicBool::new(false)),
             log_lines: themes_error.into_iter().collect(),
             log_rx: None,
+            #[cfg(feature = "screenshots")]
+            shots: shots::Shots::new(),
         };
 
         #[cfg(not(target_os = "android"))]
@@ -274,6 +281,8 @@ impl eframe::App for OxywallApp {
         #[cfg(not(target_os = "android"))]
         self.poll_dialog();
         self.drain_log();
+        #[cfg(feature = "screenshots")]
+        self.drive_screenshots(&ctx);
         #[cfg(target_os = "android")]
         self.system_bars(ui);
         let lang = self.language.text();

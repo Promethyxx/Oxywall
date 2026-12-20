@@ -43,7 +43,7 @@ pub fn run() -> eframe::Result {
             .with_app_id("io.github.Promethyxx.Oxywall")
             .with_inner_size([720.0, 700.0])
             .with_min_inner_size([560.0, 560.0])
-            .with_maximized(true)
+            .with_maximized(!cfg!(feature = "screenshots"))
             .with_icon(icon),
         persistence_path: Some(config::config_dir().join("window.ron")),
         ..Default::default()

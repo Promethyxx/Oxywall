@@ -129,6 +129,32 @@ impl Language {
         }
     }
 
+    #[cfg(feature = "screenshots")]
+    pub fn code(self) -> &'static str {
+        match self {
+            Language::En => "en",
+            Language::Fr => "fr",
+            Language::De => "de",
+            Language::Es => "es",
+            Language::It => "it",
+            Language::Nl => "nl",
+            Language::Pl => "pl",
+            Language::Pt => "pt",
+            Language::Tr => "tr",
+            Language::Ru => "ru",
+            Language::Uk => "uk",
+            Language::Zh => "zh",
+            Language::Ja => "ja",
+            Language::Ko => "ko",
+            Language::Id => "id",
+            Language::Vi => "vi",
+            Language::Tl => "tl",
+            Language::Sw => "sw",
+            Language::Ha => "ha",
+            Language::Pcm => "pcm",
+        }
+    }
+
     pub fn text(self) -> &'static Lang {
         match self {
             Language::En => &en::EN,

@@ -16,6 +16,9 @@ crate-type = ["cdylib", "rlib"]
 name = "Oxywall"
 path = "src/main.rs"
 
+[features]
+screenshots = []
+
 [dependencies]
 anyhow = "1.0.1"
 image = { version = "0.25", features = ["jpeg", "png"] }
