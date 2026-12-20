@@ -96,6 +96,39 @@ impl Language {
         }
     }
 
+    pub fn english(self) -> &'static str {
+        match self {
+            Language::En => "English",
+            Language::Fr => "French",
+            Language::De => "German",
+            Language::Es => "Spanish",
+            Language::It => "Italian",
+            Language::Nl => "Dutch",
+            Language::Pl => "Polish",
+            Language::Pt => "Portuguese, Brazil",
+            Language::Tr => "Turkish",
+            Language::Ru => "Russian",
+            Language::Uk => "Ukrainian",
+            Language::Zh => "Chinese, Simplified",
+            Language::Ja => "Japanese",
+            Language::Ko => "Korean",
+            Language::Id => "Indonesian",
+            Language::Vi => "Vietnamese",
+            Language::Tl => "Tagalog",
+            Language::Sw => "Swahili",
+            Language::Ha => "Hausa",
+            Language::Pcm => "Nigerian Pidgin",
+        }
+    }
+
+    pub fn label(self) -> String {
+        if self.name() == self.english() {
+            self.english().to_string()
+        } else {
+            format!("{} ({})", self.english(), self.name())
+        }
+    }
+
     pub fn text(self) -> &'static Lang {
         match self {
             Language::En => &en::EN,

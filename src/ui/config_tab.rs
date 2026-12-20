@@ -27,9 +27,9 @@ impl OxywallApp {
             ui.label(egui::RichText::new(lang.language).strong());
             egui::ComboBox::from_id_salt("language")
                 .selected_text(if self.lang_auto {
-                    lang.lang_auto
+                    lang.lang_auto.to_string()
                 } else {
-                    self.language.name()
+                    self.language.label()
                 })
                 .show_ui(ui, |ui| {
                     if ui
@@ -43,7 +43,7 @@ impl OxywallApp {
                         if ui
                             .selectable_label(
                                 !self.lang_auto && self.language == language,
-                                language.name(),
+                                language.label(),
                             )
                             .clicked()
                         {
