@@ -40,6 +40,7 @@ pub fn run() -> eframe::Result {
     start(eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("Oxywall")
+            .with_app_id("io.github.Promethyxx.Oxywall")
             .with_inner_size([720.0, 700.0])
             .with_min_inner_size([560.0, 560.0])
             .with_maximized(true)

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Oxywall
+Exec=Oxywall
+Icon=io.github.Promethyxx.Oxywall
+StartupWMClass=io.github.Promethyxx.Oxywall
+Categories=Utility;
+Terminal=false
