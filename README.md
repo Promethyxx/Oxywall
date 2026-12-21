@@ -10,6 +10,7 @@
 <p align="center">
   <a href="https://github.com/Promethyxx/Oxywall/actions/workflows/oxywall_ci.yaml"><img src="https://github.com/Promethyxx/Oxywall/actions/workflows/oxywall_ci.yaml/badge.svg" alt="CI"></a>
   <a href="https://github.com/Promethyxx/Oxywall/actions/workflows/oxywall_fuzz.yaml"><img src="https://github.com/Promethyxx/Oxywall/actions/workflows/oxywall_fuzz.yaml/badge.svg" alt="Fuzz"></a>
+  <a href="https://www.bestpractices.dev/projects/18477"><img src="https://www.bestpractices.dev/projects/18477/badge" alt="OpenSSF Best Practices"></a>
 </p>
 
 <p align="center">
