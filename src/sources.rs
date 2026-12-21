@@ -608,7 +608,11 @@ impl Source {
             Source::Wikimedia => {
                 let mut search = format!("{} filetype:bitmap", query);
                 if let Some((w, h)) = filter.smallest() {
-                    search.push_str(&format!(" filew:>{} fileh:>{}", w - 1, h - 1));
+                    search.push_str(&format!(
+                        " filew:>{} fileh:>{}",
+                        w.saturating_sub(1),
+                        h.saturating_sub(1)
+                    ));
                 }
                 params.extend([
                     ("action", "query".into()),
