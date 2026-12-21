@@ -21,6 +21,18 @@ When submitting a report, make sure to include:
 - **OS:** Your operating system (e.g., Windows 11, macOS Sonoma, Ubuntu 24.04).
 - **Logs:** Please attach or paste your application logs.
 
+## 🧪 Tests and Code Quality
+
+New functionality must come with automated tests, and a bug fix should include a test that fails without it.
+
+Before opening a pull request, run:
+
+- `cargo fmt --check`
+- `cargo clippy --all-targets -- -D warnings`
+- `cargo test`
+
+The `Oxywall checks` workflow also runs Clippy for Windows and Android and checks the dependencies with cargo-deny.
+
 ## 🛠 Pull Requests & Self-Testing
 
 If you are submitting code or a fix, you are responsible for testing it before opening a PR.
