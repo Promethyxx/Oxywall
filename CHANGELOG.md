@@ -1,8 +1,32 @@
+## [1.2.2] - 2026-12-21
+
+### 🐛 Bug Fixes
+
+- *(sources)* Avoid underflow on a zero custom size
+
+### 📚 Documentation
+
+- Update README badges, languages and screenshots
+- Require tests for new functionality
+- Add OpenSSF Best Practices badge
+
+### 🧪 Testing
+
+- Add on-demand fuzz targets for API responses and local files
+- Cover interface clicks, downloads and source parsers
+
+### ⚙️ Miscellaneous Tasks
+
+- Add manual OpenSSF Scorecard workflow and badge
+- Pin actions by SHA and limit write permissions
+- Update deps
+- Add test coverage and badge
 ## [1.2.1] - 2026-12-20
 
 ### 🚀 Features
 
 - *(ui)* Show English name before native name in language list
+- *(dev)* Add screenshots feature to capture every language
 
 ### 🐛 Bug Fixes
 
@@ -22,6 +46,7 @@
 - *(readme)* Link the new docs and fix feature descriptions
 - *(build)* Fix minimum Android version
 - *(readme)* Rename and replace screenshots
+- Update README assets
 
 ### ⚙️ Miscellaneous Tasks
 
