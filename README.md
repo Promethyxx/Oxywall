@@ -1,29 +1,72 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/Oxywall_1.png">
-    <img src="assets/Oxywall_2.png" alt="Oxywall" width="320">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/Oxywall_dark.png">
+    <img src="assets/Oxywall_light.png" alt="Oxywall" width="320">
   </picture>
 </p>
 
 <h3 align="center">Rust portable GUI wallpaper downloader</h3>
 
 <p align="center">
-  <a href="https://github.com/Promethyxx/Oxywall/releases"><img src="https://img.shields.io/github/v/release/Promethyxx/Oxywall" alt="Release"></a>
-  <a href="https://github.com/Promethyxx/Oxywall/releases"><img src="https://img.shields.io/github/downloads/Promethyxx/Oxywall/total" alt="Downloads"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-blue.svg" alt="License"></a>
-  <a href="https://github.com/Promethyxx/Oxywall/actions/workflows/oxywall_check.yaml"><img src="https://img.shields.io/github/actions/workflow/status/Promethyxx/Oxywall/oxywall_check.yaml?label=checks" alt="Checks"></a>
-  <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/rust-2024%20edition-orange.svg" alt="Rust"></a>
+  <a href="https://github.com/Promethyxx/Oxywall/actions/workflows/oxywall_ci.yaml"><img src="https://github.com/Promethyxx/Oxywall/actions/workflows/oxywall_ci.yaml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/Promethyxx/Oxywall/actions/workflows/oxywall_fuzz.yaml"><img src="https://github.com/Promethyxx/Oxywall/actions/workflows/oxywall_fuzz.yaml/badge.svg" alt="Fuzz"></a>
 </p>
 
-- **Platforms:** `Android` · `Linux x64` · `macOS ARM64` · `Windows x64`
-- **Languages:** 中文 · Nederlands · English · Français · Deutsch · Hausa · Bahasa Indonesia · Italiano · 日本語 · 한국어 · Naijá · Polski · Português · Русский · Español · Kiswahili · Tagalog · Türkçe · Українська · Tiếng Việt
+<p align="center">
+  <a href="https://github.com/Promethyxx/Oxywall/releases"><img src="https://img.shields.io/github/v/release/Promethyxx/Oxywall" alt="Release"></a>
+  <a href="https://github.com/Promethyxx/Oxywall/releases"><img src="https://img.shields.io/badge/platforms-Android%20%7C%20Linux%20%7C%20macOS%20%7C%20Windows-lightgrey" alt="Platforms"></a>
+  <a href="Cargo.toml"><img src="https://img.shields.io/badge/dynamic/toml?url=https%3A%2F%2Fraw.githubusercontent.com%2FPromethyxx%2FOxywall%2FHEAD%2FCargo.toml&query=%24.package%5B%27rust-version%27%5D&suffix=%2B&label=rust&color=orange" alt="Rust"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-blue.svg" alt="License"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/Promethyxx/Oxywall/issues"><img src="https://img.shields.io/badge/testers-wanted-brightgreen" alt="Testers wanted"></a>
+</p>
+
+<details>
+<summary><b>Languages</b> (20)</summary>
+<br>
+<table align="center">
+  <tr>
+    <td align="center">English</td>
+    <td align="center">Français</td>
+    <td align="center">Deutsch</td>
+    <td align="center">Español</td>
+    <td align="center">Italiano</td>
+  </tr>
+  <tr>
+    <td align="center">Nederlands</td>
+    <td align="center">Polski</td>
+    <td align="center">Português</td>
+    <td align="center">Türkçe</td>
+    <td align="center">Русский</td>
+  </tr>
+  <tr>
+    <td align="center">Українська</td>
+    <td align="center">中文</td>
+    <td align="center">日本語</td>
+    <td align="center">한국어</td>
+    <td align="center">Tiếng Việt</td>
+  </tr>
+  <tr>
+    <td align="center">Bahasa Indonesia</td>
+    <td align="center">Tagalog</td>
+    <td align="center">Hausa</td>
+    <td align="center">Kiswahili</td>
+    <td align="center">Naijá</td>
+  </tr>
+</table>
+</details>
 
 Docs: [Usage](docs/USAGE.md) · [Configuration](docs/CONFIGURATION.md) · [Sources](docs/SOURCES.md) · Build: [BUILD.md](BUILD.md) · Privacy: [PRIVACY.md](PRIVACY.md)
 
 ## Screenshots
 
 <p align="center">
-  <img src="assets/screenshots/oxywall_light_1.png" alt="Themes, light theme" width="49%">
+  <img src="assets/screenshots/oxywall_1.png" alt="Download tab, dark theme" width="49%">
+</p>
+<p align="center">
+  <img src="assets/screenshots/oxywall_2.png" alt="Themes tab, light theme" width="49%">
 </p>
 
 ## Features
