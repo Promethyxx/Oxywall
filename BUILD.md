@@ -18,3 +18,11 @@ The APK is written to `target/oxywall/apk/`. The CI uses the `ANDROID_KEYSTORE` 
 
 ## Linux ARM64
 * cargo build --target=aarch64-unknown-linux-gnu
+
+## Fuzzing
+Requires Rust nightly, on Linux.
+* cargo install cargo-fuzz --locked
+* cargo +nightly fuzz run api
+* cargo +nightly fuzz run files
+
+On GitHub, run the `Oxywall Fuzz` workflow manually.

@@ -1,3 +1,5 @@
 **\wallpapers
 .env
 target/
+fuzz/artifacts/
+fuzz/corpus/
