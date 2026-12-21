@@ -453,4 +453,98 @@ mod tests {
     fn fit_to_size_rejects_garbage() {
         assert!(fit_to_size(b"not an image", 10, 10, Language::En.text()).is_err());
     }
+
+    fn serve(status: &'static str, body: Vec<u8>) -> std::io::Result<String> {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0")?;
+        let url = format!("http://{}/image", listener.local_addr()?);
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let Ok(mut stream) = stream else { break };
+                let mut request = [0; 4096];
+                let _ = stream.read(&mut request);
+                let head = format!(
+                    "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    body.len()
+                );
+                let _ = stream.write_all(head.as_bytes());
+                let _ = stream.write_all(&body);
+            }
+        });
+        Ok(url)
+    }
+
+    fn picture(url: String, resize_locally: bool) -> Image {
+        Image {
+            id: "test_1".to_string(),
+            url,
+            width: 64,
+            height: 36,
+            resize_locally,
+        }
+    }
+
+    #[tokio::test]
+    async fn an_image_is_saved_as_received_or_resized() -> Result<()> {
+        let dir = temp_dir("download_image");
+        let bytes = encode(128, 128, image::ImageFormat::Png)?;
+        let url = serve("200 OK", bytes.clone())?;
+        let client = http_client()?;
+        let lang = Language::En.text();
+
+        let raw = dir.join("raw.jpg");
+        download_image(&client, &picture(url.clone(), false), &raw, lang).await?;
+        assert_eq!(std::fs::read(&raw)?, bytes);
+
+        let fitted = dir.join("fitted.jpg");
+        download_image(&client, &picture(url, true), &fitted, lang).await?;
+        let size = image::load_from_memory(&std::fs::read(&fitted)?)?;
+        assert_eq!((size.width(), size.height()), (64, 36));
+
+        let gone = serve("404 Not Found", Vec::new())?;
+        let missing = dir.join("missing.jpg");
+        assert!(
+            download_image(&client, &picture(gone, false), &missing, lang)
+                .await
+                .is_err()
+        );
+        assert!(!missing.exists());
+        std::fs::remove_dir_all(dir).ok();
+        Ok(())
+    }
+
+    async fn messages(queries: &[&str], cancel: bool) -> Result<Vec<String>> {
+        let dir = temp_dir(if cancel { "job_cancel" } else { "job_empty" });
+        let job = Job {
+            queries: queries.iter().map(|q| q.to_string()).collect(),
+            keys: Vec::new(),
+            filter: SizeFilter {
+                targets: vec![(64, 36)],
+                exact_only: false,
+            },
+            output_dir: dir.clone(),
+            cancel: Arc::new(AtomicBool::new(cancel)),
+            lang: Language::En.text(),
+            limits: Limits::default(),
+        };
+        let lines = std::sync::Mutex::new(Vec::new());
+        download_job(&http_client()?, job, &|line| {
+            if let Ok(mut lines) = lines.lock() {
+                lines.push(line);
+            }
+        })
+        .await?;
+        std::fs::remove_dir_all(dir).ok();
+        Ok(lines.into_inner().unwrap_or_default())
+    }
+
+    #[tokio::test]
+    async fn a_job_stops_without_sources_or_when_cancelled() -> Result<()> {
+        let lang = Language::En.text();
+        let lines = messages(&["nature"], false).await?;
+        assert!(lines.iter().any(|l| l == lang.no_source));
+        let lines = messages(&["nature"], true).await?;
+        assert!(lines.iter().any(|l| l == lang.stopped));
+        Ok(())
+    }
 }

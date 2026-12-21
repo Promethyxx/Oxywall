@@ -977,4 +977,56 @@ mod tests {
         assert!(url(Source::Wallhaven, "k").contains("apikey=k"));
         assert!(url(Source::Wallhaven, "").contains("atleast=1920x1080"));
     }
+
+    #[test]
+    fn pexels() -> Result<()> {
+        let body = br#"{"next_page":"x","photos":[
+            {"id":1,"width":1920,"height":1080,"src":{"original":"https://a/1.jpg"}},
+            {"id":2,"width":4000,"height":3000,"src":{"original":"https://a/2.jpg"}},
+            {"id":3,"width":10,"height":10,"src":{"original":"https://a/3.jpg"}}]}"#;
+        let (images, scanned, more) = Source::Pexels.parse(body, &filter(), 1)?;
+        assert_eq!((images.len(), scanned, more), (2, 3, true));
+        assert_eq!(
+            images.first().map(|i| i.url.as_str()),
+            Some("https://a/1.jpg")
+        );
+        assert!(images.iter().any(|i| i.url.contains("fit=crop")));
+        Ok(())
+    }
+
+    #[test]
+    fn unsplash() -> Result<()> {
+        let body = br#"{"results":[
+            {"id":"u","width":4000,"height":3000,"urls":{"raw":"https://a/u?x=1"}},
+            {"id":"v","width":10,"height":10,"urls":{"raw":"https://a/v?x=1"}}]}"#;
+        let (images, scanned, more) = Source::Unsplash.parse(body, &filter(), 1)?;
+        assert_eq!((images.len(), scanned, more), (1, 2, true));
+        assert!(images.iter().all(|i| i.id == "unsplash_u"));
+        Ok(())
+    }
+
+    #[test]
+    fn pixabay() -> Result<()> {
+        let body = br#"{"hits":[
+            {"id":1,"imageWidth":6000,"imageHeight":4000,"imageURL":"https://a/1.jpg"},
+            {"id":2,"imageWidth":6000,"imageHeight":4000,"fullHDURL":"https://a/2.jpg"},
+            {"id":3,"imageWidth":6000,"imageHeight":4000,"largeImageURL":"https://a/3.jpg"},
+            {"id":4,"imageWidth":6000,"imageHeight":4000}]}"#;
+        let (images, scanned, more) = Source::Pixabay.parse(body, &filter(), 1)?;
+        assert_eq!((scanned, more), (4, false));
+        assert!(
+            images
+                .iter()
+                .any(|i| i.id == "pixabay_1" && i.resize_locally)
+        );
+        assert!(!images.iter().any(|i| i.id == "pixabay_4"));
+        Ok(())
+    }
+
+    #[test]
+    fn errors_that_disable_a_source() {
+        assert!(blocks_source(&api_error(401, "key")));
+        assert!(!blocks_source(&api_error(500, "server")));
+        assert!(api_error(429, "slow").to_string().contains("429"));
+    }
 }

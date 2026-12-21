@@ -5,6 +5,8 @@ mod download_tab;
 #[cfg(feature = "screenshots")]
 mod shots;
 mod themes_tab;
+#[cfg(all(test, not(target_os = "android")))]
+mod ui_tests;
 
 #[cfg(target_os = "android")]
 use crate::config::config_dir;

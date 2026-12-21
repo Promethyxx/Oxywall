@@ -171,6 +171,9 @@ fn is_writable(dir: &Path) -> bool {
 
 #[cfg(not(target_os = "android"))]
 pub(crate) fn config_dir() -> PathBuf {
+    if cfg!(test) {
+        return std::env::temp_dir().join(format!("oxywall_test_{}", std::process::id()));
+    }
     match portable_root() {
         Some(root) => root.join("oxywall_config"),
         None => dirs::data_local_dir()

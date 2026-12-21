@@ -1,0 +1,152 @@
+use std::sync::{Mutex, MutexGuard, PoisonError};
+
+use eframe::egui::accesskit::Role;
+use egui_kittest::Harness;
+use egui_kittest::kittest::Queryable;
+
+use super::{OxywallApp, Tab};
+use crate::config::{config_dir, load_config, write_json};
+use crate::lang::Language;
+use crate::sources::Source;
+use crate::themes::selected_queries;
+
+type Outcome = Result<(), Box<dyn std::error::Error>>;
+
+/// The settings folder is shared by the whole test process.
+static SETTINGS: Mutex<()> = Mutex::new(());
+
+fn app() -> (MutexGuard<'static, ()>, Harness<'static, OxywallApp>) {
+    let guard = SETTINGS.lock().unwrap_or_else(PoisonError::into_inner);
+    let _ = std::fs::remove_dir_all(config_dir());
+    let mut harness = Harness::builder()
+        .with_size(eframe::egui::vec2(900.0, 1800.0))
+        .with_accessibility_check(false)
+        // Emoji come from the system fonts, which the harness does not load.
+        .allow_missing_glyphs()
+        .build_eframe(|cc| {
+            let mut app = OxywallApp::new(cc);
+            app.language = Language::En;
+            app.lang_auto = false;
+            app.keys.clear();
+            app.output_dir = config_dir().join("wallpapers").display().to_string();
+            app
+        });
+    harness.step();
+    (guard, harness)
+}
+
+fn click(harness: &mut Harness<'static, OxywallApp>, label: &str) {
+    harness.get_by_label(label).click();
+    harness.run_steps(4);
+}
+
+#[test]
+fn sizes_are_ticked_and_remembered() {
+    let (_guard, mut harness) = app();
+    click(&mut harness, "2560×1440");
+    assert!(harness.state().sizes.selected.contains(&(2560, 1440)));
+    assert!(load_config().sizes.selected.contains(&(2560, 1440)));
+    click(&mut harness, Language::En.text().custom);
+    click(&mut harness, Language::En.text().exact_only);
+    let saved = load_config().sizes;
+    assert!(saved.custom && saved.exact_only);
+}
+
+#[test]
+fn themes_are_checked_added_and_restored() {
+    let (_guard, mut harness) = app();
+    let lang = Language::En.text();
+    click(&mut harness, lang.tab_themes);
+    click(&mut harness, lang.uncheck_all);
+    assert!(selected_queries(&harness.state().themes).is_empty());
+    harness
+        .get_by_role_and_label(Role::Button, lang.check_all)
+        .click();
+    harness.run_steps(4);
+    assert!(!selected_queries(&harness.state().themes).is_empty());
+    harness.state_mut().new_theme = "my theme".to_string();
+    let count = harness.state().themes.len();
+    click(&mut harness, lang.add_theme);
+    assert_eq!(harness.state().themes.len(), count + 1);
+    click(&mut harness, lang.restore_defaults);
+    assert!(config_dir().join("themes.json").exists());
+}
+
+#[test]
+fn settings_tab_changes_the_theme_and_shows_every_language() {
+    let (_guard, mut harness) = app();
+    let lang = Language::En.text();
+    click(&mut harness, lang.theme_light);
+    assert!(!harness.state().dark_mode);
+    click(&mut harness, lang.tab_config);
+    let before = harness.state().is_enabled(Source::Wallhaven);
+    click(&mut harness, Source::Wallhaven.name());
+    assert_ne!(harness.state().is_enabled(Source::Wallhaven), before);
+    for language in Language::ALL {
+        harness.state_mut().language = language;
+        for tab in [Tab::Download, Tab::Themes, Tab::Config] {
+            harness.state_mut().tab = tab;
+            harness.step();
+        }
+        click(&mut harness, language.text().tab_config);
+    }
+}
+
+#[test]
+fn a_download_over_the_limit_reports_the_wait() -> Outcome {
+    let (_guard, mut harness) = app();
+    let lang = Language::En.text();
+    let now = crate::limits::now();
+    let source = Source::Wallhaven;
+    write_json(
+        "usage.json",
+        &std::collections::HashMap::from([(source.name(), vec![now])]),
+    )?;
+    {
+        let app = harness.state_mut();
+        for sub in app.themes.iter_mut().flat_map(|t| &mut t.subs) {
+            sub.enabled = true;
+        }
+        for other in Source::ALL {
+            app.enabled.insert(other.id().to_string(), other == source);
+        }
+        *app.limits.get_mut(source.id(), 1) = 1;
+    }
+    harness.step();
+    harness.get_by_label(lang.get).click();
+    for _ in 0..200 {
+        harness.step();
+        if !harness.state().is_running && harness.state().log_lines.len() > 1 {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    let log = harness.state().log_lines.join("\n");
+    assert!(
+        log.contains(source.name()),
+        "log: {log:?} running: {}",
+        harness.state().is_running
+    );
+    assert!(!harness.state().is_running);
+    Ok(())
+}
+
+#[test]
+fn keys_are_written_to_and_read_from_an_env_file() {
+    let (_guard, mut harness) = app();
+    let path = config_dir().join("keys.env");
+    let _ = std::fs::create_dir_all(config_dir());
+    let app = harness.state_mut();
+    app.keys.insert(Source::Pexels, " secret ".to_string());
+    app.write_env_file(&path);
+    app.keys.clear();
+    app.load_env_file(&path);
+    assert_eq!(
+        app.keys.get(&Source::Pexels).map(String::as_str),
+        Some("secret")
+    );
+    assert!(app.has_keys());
+    assert_eq!(load_config().env_path.as_deref(), path.to_str());
+    app.write_env_file(&config_dir().join("missing/keys.env"));
+    assert!(app.log_lines.len() >= 2);
+}
