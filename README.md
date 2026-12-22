@@ -61,6 +61,8 @@
 </table>
 </details>
 
+Roadmap: [ROADMAP.MD](ROADMAP.MD)
+
 Docs: [Usage](docs/USAGE.md) · [Configuration](docs/CONFIGURATION.md) · [Sources](docs/SOURCES.md) · Build: [BUILD.md](BUILD.md) · Privacy: [PRIVACY.md](PRIVACY.md)
 
 ## Screenshots
