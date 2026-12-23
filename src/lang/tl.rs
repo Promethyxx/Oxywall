@@ -63,6 +63,9 @@ pub const TL: Lang = Lang {
     per_minute: "/min",
     limit_reached: "  [{}] naabot ang limitasyon na {}, magagamit muli pagkatapos ng {}",
     all_limited: "⏳ Naabot ang lahat ng limitasyon, subukan muli pagkatapos ng {}",
+    set_wallpaper: "🖼 Gawing wallpaper…",
+    wallpaper_set: "✅ Naitakda ang wallpaper",
+    wallpaper_failed: "❌ Hindi maitakda ang wallpaper: {}",
     #[cfg(target_os = "android")]
     paste: "📋 I-paste",
 };

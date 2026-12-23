@@ -253,6 +253,9 @@ pub struct Lang {
     pub per_minute: &'static str,
     pub limit_reached: &'static str,
     pub all_limited: &'static str,
+    pub set_wallpaper: &'static str,
+    pub wallpaper_set: &'static str,
+    pub wallpaper_failed: &'static str,
     #[cfg(target_os = "android")]
     pub paste: &'static str,
 }

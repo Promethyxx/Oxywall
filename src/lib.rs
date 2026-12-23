@@ -7,6 +7,8 @@ mod limits;
 mod sources;
 mod themes;
 mod ui;
+#[cfg(not(target_os = "android"))]
+mod wallpaper;
 
 #[cfg(not(target_os = "android"))]
 use eframe::egui;

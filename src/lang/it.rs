@@ -63,6 +63,9 @@ pub const IT: Lang = Lang {
     per_minute: "/min",
     limit_reached: "  [{}] limite di {} raggiunto, di nuovo disponibile tra {}",
     all_limited: "⏳ Tutti i limiti raggiunti, riprova tra {}",
+    set_wallpaper: "🖼 Imposta come sfondo…",
+    wallpaper_set: "✅ Sfondo impostato",
+    wallpaper_failed: "❌ Impossibile impostare lo sfondo: {}",
     #[cfg(target_os = "android")]
     paste: "📋 Incolla",
 };

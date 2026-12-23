@@ -63,6 +63,9 @@ pub const PT: Lang = Lang {
     per_minute: "/min",
     limit_reached: "  [{}] limite de {} atingido, disponível de novo em {}",
     all_limited: "⏳ Todos os limites atingidos, tente de novo em {}",
+    set_wallpaper: "🖼 Definir como papel de parede…",
+    wallpaper_set: "✅ Papel de parede definido",
+    wallpaper_failed: "❌ Não foi possível definir o papel de parede: {}",
     #[cfg(target_os = "android")]
     paste: "📋 Colar",
 };

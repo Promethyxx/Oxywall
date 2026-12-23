@@ -63,6 +63,9 @@ pub const NL: Lang = Lang {
     per_minute: "/min",
     limit_reached: "  [{}] limiet van {} bereikt, weer beschikbaar over {}",
     all_limited: "⏳ Alle limieten bereikt, probeer het over {} opnieuw",
+    set_wallpaper: "🖼 Als achtergrond instellen…",
+    wallpaper_set: "✅ Achtergrond ingesteld",
+    wallpaper_failed: "❌ Kan de achtergrond niet instellen: {}",
     #[cfg(target_os = "android")]
     paste: "📋 Plakken",
 };

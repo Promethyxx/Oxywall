@@ -82,6 +82,7 @@ Docs: [Usage](docs/USAGE.md) · [Configuration](docs/CONFIGURATION.md) · [Sourc
 - Sizes: 15 presets across 16/9, 16/10, 21/9, 32/9 and 3/2, or a custom size, with an option to keep only originals of the exact size (no crop or resize)
 - Adjustable request limits per source
 - Images already downloaded are skipped
+- Set downloaded images as wallpaper, one per screen (Windows, macOS, KDE, GNOME)
 - Light and dark themes
 - 20 languages, with an automatic option that follows the system language
 

@@ -17,6 +17,7 @@ The **Get** button stays disabled, with a hint next to it, until at least one su
 - **Output folder**: where wallpapers are written. On desktop you can type a path or use **Browse…**. On Android it is fixed to `Pictures/Oxywall`.
 - **Sizes**: tick any of the preset resolutions, grouped by aspect ratio (16/9, 16/10, 21/9, 32/9, 3/2), and/or a **Custom** size (width and height between 320 and 15360).
 - **Only originals with this exact size (no crop or resize)**: keep only images that already have exactly one of the selected sizes.
+- **Set as wallpaper** (desktop) applies the images you pick: one per screen, starting over when you pick fewer images than screens. On Windows, macOS and KDE each screen can get its own image; GNOME shows the first one everywhere. Other Linux desktops and the Flatpak package are not supported.
 - **Get** starts the run, **Stop** cancels it after the current image. The log below shows each search, the number of results, and every saved file.
 
 The line next to **Get** shows the number of checked sub-themes and the maximum number of search requests per source for the run (3 pages per sub-theme).

@@ -6,7 +6,7 @@
 ### chore:
 - WinGet release
 ### feat:
-- Set as wallpaper directly (Windows, GNOME, KDE, Android)
+- Set as wallpaper directly on Android
 - Per-monitor detection: pick the matching ratio and resolution automatically
 - Filters: orientation, minimum resolution, dominant color, dark/light
 - Attribution: save author, source and license next to each image

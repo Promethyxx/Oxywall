@@ -63,6 +63,9 @@ pub const EN: Lang = Lang {
     per_minute: "/min",
     limit_reached: "  [{}] limit of {} reached, available again in {}",
     all_limited: "⏳ All limits reached, try again in {}",
+    set_wallpaper: "🖼 Set as wallpaper…",
+    wallpaper_set: "✅ Wallpaper set",
+    wallpaper_failed: "❌ Could not set the wallpaper: {}",
     #[cfg(target_os = "android")]
     paste: "📋 Paste",
 };

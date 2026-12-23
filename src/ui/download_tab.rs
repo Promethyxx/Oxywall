@@ -180,6 +180,16 @@ impl OxywallApp {
             {
                 self.start_download(&ctx);
             }
+            #[cfg(not(target_os = "android"))]
+            {
+                let idle = self.dialog.is_none() && self.applying.is_none();
+                if ui
+                    .add_enabled(idle, egui::Button::new(lang.set_wallpaper))
+                    .clicked()
+                {
+                    self.open_dialog(DialogKind::Wallpaper, &ctx);
+                }
+            }
             if self.is_running {
                 if ui.button(lang.stop).clicked() {
                     self.cancel.store(true, Ordering::Relaxed);

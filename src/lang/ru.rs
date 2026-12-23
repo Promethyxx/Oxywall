@@ -63,6 +63,9 @@ pub const RU: Lang = Lang {
     per_minute: "/мин",
     limit_reached: "  [{}] достигнут лимит {}, снова доступно через {}",
     all_limited: "⏳ Все лимиты исчерпаны, попробуй снова через {}",
+    set_wallpaper: "🖼 Сделать обоями…",
+    wallpaper_set: "✅ Обои установлены",
+    wallpaper_failed: "❌ Не удалось установить обои: {}",
     #[cfg(target_os = "android")]
     paste: "📋 Вставить",
 };

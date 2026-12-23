@@ -63,6 +63,9 @@ pub const FR: Lang = Lang {
     per_minute: "/min",
     limit_reached: "  [{}] limite de {} atteinte, de nouveau disponible dans {}",
     all_limited: "⏳ Toutes les limites sont atteintes, réessaie dans {}",
+    set_wallpaper: "🖼 Définir comme fond d'écran…",
+    wallpaper_set: "✅ Fond d'écran appliqué",
+    wallpaper_failed: "❌ Impossible de définir le fond d'écran : {}",
     #[cfg(target_os = "android")]
     paste: "📋 Coller",
 };

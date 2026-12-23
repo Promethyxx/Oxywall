@@ -63,6 +63,9 @@ pub const SW: Lang = Lang {
     per_minute: "/dak",
     limit_reached: "  [{}] kikomo cha {} kimefikiwa, kitapatikana tena baada ya {}",
     all_limited: "⏳ Vikomo vyote vimefikiwa, jaribu tena baada ya {}",
+    set_wallpaper: "🖼 Weka kama mandhari…",
+    wallpaper_set: "✅ Mandhari yamewekwa",
+    wallpaper_failed: "❌ Imeshindwa kuweka mandhari: {}",
     #[cfg(target_os = "android")]
     paste: "📋 Bandika",
 };

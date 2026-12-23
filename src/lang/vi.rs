@@ -63,6 +63,9 @@ pub const VI: Lang = Lang {
     per_minute: "/phút",
     limit_reached: "  [{}] đạt giới hạn {}, khả dụng lại sau {}",
     all_limited: "⏳ Mọi giới hạn đều đạt, thử lại sau {}",
+    set_wallpaper: "🖼 Đặt làm hình nền…",
+    wallpaper_set: "✅ Đã đặt hình nền",
+    wallpaper_failed: "❌ Không thể đặt hình nền: {}",
     #[cfg(target_os = "android")]
     paste: "📋 Dán",
 };

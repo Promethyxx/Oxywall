@@ -63,6 +63,9 @@ pub const TR: Lang = Lang {
     per_minute: "/dk",
     limit_reached: "  [{}] {} sınırına ulaşıldı, {} sonra yeniden kullanılabilir",
     all_limited: "⏳ Tüm sınırlara ulaşıldı, {} sonra yeniden dene",
+    set_wallpaper: "🖼 Duvar kâğıdı yap…",
+    wallpaper_set: "✅ Duvar kâğıdı ayarlandı",
+    wallpaper_failed: "❌ Duvar kâğıdı ayarlanamadı: {}",
     #[cfg(target_os = "android")]
     paste: "📋 Yapıştır",
 };

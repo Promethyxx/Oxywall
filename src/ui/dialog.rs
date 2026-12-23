@@ -1,18 +1,21 @@
 use super::OxywallApp;
+use crate::lang::fill;
+use crate::wallpaper;
 use eframe::egui;
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, mpsc};
 
 #[derive(Clone, Copy)]
 pub(super) enum DialogKind {
     EnvFile,
     OutputDir,
     SaveEnv,
+    Wallpaper,
 }
 
 pub(super) struct Dialog {
     kind: DialogKind,
-    result: Arc<Mutex<Option<Option<PathBuf>>>>,
+    result: Arc<Mutex<Option<Vec<PathBuf>>>>,
 }
 
 impl OxywallApp {
@@ -21,18 +24,33 @@ impl OxywallApp {
         let result_clone = result.clone();
         let ctx = ctx.clone();
         let lang = self.language.text();
+        let output_dir = self.output_dir.clone();
         std::thread::spawn(move || {
             let dialog = rfd::FileDialog::new();
-            let picked = match kind {
+            let picked: Vec<PathBuf> = match kind {
                 DialogKind::EnvFile => dialog
                     .add_filter(lang.dialog_env_filter, &["env", "txt"])
                     .set_title(lang.dialog_open_env)
-                    .pick_file(),
-                DialogKind::OutputDir => dialog.set_title(lang.dialog_output).pick_folder(),
+                    .pick_file()
+                    .into_iter()
+                    .collect(),
+                DialogKind::OutputDir => dialog
+                    .set_title(lang.dialog_output)
+                    .pick_folder()
+                    .into_iter()
+                    .collect(),
                 DialogKind::SaveEnv => dialog
                     .set_title(lang.dialog_save_env)
                     .set_file_name(".env")
-                    .save_file(),
+                    .save_file()
+                    .into_iter()
+                    .collect(),
+                DialogKind::Wallpaper => dialog
+                    .set_title(lang.set_wallpaper)
+                    .set_directory(output_dir)
+                    .add_filter("JPEG, PNG", &["jpg", "jpeg", "png"])
+                    .pick_files()
+                    .unwrap_or_default(),
             };
             *result_clone.lock().unwrap() = Some(picked);
             ctx.request_repaint();
@@ -40,14 +58,20 @@ impl OxywallApp {
         self.dialog = Some(Dialog { kind, result });
     }
 
-    pub(super) fn poll_dialog(&mut self) {
+    pub(super) fn poll_dialog(&mut self, ctx: &egui::Context) {
         let Some(dialog) = &self.dialog else { return };
         let Some(picked) = dialog.result.lock().unwrap().clone() else {
             return;
         };
         let kind = dialog.kind;
         self.dialog = None;
-        let Some(path) = picked else { return };
+        if matches!(kind, DialogKind::Wallpaper) {
+            self.apply_wallpaper(picked, ctx);
+            return;
+        }
+        let Some(path) = picked.into_iter().next() else {
+            return;
+        };
         match kind {
             DialogKind::EnvFile => {
                 self.load_env_file(&path);
@@ -58,7 +82,39 @@ impl OxywallApp {
                 self.persist_config();
             }
             DialogKind::SaveEnv => self.write_env_file(&path),
+            DialogKind::Wallpaper => {}
         }
+    }
+}
+
+impl OxywallApp {
+    fn apply_wallpaper(&mut self, images: Vec<PathBuf>, ctx: &egui::Context) {
+        if images.is_empty() {
+            return;
+        }
+        let (tx, rx) = mpsc::channel();
+        self.applying = Some(rx);
+        let ctx = ctx.clone();
+        std::thread::spawn(move || {
+            let result = wallpaper::set(&images).map_err(|e| format!("{e:#}"));
+            let _ = tx.send(result);
+            ctx.request_repaint();
+        });
+    }
+
+    pub(super) fn poll_wallpaper(&mut self) {
+        let Some(rx) = &self.applying else { return };
+        let result = match rx.try_recv() {
+            Err(mpsc::TryRecvError::Empty) => return,
+            Ok(result) => result,
+            Err(e) => Err(e.to_string()),
+        };
+        self.applying = None;
+        let lang = self.language.text();
+        self.log_lines.push(match result {
+            Ok(()) => lang.wallpaper_set.to_string(),
+            Err(e) => fill(lang.wallpaper_failed, &[&e]),
+        });
     }
 }
 

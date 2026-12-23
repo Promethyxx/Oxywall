@@ -63,6 +63,9 @@ pub const PCM: Lang = Lang {
     per_minute: "/min",
     limit_reached: "  [{}] di limit of {} don finish, e go back in {}",
     all_limited: "⏳ All di limits don finish, try again in {}",
+    set_wallpaper: "🖼 Make am wallpaper…",
+    wallpaper_set: "✅ Wallpaper don set",
+    wallpaper_failed: "❌ E no fit set di wallpaper: {}",
     #[cfg(target_os = "android")]
     paste: "📋 Paste",
 };

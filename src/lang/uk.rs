@@ -63,6 +63,9 @@ pub const UK: Lang = Lang {
     per_minute: "/хв",
     limit_reached: "  [{}] досягнуто ліміту {}, знову доступно через {}",
     all_limited: "⏳ Усі ліміти вичерпано, спробуй знову через {}",
+    set_wallpaper: "🖼 Зробити шпалерами…",
+    wallpaper_set: "✅ Шпалери встановлено",
+    wallpaper_failed: "❌ Не вдалося встановити шпалери: {}",
     #[cfg(target_os = "android")]
     paste: "📋 Вставити",
 };

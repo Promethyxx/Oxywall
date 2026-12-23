@@ -63,6 +63,9 @@ pub const JA: Lang = Lang {
     per_minute: "/分",
     limit_reached: "  [{}] 上限 {} に達しました。{} 後に再び利用できます",
     all_limited: "⏳ すべての上限に達しました。{} 後にもう一度お試しください",
+    set_wallpaper: "🖼 壁紙に設定…",
+    wallpaper_set: "✅ 壁紙を設定しました",
+    wallpaper_failed: "❌ 壁紙を設定できませんでした: {}",
     #[cfg(target_os = "android")]
     paste: "📋 貼り付け",
 };

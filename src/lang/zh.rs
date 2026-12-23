@@ -63,6 +63,9 @@ pub const ZH: Lang = Lang {
     per_minute: "/分钟",
     limit_reached: "  [{}] 已达到 {} 的上限，{} 后可再次使用",
     all_limited: "⏳ 所有上限均已达到，请在 {} 后重试",
+    set_wallpaper: "🖼 设为壁纸…",
+    wallpaper_set: "✅ 壁纸已设置",
+    wallpaper_failed: "❌ 无法设置壁纸：{}",
     #[cfg(target_os = "android")]
     paste: "📋 粘贴",
 };

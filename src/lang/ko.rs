@@ -63,6 +63,9 @@ pub const KO: Lang = Lang {
     per_minute: "/분",
     limit_reached: "  [{}] 한도 {}에 도달했습니다. {} 후 다시 사용할 수 있습니다",
     all_limited: "⏳ 모든 한도에 도달했습니다. {} 후 다시 시도하세요",
+    set_wallpaper: "🖼 배경화면으로 설정…",
+    wallpaper_set: "✅ 배경화면을 설정했습니다",
+    wallpaper_failed: "❌ 배경화면을 설정할 수 없습니다: {}",
     #[cfg(target_os = "android")]
     paste: "📋 붙여넣기",
 };

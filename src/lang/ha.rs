@@ -63,6 +63,9 @@ pub const HA: Lang = Lang {
     per_minute: "/mint",
     limit_reached: "  [{}] an kai iyakar {}, zai samuwa bayan {}",
     all_limited: "⏳ An kai dukkan iyakoki, sake gwadawa bayan {}",
+    set_wallpaper: "🖼 Saita a matsayin fuskar allo…",
+    wallpaper_set: "✅ An saita fuskar allo",
+    wallpaper_failed: "❌ An kasa saita fuskar allo: {}",
     #[cfg(target_os = "android")]
     paste: "📋 Liƙa",
 };

@@ -61,6 +61,8 @@ pub(crate) struct OxywallApp {
 
     #[cfg(not(target_os = "android"))]
     dialog: Option<Dialog>,
+    #[cfg(not(target_os = "android"))]
+    applying: Option<mpsc::Receiver<Result<(), String>>>,
     #[cfg(target_os = "android")]
     insets: ([i32; 4], f64),
 
@@ -117,6 +119,8 @@ impl OxywallApp {
             limits: cfg.limits,
             #[cfg(not(target_os = "android"))]
             dialog: None,
+            #[cfg(not(target_os = "android"))]
+            applying: None,
             #[cfg(target_os = "android")]
             insets: ([0; 4], 0.0),
             is_running: false,
@@ -283,7 +287,9 @@ impl eframe::App for OxywallApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         #[cfg(not(target_os = "android"))]
-        self.poll_dialog();
+        self.poll_dialog(&ctx);
+        #[cfg(not(target_os = "android"))]
+        self.poll_wallpaper();
         self.drain_log();
         #[cfg(feature = "screenshots")]
         self.drive_screenshots(&ctx);

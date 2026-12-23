@@ -63,6 +63,9 @@ pub const ID: Lang = Lang {
     per_minute: "/mnt",
     limit_reached: "  [{}] batas {} tercapai, tersedia lagi dalam {}",
     all_limited: "⏳ Semua batas tercapai, coba lagi dalam {}",
+    set_wallpaper: "🖼 Jadikan wallpaper…",
+    wallpaper_set: "✅ Wallpaper diterapkan",
+    wallpaper_failed: "❌ Tidak dapat memasang wallpaper: {}",
     #[cfg(target_os = "android")]
     paste: "📋 Tempel",
 };
