@@ -4,6 +4,10 @@ mod config;
 mod download;
 mod lang;
 mod limits;
+#[cfg(not(target_os = "android"))]
+mod rotation;
+#[cfg(not(target_os = "android"))]
+mod scheduler;
 mod sources;
 mod themes;
 mod ui;
@@ -23,6 +27,19 @@ fn start(options: eframe::NativeOptions) -> eframe::Result {
         options,
         Box::new(|cc| Ok(Box::new(ui::OxywallApp::new(cc)))),
     )
+}
+
+/// Changes the wallpaper if the rotation is on and due, without opening the window.
+#[cfg(not(target_os = "android"))]
+pub fn rotate() -> anyhow::Result<()> {
+    let config = config::load_config();
+    if !config.rotation.enabled {
+        return Ok(());
+    }
+    let downloads = config
+        .output_dir
+        .map_or_else(config::default_output_dir, Into::into);
+    rotation::rotate(&config.rotation, &downloads, false)
 }
 
 #[cfg(not(target_os = "android"))]

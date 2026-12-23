@@ -66,6 +66,15 @@ pub const VI: Lang = Lang {
     set_wallpaper: "🖼 Đặt làm hình nền…",
     wallpaper_set: "✅ Đã đặt hình nền",
     wallpaper_failed: "❌ Không thể đặt hình nền: {}",
+    rotation_title: "Tự đổi hình nền",
+    rotation_enable: "Đổi mỗi",
+    unit_minutes: "phút",
+    unit_hours: "giờ",
+    unit_days: "ngày",
+    rotation_folder: "Thư mục ảnh (để trống: hình nền đã tải)",
+    rotation_now: "⏭ Đổi ngay",
+    rotation_on: "✅ Đã lên lịch đổi",
+    rotation_off: "Đã dừng tự đổi",
     #[cfg(target_os = "android")]
     paste: "📋 Dán",
 };

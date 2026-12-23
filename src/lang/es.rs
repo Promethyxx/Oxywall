@@ -66,6 +66,15 @@ pub const ES: Lang = Lang {
     set_wallpaper: "🖼 Poner como fondo…",
     wallpaper_set: "✅ Fondo de pantalla aplicado",
     wallpaper_failed: "❌ No se pudo poner el fondo de pantalla: {}",
+    rotation_title: "Rotación del fondo",
+    rotation_enable: "Cambiar cada",
+    unit_minutes: "minutos",
+    unit_hours: "horas",
+    unit_days: "días",
+    rotation_folder: "Carpeta de imágenes (vacía: fondos descargados)",
+    rotation_now: "⏭ Cambiar ahora",
+    rotation_on: "✅ Rotación programada",
+    rotation_off: "Rotación detenida",
     #[cfg(target_os = "android")]
     paste: "📋 Pegar",
 };

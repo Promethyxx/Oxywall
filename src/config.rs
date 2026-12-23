@@ -159,6 +159,60 @@ impl SizeFilter {
     }
 }
 
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Debug, Default)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum Unit {
+    #[default]
+    Minutes,
+    Hours,
+    Days,
+}
+
+impl Unit {
+    pub(crate) fn max(self) -> u32 {
+        match self {
+            Unit::Minutes => 59,
+            Unit::Hours => 23,
+            Unit::Days => 7,
+        }
+    }
+
+    fn seconds(self) -> u64 {
+        match self {
+            Unit::Minutes => 60,
+            Unit::Hours => 3600,
+            Unit::Days => 86_400,
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
+#[serde(default)]
+pub(crate) struct Rotation {
+    pub(crate) enabled: bool,
+    pub(crate) every: u32,
+    pub(crate) unit: Unit,
+    /// Empty to rotate the downloaded wallpapers.
+    pub(crate) folder: String,
+}
+
+impl Default for Rotation {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            every: 10,
+            unit: Unit::Minutes,
+            folder: String::new(),
+        }
+    }
+}
+
+impl Rotation {
+    pub(crate) fn seconds(&self) -> u64 {
+        u64::from(self.every.clamp(1, self.unit.max())) * self.unit.seconds()
+    }
+}
+
 #[derive(Serialize, Deserialize)]
 pub(crate) struct AppConfig {
     pub(crate) output_dir: Option<String>,
@@ -173,6 +227,8 @@ pub(crate) struct AppConfig {
     pub(crate) limits: Limits,
     #[serde(default)]
     pub(crate) sources: BTreeMap<String, bool>,
+    #[serde(default)]
+    pub(crate) rotation: Rotation,
 }
 
 impl Default for AppConfig {
@@ -185,6 +241,7 @@ impl Default for AppConfig {
             lang_auto: true,
             limits: Limits::default(),
             sources: BTreeMap::new(),
+            rotation: Rotation::default(),
         }
     }
 }

@@ -66,6 +66,15 @@ pub const ZH: Lang = Lang {
     set_wallpaper: "🖼 设为壁纸…",
     wallpaper_set: "✅ 壁纸已设置",
     wallpaper_failed: "❌ 无法设置壁纸：{}",
+    rotation_title: "壁纸轮换",
+    rotation_enable: "更换间隔",
+    unit_minutes: "分钟",
+    unit_hours: "小时",
+    unit_days: "天",
+    rotation_folder: "图片文件夹（留空：已下载的壁纸）",
+    rotation_now: "⏭ 立即更换",
+    rotation_on: "✅ 已安排轮换",
+    rotation_off: "轮换已停止",
     #[cfg(target_os = "android")]
     paste: "📋 粘贴",
 };

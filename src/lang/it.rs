@@ -66,6 +66,15 @@ pub const IT: Lang = Lang {
     set_wallpaper: "🖼 Imposta come sfondo…",
     wallpaper_set: "✅ Sfondo impostato",
     wallpaper_failed: "❌ Impossibile impostare lo sfondo: {}",
+    rotation_title: "Rotazione dello sfondo",
+    rotation_enable: "Cambia ogni",
+    unit_minutes: "minuti",
+    unit_hours: "ore",
+    unit_days: "giorni",
+    rotation_folder: "Cartella immagini (vuota: sfondi scaricati)",
+    rotation_now: "⏭ Cambia ora",
+    rotation_on: "✅ Rotazione programmata",
+    rotation_off: "Rotazione interrotta",
     #[cfg(target_os = "android")]
     paste: "📋 Incolla",
 };

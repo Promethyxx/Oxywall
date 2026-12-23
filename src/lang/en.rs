@@ -66,6 +66,15 @@ pub const EN: Lang = Lang {
     set_wallpaper: "🖼 Set as wallpaper…",
     wallpaper_set: "✅ Wallpaper set",
     wallpaper_failed: "❌ Could not set the wallpaper: {}",
+    rotation_title: "Wallpaper rotation",
+    rotation_enable: "Change every",
+    unit_minutes: "minutes",
+    unit_hours: "hours",
+    unit_days: "days",
+    rotation_folder: "Images folder (empty: downloaded wallpapers)",
+    rotation_now: "⏭ Change now",
+    rotation_on: "✅ Rotation scheduled",
+    rotation_off: "Rotation stopped",
     #[cfg(target_os = "android")]
     paste: "📋 Paste",
 };

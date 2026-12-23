@@ -66,6 +66,15 @@ pub const PCM: Lang = Lang {
     set_wallpaper: "🖼 Make am wallpaper…",
     wallpaper_set: "✅ Wallpaper don set",
     wallpaper_failed: "❌ E no fit set di wallpaper: {}",
+    rotation_title: "Wallpaper change",
+    rotation_enable: "Change am every",
+    unit_minutes: "minutes",
+    unit_hours: "hours",
+    unit_days: "days",
+    rotation_folder: "Folder for pictures (empty: di ones wey you download)",
+    rotation_now: "⏭ Change now",
+    rotation_on: "✅ Change don set",
+    rotation_off: "Change don stop",
     #[cfg(target_os = "android")]
     paste: "📋 Paste",
 };

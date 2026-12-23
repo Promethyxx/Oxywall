@@ -66,6 +66,15 @@ pub const PL: Lang = Lang {
     set_wallpaper: "🖼 Ustaw jako tapetę…",
     wallpaper_set: "✅ Tapeta ustawiona",
     wallpaper_failed: "❌ Nie udało się ustawić tapety: {}",
+    rotation_title: "Rotacja tapety",
+    rotation_enable: "Zmieniaj co",
+    unit_minutes: "minuty",
+    unit_hours: "godziny",
+    unit_days: "dni",
+    rotation_folder: "Folder z obrazami (pusty: pobrane tapety)",
+    rotation_now: "⏭ Zmień teraz",
+    rotation_on: "✅ Rotacja zaplanowana",
+    rotation_off: "Rotacja zatrzymana",
     #[cfg(target_os = "android")]
     paste: "📋 Wklej",
 };

@@ -66,6 +66,15 @@ pub const KO: Lang = Lang {
     set_wallpaper: "🖼 배경화면으로 설정…",
     wallpaper_set: "✅ 배경화면을 설정했습니다",
     wallpaper_failed: "❌ 배경화면을 설정할 수 없습니다: {}",
+    rotation_title: "배경화면 자동 변경",
+    rotation_enable: "변경 주기",
+    unit_minutes: "분",
+    unit_hours: "시간",
+    unit_days: "일",
+    rotation_folder: "이미지 폴더 (비워 두면 다운로드한 배경화면)",
+    rotation_now: "⏭ 지금 변경",
+    rotation_on: "✅ 자동 변경을 예약했습니다",
+    rotation_off: "자동 변경을 중지했습니다",
     #[cfg(target_os = "android")]
     paste: "📋 붙여넣기",
 };

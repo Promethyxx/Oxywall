@@ -66,6 +66,15 @@ pub const UK: Lang = Lang {
     set_wallpaper: "🖼 Зробити шпалерами…",
     wallpaper_set: "✅ Шпалери встановлено",
     wallpaper_failed: "❌ Не вдалося встановити шпалери: {}",
+    rotation_title: "Зміна шпалер",
+    rotation_enable: "Змінювати кожні",
+    unit_minutes: "хвилини",
+    unit_hours: "години",
+    unit_days: "дні",
+    rotation_folder: "Тека із зображеннями (порожньо: завантажені шпалери)",
+    rotation_now: "⏭ Змінити зараз",
+    rotation_on: "✅ Зміну заплановано",
+    rotation_off: "Зміну зупинено",
     #[cfg(target_os = "android")]
     paste: "📋 Вставити",
 };

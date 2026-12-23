@@ -66,6 +66,15 @@ pub const PT: Lang = Lang {
     set_wallpaper: "🖼 Definir como papel de parede…",
     wallpaper_set: "✅ Papel de parede definido",
     wallpaper_failed: "❌ Não foi possível definir o papel de parede: {}",
+    rotation_title: "Rotação do papel de parede",
+    rotation_enable: "Trocar a cada",
+    unit_minutes: "minutos",
+    unit_hours: "horas",
+    unit_days: "dias",
+    rotation_folder: "Pasta de imagens (vazia: papéis de parede baixados)",
+    rotation_now: "⏭ Trocar agora",
+    rotation_on: "✅ Rotação agendada",
+    rotation_off: "Rotação interrompida",
     #[cfg(target_os = "android")]
     paste: "📋 Colar",
 };

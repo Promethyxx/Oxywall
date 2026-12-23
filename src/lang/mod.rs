@@ -256,6 +256,15 @@ pub struct Lang {
     pub set_wallpaper: &'static str,
     pub wallpaper_set: &'static str,
     pub wallpaper_failed: &'static str,
+    pub rotation_title: &'static str,
+    pub rotation_enable: &'static str,
+    pub unit_minutes: &'static str,
+    pub unit_hours: &'static str,
+    pub unit_days: &'static str,
+    pub rotation_folder: &'static str,
+    pub rotation_now: &'static str,
+    pub rotation_on: &'static str,
+    pub rotation_off: &'static str,
     #[cfg(target_os = "android")]
     pub paste: &'static str,
 }

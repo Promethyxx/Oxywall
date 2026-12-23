@@ -66,6 +66,15 @@ pub const TL: Lang = Lang {
     set_wallpaper: "🖼 Gawing wallpaper…",
     wallpaper_set: "✅ Naitakda ang wallpaper",
     wallpaper_failed: "❌ Hindi maitakda ang wallpaper: {}",
+    rotation_title: "Pagpapalit ng wallpaper",
+    rotation_enable: "Palitan bawat",
+    unit_minutes: "minuto",
+    unit_hours: "oras",
+    unit_days: "araw",
+    rotation_folder: "Folder ng larawan (blangko: mga na-download)",
+    rotation_now: "⏭ Palitan ngayon",
+    rotation_on: "✅ Naiskedyul ang pagpapalit",
+    rotation_off: "Itinigil ang pagpapalit",
     #[cfg(target_os = "android")]
     paste: "📋 I-paste",
 };

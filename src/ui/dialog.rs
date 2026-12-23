@@ -1,6 +1,6 @@
 use super::OxywallApp;
 use crate::lang::fill;
-use crate::wallpaper;
+use crate::{rotation, scheduler, wallpaper};
 use eframe::egui;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, mpsc};
@@ -11,6 +11,15 @@ pub(super) enum DialogKind {
     OutputDir,
     SaveEnv,
     Wallpaper,
+    RotationFolder,
+}
+
+/// What a background task achieved, to report it in the current language.
+#[derive(Clone, Copy)]
+pub(super) enum Done {
+    Wallpaper,
+    Scheduled,
+    Unscheduled,
 }
 
 pub(super) struct Dialog {
@@ -51,6 +60,11 @@ impl OxywallApp {
                     .add_filter("JPEG, PNG", &["jpg", "jpeg", "png"])
                     .pick_files()
                     .unwrap_or_default(),
+                DialogKind::RotationFolder => dialog
+                    .set_title(lang.rotation_folder)
+                    .pick_folder()
+                    .into_iter()
+                    .collect(),
             };
             *result_clone.lock().unwrap() = Some(picked);
             ctx.request_repaint();
@@ -83,6 +97,10 @@ impl OxywallApp {
             }
             DialogKind::SaveEnv => self.write_env_file(&path),
             DialogKind::Wallpaper => {}
+            DialogKind::RotationFolder => {
+                self.rotation.folder = path.to_string_lossy().into_owned();
+                self.persist_config();
+            }
         }
     }
 }
@@ -92,12 +110,44 @@ impl OxywallApp {
         if images.is_empty() {
             return;
         }
+        self.in_background(ctx, move || {
+            wallpaper::set(&images).map(|()| Done::Wallpaper)
+        });
+    }
+
+    pub(super) fn schedule_rotation(&mut self, ctx: &egui::Context) {
+        self.persist_config();
+        let rotation = self.rotation.clone();
+        self.in_background(ctx, move || {
+            scheduler::apply(&rotation).map(|()| {
+                if rotation.enabled {
+                    Done::Scheduled
+                } else {
+                    Done::Unscheduled
+                }
+            })
+        });
+    }
+
+    pub(super) fn rotate_now(&mut self, ctx: &egui::Context) {
+        self.persist_config();
+        let settings = self.rotation.clone();
+        let downloads = PathBuf::from(&self.output_dir);
+        self.in_background(ctx, move || {
+            rotation::rotate(&settings, &downloads, true).map(|()| Done::Wallpaper)
+        });
+    }
+
+    fn in_background(
+        &mut self,
+        ctx: &egui::Context,
+        task: impl FnOnce() -> anyhow::Result<Done> + Send + 'static,
+    ) {
         let (tx, rx) = mpsc::channel();
         self.applying = Some(rx);
         let ctx = ctx.clone();
         std::thread::spawn(move || {
-            let result = wallpaper::set(&images).map_err(|e| format!("{e:#}"));
-            let _ = tx.send(result);
+            let _ = tx.send(task().map_err(|e| format!("{e:#}")));
             ctx.request_repaint();
         });
     }
@@ -111,10 +161,14 @@ impl OxywallApp {
         };
         self.applying = None;
         let lang = self.language.text();
-        self.log_lines.push(match result {
-            Ok(()) => lang.wallpaper_set.to_string(),
+        let message = match result {
+            Ok(Done::Wallpaper) => lang.wallpaper_set.to_string(),
+            Ok(Done::Scheduled) => lang.rotation_on.to_string(),
+            Ok(Done::Unscheduled) => lang.rotation_off.to_string(),
             Err(e) => fill(lang.wallpaper_failed, &[&e]),
-        });
+        };
+        self.rotation_status.clone_from(&message);
+        self.log_lines.push(message);
     }
 }
 

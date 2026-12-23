@@ -2,6 +2,8 @@ use super::OxywallApp;
 use super::apply_fonts;
 #[cfg(not(target_os = "android"))]
 use super::dialog::{DialogKind, path_row};
+#[cfg(not(target_os = "android"))]
+use crate::config::Unit;
 use crate::lang::{self, Language};
 use crate::sources::{KeyKind, Source};
 use eframe::egui;
@@ -15,6 +17,8 @@ impl OxywallApp {
                 #[cfg(not(target_os = "android"))]
                 self.env_group(ui);
                 self.sources_group(ui);
+                #[cfg(not(target_os = "android"))]
+                self.rotation_group(ui);
             });
     }
 
@@ -71,6 +75,78 @@ impl OxywallApp {
             if browse {
                 self.open_dialog(DialogKind::EnvFile, &ctx);
             }
+        });
+    }
+
+    #[cfg(not(target_os = "android"))]
+    fn rotation_group(&mut self, ui: &mut egui::Ui) {
+        let ctx = ui.ctx().clone();
+        let idle = self.dialog.is_none() && self.applying.is_none();
+        let lang = self.language.text();
+
+        ui.group(|ui| {
+            ui.set_width(ui.available_width());
+            ui.label(egui::RichText::new(lang.rotation_title).strong());
+            let mut reschedule = false;
+            let rotation = &mut self.rotation;
+            ui.add_enabled_ui(idle, |ui| {
+                ui.horizontal(|ui| {
+                    reschedule |= ui
+                        .checkbox(&mut rotation.enabled, lang.rotation_enable)
+                        .changed();
+                    let every = ui.add(
+                        egui::DragValue::new(&mut rotation.every).range(1..=rotation.unit.max()),
+                    );
+                    let mut edited = every.drag_stopped() || every.lost_focus();
+                    let names = [
+                        (Unit::Minutes, lang.unit_minutes),
+                        (Unit::Hours, lang.unit_hours),
+                        (Unit::Days, lang.unit_days),
+                    ];
+                    let current = names
+                        .iter()
+                        .find(|(unit, _)| *unit == rotation.unit)
+                        .map_or("", |(_, name)| name);
+                    egui::ComboBox::from_id_salt("rotation_unit")
+                        .selected_text(current)
+                        .show_ui(ui, |ui| {
+                            for (unit, name) in names {
+                                edited |= ui
+                                    .selectable_value(&mut rotation.unit, unit, name)
+                                    .changed();
+                            }
+                        });
+                    rotation.every = rotation.every.clamp(1, rotation.unit.max());
+                    reschedule |= edited && rotation.enabled;
+                });
+            });
+            if reschedule {
+                self.schedule_rotation(&ctx);
+            }
+
+            ui.label(lang.rotation_folder);
+            let (edit, browse) = path_row(
+                ui,
+                &mut self.rotation.folder,
+                &self.output_dir,
+                lang.browse,
+                idle,
+            );
+            if edit.lost_focus() {
+                self.persist_config();
+            }
+            if browse {
+                self.open_dialog(DialogKind::RotationFolder, &ctx);
+            }
+            ui.horizontal_wrapped(|ui| {
+                if ui
+                    .add_enabled(idle, egui::Button::new(lang.rotation_now))
+                    .clicked()
+                {
+                    self.rotate_now(&ctx);
+                }
+                ui.label(&self.rotation_status);
+            });
         });
     }
 

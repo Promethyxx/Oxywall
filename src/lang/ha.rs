@@ -66,6 +66,15 @@ pub const HA: Lang = Lang {
     set_wallpaper: "🖼 Saita a matsayin fuskar allo…",
     wallpaper_set: "✅ An saita fuskar allo",
     wallpaper_failed: "❌ An kasa saita fuskar allo: {}",
+    rotation_title: "Canza fuskar allo",
+    rotation_enable: "Canza duk bayan",
+    unit_minutes: "mintuna",
+    unit_hours: "awanni",
+    unit_days: "kwanaki",
+    rotation_folder: "Babban fayil na hotuna (fanko: waɗanda aka sauke)",
+    rotation_now: "⏭ Canza yanzu",
+    rotation_on: "✅ An tsara canzawa",
+    rotation_off: "An tsayar da canzawa",
     #[cfg(target_os = "android")]
     paste: "📋 Liƙa",
 };

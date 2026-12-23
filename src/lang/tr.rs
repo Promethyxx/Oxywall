@@ -66,6 +66,15 @@ pub const TR: Lang = Lang {
     set_wallpaper: "🖼 Duvar kâğıdı yap…",
     wallpaper_set: "✅ Duvar kâğıdı ayarlandı",
     wallpaper_failed: "❌ Duvar kâğıdı ayarlanamadı: {}",
+    rotation_title: "Duvar kâğıdı döngüsü",
+    rotation_enable: "Değiştirme sıklığı",
+    unit_minutes: "dakika",
+    unit_hours: "saat",
+    unit_days: "gün",
+    rotation_folder: "Görsel klasörü (boş: indirilenler)",
+    rotation_now: "⏭ Şimdi değiştir",
+    rotation_on: "✅ Döngü zamanlandı",
+    rotation_off: "Döngü durduruldu",
     #[cfg(target_os = "android")]
     paste: "📋 Yapıştır",
 };

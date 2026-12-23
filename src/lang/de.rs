@@ -66,6 +66,15 @@ pub const DE: Lang = Lang {
     set_wallpaper: "🖼 Als Hintergrund festlegen…",
     wallpaper_set: "✅ Hintergrund festgelegt",
     wallpaper_failed: "❌ Hintergrund konnte nicht festgelegt werden: {}",
+    rotation_title: "Hintergrundwechsel",
+    rotation_enable: "Wechseln alle",
+    unit_minutes: "Minuten",
+    unit_hours: "Stunden",
+    unit_days: "Tage",
+    rotation_folder: "Bilderordner (leer: heruntergeladene Bilder)",
+    rotation_now: "⏭ Jetzt wechseln",
+    rotation_on: "✅ Wechsel eingeplant",
+    rotation_off: "Wechsel beendet",
     #[cfg(target_os = "android")]
     paste: "📋 Einfügen",
 };

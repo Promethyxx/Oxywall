@@ -66,6 +66,15 @@ pub const RU: Lang = Lang {
     set_wallpaper: "🖼 Сделать обоями…",
     wallpaper_set: "✅ Обои установлены",
     wallpaper_failed: "❌ Не удалось установить обои: {}",
+    rotation_title: "Смена обоев",
+    rotation_enable: "Менять каждые",
+    unit_minutes: "минуты",
+    unit_hours: "часы",
+    unit_days: "дни",
+    rotation_folder: "Папка с изображениями (пусто: скачанные обои)",
+    rotation_now: "⏭ Сменить сейчас",
+    rotation_on: "✅ Смена запланирована",
+    rotation_off: "Смена остановлена",
     #[cfg(target_os = "android")]
     paste: "📋 Вставить",
 };

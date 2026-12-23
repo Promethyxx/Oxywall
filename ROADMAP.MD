@@ -12,11 +12,10 @@
 
 ## 🔵 LATER
 ### feat:
-- Scheduled rotation: daily or hourly wallpaper, with a tray/background mode
 - Preview grid before download, favorites and per-image blacklist
 - Smart crop to the target ratio
 - Storage management: folder size cap and cleanup of old images
-- CLI mode
+- CLI mode (beyond `--rotate`)
 ### ci:
 - Automate WinGet updates through CI
 ### chore:

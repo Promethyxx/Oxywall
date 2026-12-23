@@ -66,6 +66,15 @@ pub const SW: Lang = Lang {
     set_wallpaper: "🖼 Weka kama mandhari…",
     wallpaper_set: "✅ Mandhari yamewekwa",
     wallpaper_failed: "❌ Imeshindwa kuweka mandhari: {}",
+    rotation_title: "Kubadilisha mandhari",
+    rotation_enable: "Badilisha kila",
+    unit_minutes: "dakika",
+    unit_hours: "saa",
+    unit_days: "siku",
+    rotation_folder: "Folda ya picha (tupu: mandhari yaliyopakuliwa)",
+    rotation_now: "⏭ Badilisha sasa",
+    rotation_on: "✅ Ubadilishaji umepangwa",
+    rotation_off: "Ubadilishaji umesimamishwa",
     #[cfg(target_os = "android")]
     paste: "📋 Bandika",
 };

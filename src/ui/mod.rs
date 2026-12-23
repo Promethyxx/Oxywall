@@ -12,13 +12,13 @@ mod ui_tests;
 use crate::config::config_dir;
 #[cfg(not(target_os = "android"))]
 use crate::config::default_output_dir;
-use crate::config::{AppConfig, Sizes, load_config, write_json};
+use crate::config::{AppConfig, Rotation, Sizes, load_config, write_json};
 use crate::lang::{self, Language, fill};
 use crate::limits::{Limits, Waits};
 use crate::sources::Source;
 use crate::themes::{Theme, load_themes};
 #[cfg(not(target_os = "android"))]
-use dialog::Dialog;
+use dialog::{Dialog, Done};
 use eframe::egui;
 use std::collections::{BTreeMap, HashMap};
 use std::env;
@@ -62,7 +62,10 @@ pub(crate) struct OxywallApp {
     #[cfg(not(target_os = "android"))]
     dialog: Option<Dialog>,
     #[cfg(not(target_os = "android"))]
-    applying: Option<mpsc::Receiver<Result<(), String>>>,
+    applying: Option<mpsc::Receiver<Result<Done, String>>>,
+    rotation: Rotation,
+    #[cfg(not(target_os = "android"))]
+    rotation_status: String,
     #[cfg(not(target_os = "android"))]
     detecting: Option<mpsc::Receiver<Vec<(u32, u32)>>>,
     #[cfg(target_os = "android")]
@@ -123,6 +126,9 @@ impl OxywallApp {
             dialog: None,
             #[cfg(not(target_os = "android"))]
             applying: None,
+            rotation: cfg.rotation,
+            #[cfg(not(target_os = "android"))]
+            rotation_status: String::new(),
             #[cfg(not(target_os = "android"))]
             detecting: None,
             #[cfg(target_os = "android")]
@@ -249,6 +255,7 @@ impl OxywallApp {
             lang_auto: self.lang_auto,
             limits: self.limits.clone(),
             sources: self.enabled.clone(),
+            rotation: self.rotation.clone(),
         };
         if let Err(e) = write_json("config.json", &config) {
             self.log_lines.push(fill(

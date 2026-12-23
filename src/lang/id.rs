@@ -66,6 +66,15 @@ pub const ID: Lang = Lang {
     set_wallpaper: "🖼 Jadikan wallpaper…",
     wallpaper_set: "✅ Wallpaper diterapkan",
     wallpaper_failed: "❌ Tidak dapat memasang wallpaper: {}",
+    rotation_title: "Pergantian wallpaper",
+    rotation_enable: "Ganti setiap",
+    unit_minutes: "menit",
+    unit_hours: "jam",
+    unit_days: "hari",
+    rotation_folder: "Folder gambar (kosong: wallpaper terunduh)",
+    rotation_now: "⏭ Ganti sekarang",
+    rotation_on: "✅ Pergantian dijadwalkan",
+    rotation_off: "Pergantian dihentikan",
     #[cfg(target_os = "android")]
     paste: "📋 Tempel",
 };

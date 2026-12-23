@@ -66,6 +66,15 @@ pub const NL: Lang = Lang {
     set_wallpaper: "🖼 Als achtergrond instellen…",
     wallpaper_set: "✅ Achtergrond ingesteld",
     wallpaper_failed: "❌ Kan de achtergrond niet instellen: {}",
+    rotation_title: "Achtergrond wisselen",
+    rotation_enable: "Wissel elke",
+    unit_minutes: "minuten",
+    unit_hours: "uur",
+    unit_days: "dagen",
+    rotation_folder: "Map met afbeeldingen (leeg: gedownloade achtergronden)",
+    rotation_now: "⏭ Nu wisselen",
+    rotation_on: "✅ Wisselen ingepland",
+    rotation_off: "Wisselen gestopt",
     #[cfg(target_os = "android")]
     paste: "📋 Plakken",
 };

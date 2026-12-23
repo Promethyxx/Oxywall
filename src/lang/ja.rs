@@ -66,6 +66,15 @@ pub const JA: Lang = Lang {
     set_wallpaper: "🖼 壁紙に設定…",
     wallpaper_set: "✅ 壁紙を設定しました",
     wallpaper_failed: "❌ 壁紙を設定できませんでした: {}",
+    rotation_title: "壁紙の自動切り替え",
+    rotation_enable: "切り替え間隔",
+    unit_minutes: "分",
+    unit_hours: "時間",
+    unit_days: "日",
+    rotation_folder: "画像フォルダー（空欄: ダウンロードした壁紙）",
+    rotation_now: "⏭ 今すぐ切り替え",
+    rotation_on: "✅ 切り替えを予約しました",
+    rotation_off: "切り替えを停止しました",
     #[cfg(target_os = "android")]
     paste: "📋 貼り付け",
 };

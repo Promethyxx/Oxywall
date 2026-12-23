@@ -2,7 +2,7 @@ use anyhow::{Context, Result, bail};
 use std::path::PathBuf;
 use std::process::Command;
 
-fn run(command: &mut Command) -> Result<String> {
+pub(crate) fn run(command: &mut Command) -> Result<String> {
     let program = command.get_program().to_string_lossy().into_owned();
     let output = command
         .output()
@@ -25,21 +25,27 @@ mod platform {
     const SCRIPT: &str = include_str!("wallpaper.ps1");
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
-    fn powershell(images: &str) -> Result<String> {
-        run(Command::new("powershell.exe")
-            .args(["-NoProfile", "-NonInteractive", "-Command", SCRIPT])
-            .env("OXYWALL_IMAGES", images)
-            .creation_flags(CREATE_NO_WINDOW))
+    /// A PowerShell run of `script` that opens no window.
+    pub(crate) fn powershell(script: &str) -> Command {
+        let mut command = Command::new("powershell.exe");
+        command
+            .args(["-NoProfile", "-NonInteractive", "-Command", script])
+            .creation_flags(CREATE_NO_WINDOW);
+        command
+    }
+
+    fn desktop(images: &str) -> Result<String> {
+        run(powershell(SCRIPT).env("OXYWALL_IMAGES", images))
     }
 
     pub fn set(images: &[PathBuf]) -> Result<()> {
         // `|` cannot appear in a Windows path.
         let list: Vec<_> = images.iter().map(|p| p.to_string_lossy()).collect();
-        powershell(&list.join("|")).map(drop)
+        desktop(&list.join("|")).map(drop)
     }
 
     pub fn screens() -> Result<Vec<(u32, u32)>> {
-        Ok(powershell("")?.lines().filter_map(parse_size).collect())
+        Ok(desktop("")?.lines().filter_map(parse_size).collect())
     }
 }
 
@@ -160,6 +166,9 @@ fn file_uri(path: &std::path::Path) -> String {
     }
     uri
 }
+
+#[cfg(windows)]
+pub(crate) use platform::powershell;
 
 /// Reads `1920x1080` or `1920 x 1080`.
 fn parse_size(text: &str) -> Option<(u32, u32)> {

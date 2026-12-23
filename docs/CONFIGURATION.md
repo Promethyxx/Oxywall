@@ -139,6 +139,8 @@ Written by the app, all fields are optional and fall back to defaults when missi
 | `limits` | Request limit per source ID |
 | `sources` | Enabled state per source ID |
 
+Rotation settings are saved in `config.json` under `rotation`, and the pictures already shown in `rotation.json`.
+
 Source IDs: `pexels`, `unsplash`, `pixabay`, `wallhaven`, `alphacoders`, `flickr`, `openverse`, `wikimedia`, `nasa`, `cleveland`, `bing`, `apod`, `potd`.
 
 If the file is missing or unreadable, defaults are used.
