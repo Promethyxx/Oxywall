@@ -266,6 +266,8 @@ pub struct Lang {
     pub rotation_on: &'static str,
     pub rotation_off: &'static str,
     #[cfg(target_os = "android")]
+    pub live_wallpaper: &'static str,
+    #[cfg(target_os = "android")]
     pub paste: &'static str,
 }
 

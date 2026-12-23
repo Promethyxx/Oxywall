@@ -76,6 +76,8 @@ pub const KO: Lang = Lang {
     rotation_on: "✅ 자동 변경을 예약했습니다",
     rotation_off: "자동 변경을 중지했습니다",
     #[cfg(target_os = "android")]
+    live_wallpaper: "▶ 라이브 배경화면 켜기",
+    #[cfg(target_os = "android")]
     paste: "📋 붙여넣기",
 };
 

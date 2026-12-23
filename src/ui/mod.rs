@@ -70,6 +70,8 @@ pub(crate) struct OxywallApp {
     detecting: Option<mpsc::Receiver<Vec<(u32, u32)>>>,
     #[cfg(target_os = "android")]
     insets: ([i32; 4], f64),
+    #[cfg(target_os = "android")]
+    android_status: String,
 
     is_running: bool,
     cancel: Arc<AtomicBool>,
@@ -133,6 +135,8 @@ impl OxywallApp {
             detecting: None,
             #[cfg(target_os = "android")]
             insets: ([0; 4], 0.0),
+            #[cfg(target_os = "android")]
+            android_status: String::new(),
             is_running: false,
             cancel: Arc::new(AtomicBool::new(false)),
             log_lines: themes_error.into_iter().collect(),
@@ -150,6 +154,16 @@ impl OxywallApp {
         app.load_env_file(&config_dir().join(".env"));
         #[cfg(not(target_os = "android"))]
         app.detect_screens(ctx);
+        #[cfg(target_os = "android")]
+        {
+            if app
+                .sizes
+                .add_screens(&Vec::from_iter(crate::android::screen_size()))
+            {
+                app.persist_config();
+            }
+            app.write_live_settings();
+        }
         app
     }
 
@@ -263,6 +277,43 @@ impl OxywallApp {
                 &[&"config.json", &e],
             ));
         }
+        #[cfg(target_os = "android")]
+        self.write_live_settings();
+    }
+
+    /// What the live wallpaper reads.
+    #[cfg(target_os = "android")]
+    fn write_live_settings(&mut self) {
+        let folder = match self.rotation.folder.as_str() {
+            "" => &self.output_dir,
+            folder => folder,
+        };
+        let settings = serde_json::json!({
+            "seconds": self.rotation.seconds(),
+            "folder": folder,
+        });
+        if let Err(e) = write_json("live.json", &settings) {
+            self.log_lines
+                .push(fill(self.language.text().save_failed, &[&"live.json", &e]));
+        }
+    }
+
+    #[cfg(target_os = "android")]
+    fn poll_android(&mut self, ctx: &egui::Context) {
+        if let Some(folder) = crate::android::take_folder() {
+            self.rotation.folder = folder;
+            self.persist_config();
+        }
+        if let Some(result) = crate::android::take_result() {
+            let lang = self.language.text();
+            self.android_status = if result == "ok" {
+                lang.wallpaper_set.to_string()
+            } else {
+                fill(lang.wallpaper_failed, &[&result])
+            };
+            self.log_lines.push(self.android_status.clone());
+        }
+        ctx.request_repaint_after(std::time::Duration::from_millis(500));
     }
 
     fn persist_themes(&mut self) {
@@ -338,6 +389,8 @@ impl eframe::App for OxywallApp {
         self.drive_screenshots(&ctx);
         #[cfg(target_os = "android")]
         self.system_bars(ui);
+        #[cfg(target_os = "android")]
+        self.poll_android(&ctx);
         let lang = self.language.text();
 
         egui::Panel::top("header").min_size(72.0).show(ui, |ui| {

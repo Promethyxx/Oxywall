@@ -76,5 +76,7 @@ pub const EN: Lang = Lang {
     rotation_on: "✅ Rotation scheduled",
     rotation_off: "Rotation stopped",
     #[cfg(target_os = "android")]
+    live_wallpaper: "▶ Enable the live wallpaper",
+    #[cfg(target_os = "android")]
     paste: "📋 Paste",
 };

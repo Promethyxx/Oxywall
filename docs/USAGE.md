@@ -45,6 +45,10 @@ In the **Config** tab (desktop), tick **Change every** and choose 1 to 59 minute
 
 Rotation works with the app closed: Oxywall registers itself with Task Scheduler (Windows), a systemd user timer (Linux) or a LaunchAgent (macOS), which runs `Oxywall --rotate`. If you move the executable, untick and tick the box again. Untick it before deleting Oxywall.
 
+### On Android
+
+In the **Config** tab, choose the interval and, if you want other pictures than the downloads, a folder. Press **Enable the live wallpaper** and confirm in the system screen: the live wallpaper then changes the picture by itself, when the screen is on or as soon as it comes back on. **Set as wallpaper** applies a single image instead, which replaces the live wallpaper.
+
 ## What happens when you press Get
 
 For each checked sub-theme, in order:

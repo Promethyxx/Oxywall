@@ -53,6 +53,7 @@ egui_kittest = { version = "0.38", features = ["eframe"] }
 package = "io.github.promethyxx.oxywall"
 build_targets = ["aarch64-linux-android"]
 resources = "assets/res"
+kotlin_sources = "android/kotlin"
 
 [package.metadata.android.sdk]
 min_sdk_version = 31
@@ -61,13 +62,16 @@ target_sdk_version = 37
 [[package.metadata.android.uses_permission]]
 name = "android.permission.INTERNET"
 
+[[package.metadata.android.uses_permission]]
+name = "android.permission.SET_WALLPAPER"
+
 [package.metadata.android.application]
 label = "Oxywall"
 icon = "@mipmap/ic_launcher"
-has_code = false
+has_code = true
 
 [[package.metadata.android.application.activity]]
-name = "android.app.NativeActivity"
+name = "io.github.promethyxx.oxywall.MainActivity"
 config_changes = "orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|uiMode|density"
 
 [[package.metadata.android.application.activity.meta_data]]
@@ -77,6 +81,18 @@ value = "oxywall_and"
 [[package.metadata.android.application.activity.intent_filter]]
 actions = ["android.intent.action.MAIN"]
 categories = ["android.intent.category.LAUNCHER"]
+
+[[package.metadata.android.application.service]]
+name = "io.github.promethyxx.oxywall.RotationWallpaper"
+exported = true
+permission = "android.permission.BIND_WALLPAPER"
+
+[[package.metadata.android.application.service.meta_data]]
+name = "android.service.wallpaper"
+resource = "@xml/rotation_wallpaper"
+
+[[package.metadata.android.application.service.intent_filter]]
+actions = ["android.service.wallpaper.WallpaperService"]
 
 [profile.release]
 strip = true

@@ -1,6 +1,7 @@
 use android_activity::AndroidApp;
 use anyhow::Result;
 use jni::objects::{JObject, JString, JValue};
+use jni::strings::JNIStr;
 use jni::{Env, JavaVM, jni_sig, jni_str};
 use std::mem::ManuallyDrop;
 use std::path::PathBuf;
@@ -66,6 +67,52 @@ pub fn pictures_dir() -> PathBuf {
         || PathBuf::from("/storage/emulated/0/Pictures"),
         PathBuf::from,
     )
+}
+
+/// Calls a method of `MainActivity` that takes and returns nothing.
+fn call(method: &'static JNIStr) -> Option<()> {
+    with_activity(|env, activity| {
+        env.call_method(activity, method, jni_sig!("()V"), &[])
+            .map(drop)
+    })
+}
+
+/// Calls a method of `MainActivity` that returns a string.
+fn ask(method: &'static JNIStr) -> Option<String> {
+    with_activity(|env, activity| {
+        let text = env
+            .call_method(activity, method, jni_sig!("()Ljava/lang/String;"), &[])?
+            .l()?;
+        to_string(env, text)
+    })
+}
+
+pub fn pick_folder() {
+    call(jni_str!("pickFolder"));
+}
+
+pub fn pick_wallpaper() {
+    call(jni_str!("pickWallpaper"));
+}
+
+pub fn open_live_wallpaper() -> Option<String> {
+    ask(jni_str!("openLiveWallpaper")).filter(|e| !e.is_empty())
+}
+
+pub fn screen_size() -> Option<(u32, u32)> {
+    let size = ask(jni_str!("screenSize"))?;
+    let (width, height) = size.split_once('x')?;
+    Some((width.parse().ok()?, height.parse().ok()?))
+}
+
+/// The folder chosen since the last call.
+pub fn take_folder() -> Option<String> {
+    ask(jni_str!("takeFolder")).filter(|f| !f.is_empty())
+}
+
+/// `ok` or an error message, once an image has been applied.
+pub fn take_result() -> Option<String> {
+    ask(jni_str!("takeResult")).filter(|r| !r.is_empty())
 }
 
 pub fn clipboard_text() -> Option<String> {

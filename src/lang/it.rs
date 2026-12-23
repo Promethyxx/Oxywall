@@ -76,6 +76,8 @@ pub const IT: Lang = Lang {
     rotation_on: "✅ Rotazione programmata",
     rotation_off: "Rotazione interrotta",
     #[cfg(target_os = "android")]
+    live_wallpaper: "▶ Attiva lo sfondo animato",
+    #[cfg(target_os = "android")]
     paste: "📋 Incolla",
 };
 

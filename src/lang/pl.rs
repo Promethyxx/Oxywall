@@ -76,6 +76,8 @@ pub const PL: Lang = Lang {
     rotation_on: "✅ Rotacja zaplanowana",
     rotation_off: "Rotacja zatrzymana",
     #[cfg(target_os = "android")]
+    live_wallpaper: "▶ Włącz ruchomą tapetę",
+    #[cfg(target_os = "android")]
     paste: "📋 Wklej",
 };
 

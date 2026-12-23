@@ -76,6 +76,8 @@ pub const TL: Lang = Lang {
     rotation_on: "✅ Naiskedyul ang pagpapalit",
     rotation_off: "Itinigil ang pagpapalit",
     #[cfg(target_os = "android")]
+    live_wallpaper: "▶ Paganahin ang live wallpaper",
+    #[cfg(target_os = "android")]
     paste: "📋 I-paste",
 };
 

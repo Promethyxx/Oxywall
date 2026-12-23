@@ -1,7 +1,7 @@
 # Building from source
 
 ## Android (arm64, Android 12+)
-Requires the Android SDK, the NDK and a release keystore.
+Requires the Android SDK, the NDK, the Kotlin compiler (with `KOTLIN_HOME` set to its folder) and a release keystore.
 
 ```powershell
 rustup target add aarch64-linux-android

@@ -76,6 +76,8 @@ pub const HA: Lang = Lang {
     rotation_on: "✅ An tsara canzawa",
     rotation_off: "An tsayar da canzawa",
     #[cfg(target_os = "android")]
+    live_wallpaper: "▶ Kunna fuskar allo mai motsi",
+    #[cfg(target_os = "android")]
     paste: "📋 Liƙa",
 };
 

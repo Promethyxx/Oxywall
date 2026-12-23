@@ -76,6 +76,8 @@ pub const RU: Lang = Lang {
     rotation_on: "✅ Смена запланирована",
     rotation_off: "Смена остановлена",
     #[cfg(target_os = "android")]
+    live_wallpaper: "▶ Включить живые обои",
+    #[cfg(target_os = "android")]
     paste: "📋 Вставить",
 };
 

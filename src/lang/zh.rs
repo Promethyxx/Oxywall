@@ -76,6 +76,8 @@ pub const ZH: Lang = Lang {
     rotation_on: "✅ 已安排轮换",
     rotation_off: "轮换已停止",
     #[cfg(target_os = "android")]
+    live_wallpaper: "▶ 启用动态壁纸",
+    #[cfg(target_os = "android")]
     paste: "📋 粘贴",
 };
 

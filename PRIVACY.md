@@ -42,6 +42,9 @@ Like any website, these services also see your IP address.
 ## Permissions
 
 - **Internet** (Android): used to contact the services above.
+- **Set wallpaper** (Android): used to apply a picture you choose, or to run the live wallpaper.
+
+On Android, the app only reads the folder or the image you pick in the system picker.
 
 ## Deleting your data
 

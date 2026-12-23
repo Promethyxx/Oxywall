@@ -2,7 +2,6 @@ use super::OxywallApp;
 use super::apply_fonts;
 #[cfg(not(target_os = "android"))]
 use super::dialog::{DialogKind, path_row};
-#[cfg(not(target_os = "android"))]
 use crate::config::Unit;
 use crate::lang::{self, Language};
 use crate::sources::{KeyKind, Source};
@@ -17,7 +16,6 @@ impl OxywallApp {
                 #[cfg(not(target_os = "android"))]
                 self.env_group(ui);
                 self.sources_group(ui);
-                #[cfg(not(target_os = "android"))]
                 self.rotation_group(ui);
             });
     }
@@ -78,6 +76,78 @@ impl OxywallApp {
         });
     }
 
+    /// The interval picker. Returns whether it was edited.
+    fn interval(&mut self, ui: &mut egui::Ui) -> bool {
+        let lang = self.language.text();
+        let rotation = &mut self.rotation;
+        let every =
+            ui.add(egui::DragValue::new(&mut rotation.every).range(1..=rotation.unit.max()));
+        let mut edited = every.drag_stopped() || every.lost_focus();
+        let names = [
+            (Unit::Minutes, lang.unit_minutes),
+            (Unit::Hours, lang.unit_hours),
+            (Unit::Days, lang.unit_days),
+        ];
+        let current = names
+            .iter()
+            .find(|(unit, _)| *unit == rotation.unit)
+            .map_or("", |(_, name)| name);
+        egui::ComboBox::from_id_salt("rotation_unit")
+            .selected_text(current)
+            .show_ui(ui, |ui| {
+                for (unit, name) in names {
+                    edited |= ui
+                        .selectable_value(&mut rotation.unit, unit, name)
+                        .changed();
+                }
+            });
+        rotation.every = rotation.every.clamp(1, rotation.unit.max());
+        edited
+    }
+
+    #[cfg(target_os = "android")]
+    fn rotation_group(&mut self, ui: &mut egui::Ui) {
+        let lang = self.language.text();
+
+        ui.group(|ui| {
+            ui.set_width(ui.available_width());
+            ui.label(egui::RichText::new(lang.rotation_title).strong());
+            let edited = ui
+                .horizontal(|ui| {
+                    ui.label(lang.rotation_enable);
+                    self.interval(ui)
+                })
+                .inner;
+            if edited {
+                self.persist_config();
+            }
+            ui.label(lang.rotation_folder);
+            ui.horizontal_wrapped(|ui| {
+                if ui.button(lang.browse).clicked() {
+                    crate::android::pick_folder();
+                }
+                if !self.rotation.folder.is_empty() {
+                    let name = self.rotation.folder.rsplit('/').next().unwrap_or_default();
+                    ui.label(name.replace("%3A", ":").replace("%2F", "/"));
+                    if ui.button("✖").clicked() {
+                        self.rotation.folder.clear();
+                        self.persist_config();
+                    }
+                }
+            });
+            if ui.button(lang.live_wallpaper).clicked() {
+                self.persist_config();
+                if let Some(e) = crate::android::open_live_wallpaper() {
+                    self.android_status = crate::lang::fill(lang.wallpaper_failed, &[&e]);
+                }
+            }
+            if ui.button(lang.set_wallpaper).clicked() {
+                crate::android::pick_wallpaper();
+            }
+            ui.label(&self.android_status);
+        });
+    }
+
     #[cfg(not(target_os = "android"))]
     fn rotation_group(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
@@ -88,36 +158,13 @@ impl OxywallApp {
             ui.set_width(ui.available_width());
             ui.label(egui::RichText::new(lang.rotation_title).strong());
             let mut reschedule = false;
-            let rotation = &mut self.rotation;
             ui.add_enabled_ui(idle, |ui| {
                 ui.horizontal(|ui| {
                     reschedule |= ui
-                        .checkbox(&mut rotation.enabled, lang.rotation_enable)
+                        .checkbox(&mut self.rotation.enabled, lang.rotation_enable)
                         .changed();
-                    let every = ui.add(
-                        egui::DragValue::new(&mut rotation.every).range(1..=rotation.unit.max()),
-                    );
-                    let mut edited = every.drag_stopped() || every.lost_focus();
-                    let names = [
-                        (Unit::Minutes, lang.unit_minutes),
-                        (Unit::Hours, lang.unit_hours),
-                        (Unit::Days, lang.unit_days),
-                    ];
-                    let current = names
-                        .iter()
-                        .find(|(unit, _)| *unit == rotation.unit)
-                        .map_or("", |(_, name)| name);
-                    egui::ComboBox::from_id_salt("rotation_unit")
-                        .selected_text(current)
-                        .show_ui(ui, |ui| {
-                            for (unit, name) in names {
-                                edited |= ui
-                                    .selectable_value(&mut rotation.unit, unit, name)
-                                    .changed();
-                            }
-                        });
-                    rotation.every = rotation.every.clamp(1, rotation.unit.max());
-                    reschedule |= edited && rotation.enabled;
+                    let edited = self.interval(ui);
+                    reschedule |= edited && self.rotation.enabled;
                 });
             });
             if reschedule {

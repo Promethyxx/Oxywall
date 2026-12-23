@@ -76,6 +76,8 @@ pub const PCM: Lang = Lang {
     rotation_on: "✅ Change don set",
     rotation_off: "Change don stop",
     #[cfg(target_os = "android")]
+    live_wallpaper: "▶ On di live wallpaper",
+    #[cfg(target_os = "android")]
     paste: "📋 Paste",
 };
 

@@ -76,6 +76,8 @@ pub const NL: Lang = Lang {
     rotation_on: "✅ Wisselen ingepland",
     rotation_off: "Wisselen gestopt",
     #[cfg(target_os = "android")]
+    live_wallpaper: "▶ Live achtergrond inschakelen",
+    #[cfg(target_os = "android")]
     paste: "📋 Plakken",
 };
 

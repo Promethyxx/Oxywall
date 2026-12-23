@@ -6,7 +6,6 @@
 ### chore:
 - WinGet release
 ### feat:
-- Set as wallpaper directly on Android
 - Filters: orientation, minimum resolution, dominant color, dark/light
 - Attribution: save author, source and license next to each image
 

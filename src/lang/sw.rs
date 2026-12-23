@@ -76,6 +76,8 @@ pub const SW: Lang = Lang {
     rotation_on: "✅ Ubadilishaji umepangwa",
     rotation_off: "Ubadilishaji umesimamishwa",
     #[cfg(target_os = "android")]
+    live_wallpaper: "▶ Washa mandhari hai",
+    #[cfg(target_os = "android")]
     paste: "📋 Bandika",
 };
 

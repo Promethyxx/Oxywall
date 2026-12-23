@@ -76,6 +76,8 @@ pub const VI: Lang = Lang {
     rotation_on: "✅ Đã lên lịch đổi",
     rotation_off: "Đã dừng tự đổi",
     #[cfg(target_os = "android")]
+    live_wallpaper: "▶ Bật hình nền động",
+    #[cfg(target_os = "android")]
     paste: "📋 Dán",
 };
 

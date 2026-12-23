@@ -76,6 +76,8 @@ pub const UK: Lang = Lang {
     rotation_on: "✅ Зміну заплановано",
     rotation_off: "Зміну зупинено",
     #[cfg(target_os = "android")]
+    live_wallpaper: "▶ Увімкнути живі шпалери",
+    #[cfg(target_os = "android")]
     paste: "📋 Вставити",
 };
 

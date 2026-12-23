@@ -76,6 +76,8 @@ pub const ID: Lang = Lang {
     rotation_on: "✅ Pergantian dijadwalkan",
     rotation_off: "Pergantian dihentikan",
     #[cfg(target_os = "android")]
+    live_wallpaper: "▶ Aktifkan wallpaper hidup",
+    #[cfg(target_os = "android")]
     paste: "📋 Tempel",
 };
 

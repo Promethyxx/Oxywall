@@ -76,6 +76,8 @@ pub const DE: Lang = Lang {
     rotation_on: "✅ Wechsel eingeplant",
     rotation_off: "Wechsel beendet",
     #[cfg(target_os = "android")]
+    live_wallpaper: "▶ Live-Hintergrund aktivieren",
+    #[cfg(target_os = "android")]
     paste: "📋 Einfügen",
 };
 

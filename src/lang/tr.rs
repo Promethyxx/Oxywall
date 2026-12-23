@@ -76,6 +76,8 @@ pub const TR: Lang = Lang {
     rotation_on: "✅ Döngü zamanlandı",
     rotation_off: "Döngü durduruldu",
     #[cfg(target_os = "android")]
+    live_wallpaper: "▶ Canlı duvar kâğıdını etkinleştir",
+    #[cfg(target_os = "android")]
     paste: "📋 Yapıştır",
 };
 

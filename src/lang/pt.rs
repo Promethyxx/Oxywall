@@ -76,6 +76,8 @@ pub const PT: Lang = Lang {
     rotation_on: "✅ Rotação agendada",
     rotation_off: "Rotação interrompida",
     #[cfg(target_os = "android")]
+    live_wallpaper: "▶ Ativar o papel de parede animado",
+    #[cfg(target_os = "android")]
     paste: "📋 Colar",
 };
 

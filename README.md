@@ -84,7 +84,7 @@ Docs: [Usage](docs/USAGE.md) · [Configuration](docs/CONFIGURATION.md) · [Sourc
 - Adjustable request limits per source
 - Images already downloaded are skipped
 - Set downloaded images as wallpaper, one per screen (Windows, macOS, KDE, GNOME)
-- Wallpaper rotation every few minutes, hours or days, from the downloads or any folder
+- Wallpaper rotation every few minutes, hours or days, from the downloads or any folder (a live wallpaper on Android)
 - Light and dark themes
 - 20 languages, with an automatic option that follows the system language
 

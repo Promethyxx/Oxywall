@@ -76,6 +76,8 @@ pub const JA: Lang = Lang {
     rotation_on: "✅ 切り替えを予約しました",
     rotation_off: "切り替えを停止しました",
     #[cfg(target_os = "android")]
+    live_wallpaper: "▶ ライブ壁紙を有効にする",
+    #[cfg(target_os = "android")]
     paste: "📋 貼り付け",
 };
 
