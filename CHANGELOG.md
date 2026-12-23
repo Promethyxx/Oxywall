@@ -1,3 +1,13 @@
+## [1.3.0] - 2026-12-23
+
+### 🚀 Features
+
+- Retry transient errors and show rate-limited sources
+
+### 📚 Documentation
+
+- Add roadmap link to README
+- *(roadmap)* Drop custom themes, already available
 ## [1.2.2] - 2026-12-21
 
 ### 🐛 Bug Fixes
