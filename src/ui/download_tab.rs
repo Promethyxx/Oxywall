@@ -156,7 +156,8 @@ impl OxywallApp {
         });
 
         let selected = selected_queries(&self.themes).len();
-        let problem = if selected == 0 {
+        let daily = self.keys().iter().any(|(source, _)| source.is_daily());
+        let problem = if selected == 0 && !daily {
             Some(lang.need_sub)
         } else if self.sizes.targets().is_empty() {
             Some(lang.need_size)

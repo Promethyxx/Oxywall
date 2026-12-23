@@ -61,6 +61,14 @@ NASA Image and Video Library, images only. The original image of each item is us
 
 Artworks from the open access API, restricted to CC0 items that have an image. The print-size image is used.
 
+## Daily pictures
+
+Bing daily, NASA APOD and the Wikimedia picture of the day ignore the themes: each gives one picture per day, fetched once per run into the `daily` folder. They work even with no sub-theme checked.
+
+- **Bing daily**: today's Bing image in 3840x2160. The API is not officially documented and the images are copyrighted: keep them for personal wallpaper use.
+- **NASA APOD**: Astronomy Picture of the Day, skipped on video days. Its size is only known once downloaded. Without a key, NASA's `DEMO_KEY` is used, which has very low limits. Some pictures are copyrighted by their authors.
+- **Wikimedia picture of the day**: the Commons picture of the current UTC day. License varies per picture.
+
 ## Licenses and attribution
 
 Oxywall does not save author, source or license information next to the images (see the [roadmap](../ROADMAP.MD)). Each service has its own terms: check them before reusing or redistributing images. The image file name starts with the source, followed by the image ID, which lets you find the original page.

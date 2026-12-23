@@ -52,7 +52,8 @@ On desktop, `downloaded.txt` is kept in the output folder, next to the wallpaper
 | Wallhaven | `WALLHAVEN_API_KEY` | optional |
 | Wallpaper Abyss | `ALPHACODERS_API_KEY` | required |
 | Flickr | `FLICKR_API_KEY` | required |
-| Openverse, Wikimedia Commons, NASA, Cleveland Museum of Art | none | not needed |
+| Openverse, Wikimedia Commons, NASA, Cleveland Museum of Art, Bing daily, Wikimedia picture of the day | none | not needed |
+| NASA APOD | `NASA_API_KEY` | optional (`DEMO_KEY` otherwise) |
 
 Keys are entered in the Config tab. The fields are masked.
 
@@ -99,6 +100,9 @@ In the Config tab, each source has a checkbox, its key field, and a request limi
 | Wikimedia Commons | 500 / hour |
 | NASA | 500 / hour |
 | Cleveland Museum of Art | 500 / hour |
+| Bing daily | 500 / hour |
+| NASA APOD | 30 / hour |
+| Wikimedia picture of the day | 500 / hour |
 
 Check the terms of your own account with each service: if your quota is different, adjust the value here. Per-source details are in [SOURCES.md](SOURCES.md).
 
@@ -135,7 +139,7 @@ Written by the app, all fields are optional and fall back to defaults when missi
 | `limits` | Request limit per source ID |
 | `sources` | Enabled state per source ID |
 
-Source IDs: `pexels`, `unsplash`, `pixabay`, `wallhaven`, `alphacoders`, `flickr`, `openverse`, `wikimedia`, `nasa`, `cleveland`.
+Source IDs: `pexels`, `unsplash`, `pixabay`, `wallhaven`, `alphacoders`, `flickr`, `openverse`, `wikimedia`, `nasa`, `cleveland`, `bing`, `apod`, `potd`.
 
 If the file is missing or unreadable, defaults are used.
 

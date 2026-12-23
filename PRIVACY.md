@@ -1,6 +1,6 @@
 # Privacy Policy – Oxywall
 
-Last updated: 2026-12-09
+Last updated: 2026-12-23
 
 The developer of Oxywall (Promethyxx) does not collect, receive, sell or share any personal data. Oxywall has no account, no analytics, no telemetry, no advertising and no server operated by the developer.
 
@@ -29,6 +29,9 @@ Oxywall connects to the network only to search and download wallpapers, and only
 - **Wikimedia Commons** (`commons.wikimedia.org`): receives your search terms and the requested sizes. No key. See https://foundation.wikimedia.org/wiki/Policy:Privacy_policy
 - **NASA Image and Video Library** (`images-api.nasa.gov`): receives your search terms. No key. See https://www.nasa.gov/privacy/
 - **Cleveland Museum of Art** (`openaccess-api.clevelandart.org`): receives your search terms. No key. See https://www.clevelandart.org/privacy-policy
+- **Bing** (`www.bing.com`): a request for the daily image, no search terms, no key. See https://privacy.microsoft.com/privacystatement
+- **NASA APOD** (`api.nasa.gov`): receives your NASA API key, or the public `DEMO_KEY`. See https://www.nasa.gov/privacy/
+- **Wikimedia picture of the day** (`commons.wikimedia.org`): receives today's date. No key. See https://foundation.wikimedia.org/wiki/Policy:Privacy_policy
 
 Every request carries a `User-Agent` header naming Oxywall, its version and this repository, as some of these services require.
 

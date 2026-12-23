@@ -232,22 +232,34 @@ fn fit_to_size(bytes: &[u8], width: u32, height: u32, lang: &Lang) -> Result<Vec
 async fn download_image(
     client: &Client,
     img: &Image,
-    path: &Path,
+    folder: &Path,
+    filter: &SizeFilter,
     lang: &Lang,
     retry: &Retry<'_>,
-) -> Result<()> {
+) -> Result<(u32, u32)> {
     let resp = retry.send(client.get(&img.url), &img.id, || true).await?;
     if !resp.status().is_success() {
         anyhow::bail!("HTTP {}", resp.status());
     }
     let bytes = resp.bytes().await.map_err(reqwest::Error::without_url)?;
+    let (width, height) = if img.width == 0 {
+        let (w, h) = image::ImageReader::new(std::io::Cursor::new(&bytes))
+            .with_guessed_format()?
+            .into_dimensions()?;
+        filter
+            .pick(w, h)
+            .ok_or_else(|| anyhow::anyhow!(fill(lang.too_small, &[&w, &h])))?
+    } else {
+        (img.width, img.height)
+    };
+    let path = folder.join(format!("{}_{}x{}.jpg", img.id, width, height));
     if img.resize_locally {
-        let fitted = fit_to_size(&bytes, img.width, img.height, lang)?;
+        let fitted = fit_to_size(&bytes, width, height, lang)?;
         tokio::fs::write(path, fitted).await?;
     } else {
         tokio::fs::write(path, &bytes).await?;
     }
-    Ok(())
+    Ok((width, height))
 }
 
 pub(crate) struct Job {
@@ -281,7 +293,22 @@ async fn download_job(client: &Client, job: Job, log: &dyn Fn(String)) -> Result
         cancel: &job.cancel,
     };
 
-    for (index, query) in job.queries.iter().enumerate() {
+    // `None` stands for the daily pictures, fetched once without search words.
+    let daily: Vec<&str> = keys
+        .iter()
+        .filter(|(source, _)| source.is_daily())
+        .map(|(source, _)| source.name())
+        .collect();
+    let daily_label = daily.join(", ");
+    let mut tasks: Vec<Option<&String>> = Vec::new();
+    if !daily.is_empty() {
+        tasks.push(None);
+    }
+    if keys.is_empty() || keys.iter().any(|(source, _)| !source.is_daily()) {
+        tasks.extend(job.queries.iter().map(Some));
+    }
+
+    for (index, &task) in tasks.iter().enumerate() {
         if job.cancel.load(Ordering::Relaxed) {
             log(lang.stopped.to_string());
             break;
@@ -290,15 +317,21 @@ async fn download_job(client: &Client, job: Job, log: &dyn Fn(String)) -> Result
             log(lang.no_source.to_string());
             break;
         }
-        log(fill(
-            lang.searching,
-            &[&(index + 1), &job.queries.len(), &lang.theme_name(query)],
-        ));
+        let active: Vec<&(Source, String)> = keys
+            .iter()
+            .filter(|(source, _)| source.is_daily() == task.is_none())
+            .collect();
+        if active.is_empty() {
+            continue;
+        }
+        let query = task.map_or("", String::as_str);
+        let label = task.map_or(daily_label.as_str(), |q| lang.theme_name(q));
+        log(fill(lang.searching, &[&(index + 1), &tasks.len(), &label]));
 
         let mut images = Vec::new();
         let mut blocked = Vec::new();
         let mut waits = Vec::new();
-        for (source, key) in &keys {
+        for (source, key) in active.iter().copied() {
             let result = search(client, *source, query, key, &job.filter, &mut quota, &retry).await;
             match result {
                 Ok(Search::Limited(wait)) => {
@@ -338,7 +371,7 @@ async fn download_job(client: &Client, job: Job, log: &dyn Fn(String)) -> Result
                 }
             }
         }
-        if waits.len() == keys.len() {
+        if waits.len() == active.len() && task.is_some() {
             let wait = waits.iter().copied().min().unwrap_or_default();
             log(fill(lang.all_limited, &[&format_wait(wait)]));
             break;
@@ -352,17 +385,18 @@ async fn download_job(client: &Client, job: Job, log: &dyn Fn(String)) -> Result
             continue;
         }
 
-        let folder = job.output_dir.join(folder_name(query));
+        let folder = job
+            .output_dir
+            .join(folder_name(task.map_or("daily", String::as_str)));
         create_dir_all(&folder).await?;
         let mut downloaded = 0;
         for img in &images {
             if job.cancel.load(Ordering::Relaxed) {
                 break;
             }
-            let size = format!("{}x{}", img.width, img.height);
-            let path = folder.join(format!("{}_{}.jpg", img.id, size));
-            match download_image(client, img, &path, lang, &retry).await {
-                Ok(()) => {
+            match download_image(client, img, &folder, &job.filter, lang, &retry).await {
+                Ok((width, height)) => {
+                    let size = format!("{}x{}", width, height);
                     save_log(&log_file, &img.id).await?;
                     already.insert(img.id.clone());
                     downloaded += 1;
@@ -581,23 +615,42 @@ mod tests {
             cancel: &cancel,
         };
 
-        let raw = dir.join("raw.jpg");
-        download_image(&client, &picture(url.clone(), false), &raw, lang, &retry).await?;
+        let filter = SizeFilter {
+            targets: vec![(64, 36)],
+            exact_only: false,
+        };
+        let saved = dir.join("test_1_64x36.jpg");
+        download_image(
+            &client,
+            &picture(url.clone(), false),
+            &dir,
+            &filter,
+            lang,
+            &retry,
+        )
+        .await?;
+        let raw = saved.clone();
         assert_eq!(std::fs::read(&raw)?, bytes);
 
-        let fitted = dir.join("fitted.jpg");
-        download_image(&client, &picture(url, true), &fitted, lang, &retry).await?;
+        let unknown = Image {
+            width: 0,
+            height: 0,
+            ..picture(url, true)
+        };
+        let chosen = download_image(&client, &unknown, &dir, &filter, lang, &retry).await?;
+        assert_eq!(chosen, (64, 36));
+        let fitted = saved;
         let size = image::load_from_memory(&std::fs::read(&fitted)?)?;
         assert_eq!((size.width(), size.height()), (64, 36));
 
         let gone = serve("404 Not Found", Vec::new())?;
-        let missing = dir.join("missing.jpg");
+        std::fs::remove_file(&fitted)?;
         assert!(
-            download_image(&client, &picture(gone, false), &missing, lang, &retry)
+            download_image(&client, &picture(gone, false), &dir, &filter, lang, &retry)
                 .await
                 .is_err()
         );
-        assert!(!missing.exists());
+        assert!(!fitted.exists());
         std::fs::remove_dir_all(dir).ok();
         Ok(())
     }

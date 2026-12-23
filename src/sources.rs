@@ -309,6 +309,27 @@ struct WikimediaInfo {
 }
 
 #[derive(Deserialize)]
+struct BingArchive {
+    images: Vec<BingImage>,
+}
+
+#[derive(Deserialize)]
+struct BingImage {
+    startdate: String,
+    urlbase: String,
+}
+
+#[derive(Deserialize)]
+struct ApodPicture {
+    date: String,
+    media_type: String,
+    #[serde(default)]
+    url: Option<String>,
+    #[serde(default)]
+    hdurl: Option<String>,
+}
+
+#[derive(Deserialize)]
 struct NasaSearch {
     collection: NasaCollection,
 }
@@ -373,6 +394,25 @@ const WIKIMEDIA_PAGE: u32 = 50;
 const WIKIMEDIA_MAX_BYTES: u64 = 60_000_000;
 const CLEVELAND_PAGE: u32 = 100;
 const ALPHACODERS_PAGE: usize = 30;
+const BING_SIZE: (u32, u32) = (3840, 2160);
+
+fn utc_date(seconds: u64) -> String {
+    let days = seconds / 86_400 + 719_468;
+    let era = days / 146_097;
+    let day_of_era = days % 146_097;
+    let year_of_era =
+        (day_of_era - day_of_era / 1460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
+    let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
+    let shifted_month = (5 * day_of_year + 2) / 153;
+    let day = day_of_year - (153 * shifted_month + 2) / 5 + 1;
+    let month = if shifted_month < 10 {
+        shifted_month + 3
+    } else {
+        shifted_month - 9
+    };
+    let year = year_of_era + era * 400 + u64::from(month <= 2);
+    format!("{year:04}-{month:02}-{day:02}")
+}
 
 // -----------------------------------------------------------------------------
 // Sources
@@ -389,6 +429,9 @@ pub enum Source {
     Wikimedia,
     Nasa,
     Cleveland,
+    Bing,
+    Apod,
+    Potd,
 }
 
 pub enum KeyKind {
@@ -398,7 +441,7 @@ pub enum KeyKind {
 }
 
 impl Source {
-    pub const ALL: [Source; 10] = [
+    pub const ALL: [Source; 13] = [
         Source::Pexels,
         Source::Unsplash,
         Source::Pixabay,
@@ -409,6 +452,9 @@ impl Source {
         Source::Wikimedia,
         Source::Nasa,
         Source::Cleveland,
+        Source::Bing,
+        Source::Apod,
+        Source::Potd,
     ];
 
     pub fn name(self) -> &'static str {
@@ -423,6 +469,9 @@ impl Source {
             Source::Wikimedia => "Wikimedia Commons",
             Source::Nasa => "NASA",
             Source::Cleveland => "Cleveland Museum of Art",
+            Source::Bing => "Bing daily",
+            Source::Apod => "NASA APOD",
+            Source::Potd => "Wikimedia picture of the day",
         }
     }
 
@@ -438,6 +487,9 @@ impl Source {
             Source::Wikimedia => "wikimedia",
             Source::Nasa => "nasa",
             Source::Cleveland => "cleveland",
+            Source::Bing => "bing",
+            Source::Apod => "apod",
+            Source::Potd => "potd",
         }
     }
 
@@ -449,9 +501,13 @@ impl Source {
             Source::Wallhaven => KeyKind::Optional("WALLHAVEN_API_KEY"),
             Source::AlphaCoders => KeyKind::Required("ALPHACODERS_API_KEY"),
             Source::Flickr => KeyKind::Required("FLICKR_API_KEY"),
-            Source::Openverse | Source::Wikimedia | Source::Nasa | Source::Cleveland => {
-                KeyKind::None
-            }
+            Source::Apod => KeyKind::Optional("NASA_API_KEY"),
+            Source::Openverse
+            | Source::Wikimedia
+            | Source::Nasa
+            | Source::Cleveland
+            | Source::Bing
+            | Source::Potd => KeyKind::None,
         }
     }
 
@@ -470,6 +526,11 @@ impl Source {
         matches!(self, Source::Pexels | Source::Unsplash | Source::Pixabay)
     }
 
+    /// Daily pictures ignore the search words and are fetched once per run.
+    pub fn is_daily(self) -> bool {
+        matches!(self, Source::Bing | Source::Apod | Source::Potd)
+    }
+
     pub fn window(self) -> u64 {
         match self {
             Source::Pixabay | Source::Wallhaven | Source::AlphaCoders => 60,
@@ -486,7 +547,10 @@ impl Source {
             Source::AlphaCoders => 30,
             Source::Flickr => 1000,
             Source::Openverse => 60,
-            Source::Wikimedia | Source::Nasa | Source::Cleveland => 500,
+            Source::Apod => 30,
+            Source::Wikimedia | Source::Nasa | Source::Cleveland | Source::Bing | Source::Potd => {
+                500
+            }
         }
     }
 
@@ -645,8 +709,37 @@ impl Source {
                 ]);
                 "https://openaccess-api.clevelandart.org/api/artworks/"
             }
+            Source::Bing => {
+                params.extend([
+                    ("format", "js".into()),
+                    ("idx", "0".into()),
+                    ("n", "1".into()),
+                    ("mkt", "en-US".into()),
+                ]);
+                "https://www.bing.com/HPImageArchive.aspx"
+            }
+            Source::Apod => {
+                let key = if key.is_empty() { "DEMO_KEY" } else { key };
+                params.push(("api_key", key.into()));
+                "https://api.nasa.gov/planetary/apod"
+            }
+            Source::Potd => {
+                params.extend([
+                    ("action", "query".into()),
+                    ("format", "json".into()),
+                    ("formatversion", "2".into()),
+                    ("generator", "images".into()),
+                    (
+                        "titles",
+                        format!("Template:Potd/{}", utc_date(crate::limits::now())),
+                    ),
+                    ("prop", "imageinfo".into()),
+                    ("iiprop", "url|size|mime".into()),
+                ]);
+                "https://commons.wikimedia.org/w/api.php"
+            }
         };
-        if !matches!(self, Source::Wikimedia | Source::Cleveland) {
+        if !self.is_daily() && !matches!(self, Source::Wikimedia | Source::Cleveland) {
             params.push(("page", page_str));
         }
         let mut url = Url::parse_with_params(base, &params)?;
@@ -806,9 +899,9 @@ impl Source {
                     .collect();
                 Ok((images, scanned, more))
             }
-            Source::Wikimedia => {
+            Source::Wikimedia | Source::Potd => {
                 let data: WikimediaSearch = serde_json::from_slice(body)?;
-                let more = data.next.is_some();
+                let more = self == Source::Wikimedia && data.next.is_some();
                 let pages = data.query.map(|q| q.pages).unwrap_or_default();
                 let scanned = pages.len();
                 let images = pages
@@ -822,7 +915,7 @@ impl Source {
                         }
                         let size = filter.pick(info.width, info.height)?;
                         Some(image(
-                            "wikimedia",
+                            self.id(),
                             &p.pageid.to_string(),
                             info.url,
                             size,
@@ -874,6 +967,32 @@ impl Source {
                     })
                     .collect();
                 Ok((images, scanned, scanned as u32 >= CLEVELAND_PAGE))
+            }
+            Source::Bing => {
+                let data: BingArchive = serde_json::from_slice(body)?;
+                let scanned = data.images.len();
+                let images = data
+                    .images
+                    .into_iter()
+                    .filter_map(|p| {
+                        let size = filter.pick(BING_SIZE.0, BING_SIZE.1)?;
+                        let url = format!("https://www.bing.com{}_UHD.jpg", p.urlbase);
+                        Some(image("bing", &p.startdate, url, size, true))
+                    })
+                    .collect();
+                Ok((images, scanned, false))
+            }
+            Source::Apod => {
+                let data: ApodPicture = serde_json::from_slice(body)?;
+                // The size is unknown until the file is downloaded.
+                let images = data
+                    .hdurl
+                    .or(data.url)
+                    .filter(|u| data.media_type == "image" && is_jpeg_or_png(u))
+                    .map(|url| image("apod", &data.date, url, (0, 0), true))
+                    .into_iter()
+                    .collect();
+                Ok((images, 1, false))
             }
         }
     }
@@ -955,6 +1074,47 @@ mod tests {
         let (images, scanned, more) = Source::Cleveland.parse(body, &filter(), 1).unwrap();
         assert_eq!((images.len(), scanned, more), (1, 2, false));
         assert_eq!(images[0].id, "cleveland_93014");
+    }
+
+    #[test]
+    fn bing() -> Result<()> {
+        let body = br#"{"images":[{"startdate":"20261223","urlbase":"/th?id=OHR.X_EN-US1"}]}"#;
+        let (images, scanned, more) = Source::Bing.parse(body, &filter(), 1)?;
+        assert_eq!((images.len(), scanned, more), (1, 1, false));
+        assert!(images.iter().all(|i| i.id == "bing_20261223"
+            && i.url == "https://www.bing.com/th?id=OHR.X_EN-US1_UHD.jpg"));
+        Ok(())
+    }
+
+    #[test]
+    fn apod_keeps_pictures_only() -> Result<()> {
+        let picture = br#"{"date":"2026-12-23","media_type":"image","url":"https://a/s.jpg","hdurl":"https://a/l.jpg"}"#;
+        let (images, _, _) = Source::Apod.parse(picture, &filter(), 1)?;
+        assert!(
+            images
+                .iter()
+                .all(|i| i.url == "https://a/l.jpg" && i.width == 0)
+        );
+        assert_eq!(images.len(), 1);
+        let video = br#"{"date":"2026-12-23","media_type":"video","url":"https://a/v"}"#;
+        assert!(Source::Apod.parse(video, &filter(), 1)?.0.is_empty());
+        Ok(())
+    }
+
+    #[test]
+    fn picture_of_the_day_is_a_single_page() -> Result<()> {
+        let body = br#"{"continue":{"iistart":"x"},"query":{"pages":[{"pageid":9,"imageinfo":[{"size":5000,"width":6000,"height":4000,"url":"https://u/a.jpg","mime":"image/jpeg"}]}]}}"#;
+        let (images, _, more) = Source::Potd.parse(body, &filter(), 1)?;
+        assert!(images.iter().all(|i| i.id == "potd_9"));
+        assert_eq!((images.len(), more), (1, false));
+        Ok(())
+    }
+
+    #[test]
+    fn dates_are_formatted_in_utc() {
+        assert_eq!(utc_date(0), "1970-01-01");
+        assert_eq!(utc_date(951_782_400), "2000-02-29");
+        assert_eq!(utc_date(1_798_761_599), "2026-12-31");
     }
 
     #[test]
