@@ -1,10 +1,10 @@
 use crate::config::{SizeFilter, config_dir};
 use crate::lang::{Lang, fill};
-use crate::limits::{self, Limits, Usage, format_wait};
+use crate::limits::{self, Limits, Usage, Waits, format_wait};
 use crate::sources::{Image, Source, blocks_source, http_error};
 use anyhow::Result;
 use eframe::egui;
-use reqwest::Client;
+use reqwest::{Client, RequestBuilder, Response, StatusCode, header};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -15,6 +15,8 @@ use tokio::time::{Duration, sleep};
 
 pub(crate) const MAX_PAGES: u32 = 3;
 const MAX_PER_SOURCE: usize = 50;
+const MAX_RETRIES: u32 = 2;
+const MAX_RETRY_WAIT: u64 = 30;
 
 #[cfg(not(target_os = "android"))]
 fn log_path(output_dir: &Path) -> PathBuf {
@@ -59,6 +61,7 @@ struct Quota {
     limits: Limits,
     usage: Usage,
     path: PathBuf,
+    waits: Waits,
 }
 
 impl Quota {
@@ -68,6 +71,72 @@ impl Quota {
             .acquire(source.name(), limit, source.window(), limits::now())?;
         let _ = self.usage.save(&self.path);
         Ok(())
+    }
+}
+
+fn retry_after(resp: &Response) -> Option<u64> {
+    let value = resp.headers().get(header::RETRY_AFTER)?;
+    value.to_str().ok()?.trim().parse().ok()
+}
+
+fn is_transient(status: StatusCode) -> bool {
+    matches!(status.as_u16(), 429 | 500 | 502 | 503 | 504)
+}
+
+struct Retry<'a> {
+    log: &'a dyn Fn(String),
+    cancel: &'a AtomicBool,
+}
+
+impl Retry<'_> {
+    /// Sends the request again after a transient failure, as long as `allowed` agrees.
+    async fn send(
+        &self,
+        request: RequestBuilder,
+        name: &str,
+        mut allowed: impl FnMut() -> bool,
+    ) -> Result<Response> {
+        let mut attempt = 0;
+        loop {
+            let next = request.try_clone();
+            let Some(current) = next else {
+                return Ok(request.send().await.map_err(reqwest::Error::without_url)?);
+            };
+            let result = current.send().await;
+            let backoff = 2u64 << attempt;
+            let (wait, reason) = match &result {
+                Ok(resp) if is_transient(resp.status()) => (
+                    retry_after(resp).unwrap_or(backoff),
+                    format!("HTTP {}", resp.status().as_u16()),
+                ),
+                Err(e) if e.is_timeout() || e.is_connect() => (backoff, "network".to_string()),
+                _ => return Ok(result.map_err(reqwest::Error::without_url)?),
+            };
+            if attempt >= MAX_RETRIES
+                || wait > MAX_RETRY_WAIT
+                || self.cancel.load(Ordering::Relaxed)
+                || !allowed()
+            {
+                return Ok(result.map_err(reqwest::Error::without_url)?);
+            }
+            (self.log)(format!(
+                "  ⏳ [{}] {} — {}",
+                name,
+                reason,
+                format_wait(wait)
+            ));
+            sleep(Duration::from_secs(wait)).await;
+            attempt += 1;
+        }
+    }
+}
+
+fn set_wait(waits: &Waits, source: Source, wait: Option<u64>) {
+    if let Ok(mut waits) = waits.lock() {
+        match wait {
+            Some(wait) => waits.insert(source.name(), limits::now() + wait),
+            None => waits.remove(source.name()),
+        };
     }
 }
 
@@ -83,22 +152,26 @@ async fn search(
     key: &str,
     filter: &SizeFilter,
     quota: &mut Quota,
+    retry: &Retry<'_>,
 ) -> Result<Search> {
     let mut found = Vec::new();
     let mut scanned = 0;
 
     for page in 1..=MAX_PAGES {
         if let Err(wait) = quota.acquire(source) {
+            set_wait(&quota.waits, source, Some(wait));
             if page == 1 {
                 return Ok(Search::Limited(wait));
             }
             break;
         }
-        let resp = source
-            .request(client, query, page, key, filter)?
-            .send()
-            .await
-            .map_err(reqwest::Error::without_url)?;
+        let request = source.request(client, query, page, key, filter)?;
+        let resp = retry
+            .send(request, source.name(), || quota.acquire(source).is_ok())
+            .await?;
+        if resp.status() == StatusCode::TOO_MANY_REQUESTS {
+            set_wait(&quota.waits, source, retry_after(&resp));
+        }
         if !resp.status().is_success() {
             if scanned == 0 {
                 return Err(http_error(resp).await);
@@ -156,12 +229,14 @@ fn fit_to_size(bytes: &[u8], width: u32, height: u32, lang: &Lang) -> Result<Vec
     Ok(out)
 }
 
-async fn download_image(client: &Client, img: &Image, path: &Path, lang: &Lang) -> Result<()> {
-    let resp = client
-        .get(&img.url)
-        .send()
-        .await
-        .map_err(reqwest::Error::without_url)?;
+async fn download_image(
+    client: &Client,
+    img: &Image,
+    path: &Path,
+    lang: &Lang,
+    retry: &Retry<'_>,
+) -> Result<()> {
+    let resp = retry.send(client.get(&img.url), &img.id, || true).await?;
     if !resp.status().is_success() {
         anyhow::bail!("HTTP {}", resp.status());
     }
@@ -183,6 +258,7 @@ pub(crate) struct Job {
     pub(crate) cancel: Arc<AtomicBool>,
     pub(crate) lang: &'static Lang,
     pub(crate) limits: Limits,
+    pub(crate) waits: Waits,
 }
 
 async fn download_job(client: &Client, job: Job, log: &dyn Fn(String)) -> Result<()> {
@@ -197,8 +273,13 @@ async fn download_job(client: &Client, job: Job, log: &dyn Fn(String)) -> Result
         limits: job.limits,
         usage: Usage::load(&usage_path),
         path: usage_path,
+        waits: job.waits,
     };
     let mut announced = HashSet::new();
+    let retry = Retry {
+        log,
+        cancel: &job.cancel,
+    };
 
     for (index, query) in job.queries.iter().enumerate() {
         if job.cancel.load(Ordering::Relaxed) {
@@ -218,7 +299,8 @@ async fn download_job(client: &Client, job: Job, log: &dyn Fn(String)) -> Result
         let mut blocked = Vec::new();
         let mut waits = Vec::new();
         for (source, key) in &keys {
-            match search(client, *source, query, key, &job.filter, &mut quota).await {
+            let result = search(client, *source, query, key, &job.filter, &mut quota, &retry).await;
+            match result {
                 Ok(Search::Limited(wait)) => {
                     waits.push(wait);
                     if announced.insert(source.name()) {
@@ -240,6 +322,7 @@ async fn download_job(client: &Client, job: Job, log: &dyn Fn(String)) -> Result
                 }
                 Ok(Search::Found(found, scanned)) => {
                     announced.remove(source.name());
+                    set_wait(&quota.waits, *source, None);
                     log(fill(
                         lang.results,
                         &[&source.name(), &found.len(), &scanned],
@@ -278,7 +361,7 @@ async fn download_job(client: &Client, job: Job, log: &dyn Fn(String)) -> Result
             }
             let size = format!("{}x{}", img.width, img.height);
             let path = folder.join(format!("{}_{}.jpg", img.id, size));
-            match download_image(client, img, &path, lang).await {
+            match download_image(client, img, &path, lang, &retry).await {
                 Ok(()) => {
                     save_log(&log_file, &img.id).await?;
                     already.insert(img.id.clone());
@@ -492,24 +575,68 @@ mod tests {
         let client = http_client()?;
         let lang = Language::En.text();
 
+        let cancel = AtomicBool::new(false);
+        let retry = Retry {
+            log: &|_| {},
+            cancel: &cancel,
+        };
+
         let raw = dir.join("raw.jpg");
-        download_image(&client, &picture(url.clone(), false), &raw, lang).await?;
+        download_image(&client, &picture(url.clone(), false), &raw, lang, &retry).await?;
         assert_eq!(std::fs::read(&raw)?, bytes);
 
         let fitted = dir.join("fitted.jpg");
-        download_image(&client, &picture(url, true), &fitted, lang).await?;
+        download_image(&client, &picture(url, true), &fitted, lang, &retry).await?;
         let size = image::load_from_memory(&std::fs::read(&fitted)?)?;
         assert_eq!((size.width(), size.height()), (64, 36));
 
         let gone = serve("404 Not Found", Vec::new())?;
         let missing = dir.join("missing.jpg");
         assert!(
-            download_image(&client, &picture(gone, false), &missing, lang)
+            download_image(&client, &picture(gone, false), &missing, lang, &retry)
                 .await
                 .is_err()
         );
         assert!(!missing.exists());
         std::fs::remove_dir_all(dir).ok();
+        Ok(())
+    }
+
+    async fn retried(status: &'static str) -> Result<(u16, usize, u32)> {
+        let url = serve(status, Vec::new())?;
+        let lines = std::sync::Mutex::new(Vec::new());
+        let log = |line: String| {
+            if let Ok(mut lines) = lines.lock() {
+                lines.push(line);
+            }
+        };
+        let cancel = AtomicBool::new(false);
+        let retry = Retry {
+            log: &log,
+            cancel: &cancel,
+        };
+        let mut asked = 0;
+        let resp = retry
+            .send(http_client()?.get(url), "test", || {
+                asked += 1;
+                true
+            })
+            .await?;
+        let logged = lines.lock().map(|l| l.len()).unwrap_or_default();
+        Ok((resp.status().as_u16(), logged, asked))
+    }
+
+    #[tokio::test]
+    async fn transient_errors_are_retried_a_limited_number_of_times() -> Result<()> {
+        assert_eq!(
+            retried("429 Too Many Requests\r\nRetry-After: 0").await?,
+            (429, 2, 2)
+        );
+        assert_eq!(
+            retried("429 Too Many Requests\r\nRetry-After: 3600").await?,
+            (429, 0, 0)
+        );
+        assert_eq!(retried("404 Not Found").await?, (404, 0, 0));
         Ok(())
     }
 
@@ -526,6 +653,7 @@ mod tests {
             cancel: Arc::new(AtomicBool::new(cancel)),
             lang: Language::En.text(),
             limits: Limits::default(),
+            waits: Waits::default(),
         };
         let lines = std::sync::Mutex::new(Vec::new());
         download_job(&http_client()?, job, &|line| {

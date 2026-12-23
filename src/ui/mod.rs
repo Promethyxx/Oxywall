@@ -14,7 +14,7 @@ use crate::config::config_dir;
 use crate::config::default_output_dir;
 use crate::config::{AppConfig, Sizes, load_config, write_json};
 use crate::lang::{self, Language, fill};
-use crate::limits::Limits;
+use crate::limits::{Limits, Waits};
 use crate::sources::Source;
 use crate::themes::{Theme, load_themes};
 #[cfg(not(target_os = "android"))]
@@ -68,6 +68,7 @@ pub(crate) struct OxywallApp {
     cancel: Arc<AtomicBool>,
     log_lines: Vec<String>,
     log_rx: Option<mpsc::Receiver<String>>,
+    waits: Waits,
 
     #[cfg(feature = "screenshots")]
     shots: shots::Shots,
@@ -122,6 +123,7 @@ impl OxywallApp {
             cancel: Arc::new(AtomicBool::new(false)),
             log_lines: themes_error.into_iter().collect(),
             log_rx: None,
+            waits: Waits::default(),
             #[cfg(feature = "screenshots")]
             shots: shots::Shots::new(),
         };

@@ -57,6 +57,8 @@ A short pause is added between pages and between downloads to stay polite with t
 
 ### Limits, errors and stopping
 
+- A request that fails with HTTP 429, 500, 502, 503, 504 or a network error is retried up to twice, waiting as long as the service asks (30 s at most).
+- Rate-limited sources are listed under the **Get** button with a countdown.
 - When a source reaches its request limit, the log tells you when it is available again and the run continues with the other sources. If every source is limited, the run ends.
 - When a source answers with HTTP 400, 401, 403 or 429 (invalid key, quota exceeded…), it is disabled for the rest of the run. If no source is left, the run ends.
 - Other download errors only skip the image concerned.

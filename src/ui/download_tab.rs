@@ -4,11 +4,13 @@ use super::dialog::{DialogKind, path_row};
 use crate::config::{RATIOS, SizeFilter};
 use crate::download::{Job, MAX_PAGES, run_download};
 use crate::lang::fill;
+use crate::limits::{self, format_wait};
 use crate::themes::selected_queries;
 use eframe::egui;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, mpsc};
+use std::time::Duration;
 
 impl OxywallApp {
     fn start_download(&mut self, ctx: &egui::Context) {
@@ -25,6 +27,7 @@ impl OxywallApp {
             cancel: self.cancel.clone(),
             lang: self.language.text(),
             limits: self.limits.clone(),
+            waits: self.waits.clone(),
         };
 
         let (tx, rx) = mpsc::channel::<String>();
@@ -51,6 +54,25 @@ impl OxywallApp {
                 }
             }
         }
+    }
+
+    fn limited_sources(&self, ui: &mut egui::Ui) {
+        let Ok(waits) = self.waits.lock() else { return };
+        let now = limits::now();
+        let pending: Vec<String> = waits
+            .iter()
+            .filter(|&(_, &until)| until > now)
+            .map(|(name, &until)| format!("⏳ {}: {}", name, format_wait(until - now)))
+            .collect();
+        if pending.is_empty() {
+            return;
+        }
+        ui.horizontal_wrapped(|ui| {
+            for text in pending {
+                ui.colored_label(ui.visuals().warn_fg_color, text);
+            }
+        });
+        ui.ctx().request_repaint_after(Duration::from_secs(1));
     }
 
     #[cfg(not(target_os = "android"))]
@@ -171,6 +193,8 @@ impl OxywallApp {
                 )),
             };
         });
+
+        self.limited_sources(ui);
 
         ui.separator();
 

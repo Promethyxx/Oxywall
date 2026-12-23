@@ -17,7 +17,6 @@
 - Preview grid before download, favorites and per-image blacklist
 - Smart crop to the target ratio
 - Storage management: folder size cap and cleanup of old images
-- Retry with backoff and clear rate-limit feedback in the UI
 - More built-in sources: Wallhaven, Bing daily, NASA APOD, Wikimedia Commons picture of the day
 - CLI mode
 ### ci:
