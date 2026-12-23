@@ -1,3 +1,8 @@
+## [1.5.0] - 2026-12-23
+
+### 🚀 Features
+
+- Set images as desktop wallpaper, one per screen
 ## [1.4.0] - 2026-12-23
 
 ### 🚀 Features
