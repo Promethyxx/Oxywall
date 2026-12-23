@@ -1,3 +1,8 @@
+## [1.6.0] - 2026-12-23
+
+### 🚀 Features
+
+- Detect screen resolutions and tick them
 ## [1.5.0] - 2026-12-23
 
 ### 🚀 Features
