@@ -8,7 +8,6 @@
 ### feat:
 - Set as wallpaper directly (Windows, GNOME, KDE, Android)
 - Per-monitor detection: pick the matching ratio and resolution automatically
-- Custom themes: user-defined keywords per theme
 - Filters: orientation, minimum resolution, dominant color, dark/light
 - Attribution: save author, source and license next to each image
 
