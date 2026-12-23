@@ -1,3 +1,8 @@
+## [1.4.0] - 2026-12-23
+
+### 🚀 Features
+
+- Add Bing daily, NASA APOD and Wikimedia picture of the day
 ## [1.3.0] - 2026-12-23
 
 ### 🚀 Features
