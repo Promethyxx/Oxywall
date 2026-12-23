@@ -135,6 +135,22 @@ impl OxywallApp {
                     }
                 });
             }
+            let others = self.sizes.other_sizes();
+            if !others.is_empty() {
+                ui.horizontal_wrapped(|ui| {
+                    ui.add_sized([48.0, 20.0], egui::Label::new("🖥"));
+                    for size in others {
+                        let mut on = self.sizes.selected.contains(&size);
+                        if ui
+                            .checkbox(&mut on, format!("{}×{}", size.0, size.1))
+                            .changed()
+                        {
+                            self.sizes.toggle(size, on);
+                            changed = true;
+                        }
+                    }
+                });
+            }
             ui.horizontal(|ui| {
                 changed |= ui.checkbox(&mut self.sizes.custom, lang.custom).changed();
                 ui.add_enabled_ui(self.sizes.custom, |ui| {

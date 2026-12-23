@@ -79,6 +79,7 @@ Docs: [Usage](docs/USAGE.md) · [Configuration](docs/CONFIGURATION.md) · [Sourc
 - Wallpapers from 13 sources: Pexels, Unsplash, Pixabay, Wallhaven, Wallpaper Abyss, Flickr (openly licensed photos only), Openverse, Wikimedia Commons, NASA and the Cleveland Museum of Art (open access), plus the Bing daily, NASA APOD and Wikimedia picture of the day
 - Sources enabled one by one, seven of them work without an API key
 - 15 built-in themes with 12 sub-themes each, plus your own themes and keywords
+- Screen resolutions detected and ticked automatically (desktop)
 - Sizes: 15 presets across 16/9, 16/10, 21/9, 32/9 and 3/2, or a custom size, with an option to keep only originals of the exact size (no crop or resize)
 - Adjustable request limits per source
 - Images already downloaded are skipped

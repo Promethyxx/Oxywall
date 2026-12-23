@@ -23,6 +23,8 @@ pub(crate) struct Sizes {
     pub(crate) custom_width: u32,
     pub(crate) custom_height: u32,
     pub(crate) exact_only: bool,
+    /// Screen sizes already seen, so that unticking one is remembered.
+    pub(crate) screens: Vec<(u32, u32)>,
     #[serde(skip_serializing)]
     full_hd: Option<bool>,
     #[serde(skip_serializing)]
@@ -39,6 +41,7 @@ impl Default for Sizes {
             custom_width: 3440,
             custom_height: 1440,
             exact_only: false,
+            screens: Vec::new(),
             full_hd: None,
             qhd: None,
             uhd: None,
@@ -71,6 +74,43 @@ impl Sizes {
         if on {
             self.selected.push(size);
         }
+    }
+
+    /// Ticks the screens seen for the first time, in place of the sizes nobody chose.
+    /// Returns whether anything changed.
+    pub(crate) fn add_screens(&mut self, detected: &[(u32, u32)]) -> bool {
+        let new: Vec<_> = detected
+            .iter()
+            .copied()
+            .filter(|s| !self.screens.contains(s))
+            .collect();
+        if new.is_empty() {
+            return false;
+        }
+        if self.screens.is_empty() && self.selected == Self::default().selected {
+            self.selected.clear();
+        }
+        for size in new {
+            self.toggle(size, true);
+            if !self.screens.contains(&size) {
+                self.screens.push(size);
+            }
+        }
+        true
+    }
+
+    /// Screen sizes and selected sizes that have no preset checkbox.
+    pub(crate) fn other_sizes(&self) -> Vec<(u32, u32)> {
+        let mut list: Vec<_> = self
+            .screens
+            .iter()
+            .chain(&self.selected)
+            .copied()
+            .filter(|size| !RATIOS.iter().any(|(_, sizes)| sizes.contains(size)))
+            .collect();
+        list.sort_unstable();
+        list.dedup();
+        list
     }
 
     pub(crate) fn targets(&self) -> Vec<(u32, u32)> {
@@ -233,6 +273,28 @@ mod tests {
             sizes.targets(),
             vec![(3840, 2160), (2560, 1440), (1920, 1080)]
         );
+    }
+
+    #[test]
+    fn new_screens_are_ticked_once() {
+        let mut sizes = Sizes::default();
+        assert!(sizes.add_screens(&[(2560, 1440), (1366, 768), (2560, 1440)]));
+        assert_eq!(sizes.targets(), vec![(2560, 1440), (1366, 768)]);
+        assert_eq!(sizes.other_sizes(), vec![(1366, 768)]);
+        sizes.toggle((1366, 768), false);
+        assert!(!sizes.add_screens(&[(2560, 1440), (1366, 768)]));
+        assert_eq!(sizes.selected, vec![(2560, 1440)]);
+        assert_eq!(sizes.other_sizes(), vec![(1366, 768)]);
+    }
+
+    #[test]
+    fn a_new_screen_keeps_the_chosen_sizes() {
+        let mut sizes = Sizes {
+            selected: vec![(1920, 1200)],
+            ..Sizes::default()
+        };
+        assert!(sizes.add_screens(&[(3840, 2160)]));
+        assert_eq!(sizes.selected, vec![(1920, 1200), (3840, 2160)]);
     }
 
     #[test]

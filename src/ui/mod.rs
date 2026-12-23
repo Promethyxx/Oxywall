@@ -63,6 +63,8 @@ pub(crate) struct OxywallApp {
     dialog: Option<Dialog>,
     #[cfg(not(target_os = "android"))]
     applying: Option<mpsc::Receiver<Result<(), String>>>,
+    #[cfg(not(target_os = "android"))]
+    detecting: Option<mpsc::Receiver<Vec<(u32, u32)>>>,
     #[cfg(target_os = "android")]
     insets: ([i32; 4], f64),
 
@@ -121,6 +123,8 @@ impl OxywallApp {
             dialog: None,
             #[cfg(not(target_os = "android"))]
             applying: None,
+            #[cfg(not(target_os = "android"))]
+            detecting: None,
             #[cfg(target_os = "android")]
             insets: ([0; 4], 0.0),
             is_running: false,
@@ -138,7 +142,37 @@ impl OxywallApp {
         }
         #[cfg(target_os = "android")]
         app.load_env_file(&config_dir().join(".env"));
+        #[cfg(not(target_os = "android"))]
+        app.detect_screens(ctx);
         app
+    }
+
+    /// Asks the system in the background, as it can take a moment.
+    #[cfg(not(target_os = "android"))]
+    fn detect_screens(&mut self, ctx: &egui::Context) {
+        if cfg!(any(test, feature = "screenshots")) {
+            return;
+        }
+        let (tx, rx) = mpsc::channel();
+        self.detecting = Some(rx);
+        let ctx = ctx.clone();
+        std::thread::spawn(move || {
+            let _ = tx.send(crate::wallpaper::screens().unwrap_or_default());
+            ctx.request_repaint();
+        });
+    }
+
+    #[cfg(not(target_os = "android"))]
+    fn poll_screens(&mut self) {
+        let Some(rx) = &self.detecting else { return };
+        let detected = match rx.try_recv() {
+            Err(mpsc::TryRecvError::Empty) => return,
+            result => result.unwrap_or_default(),
+        };
+        self.detecting = None;
+        if self.sizes.add_screens(&detected) {
+            self.persist_config();
+        }
     }
 
     fn load_env_file(&mut self, path: &Path) {
@@ -290,6 +324,8 @@ impl eframe::App for OxywallApp {
         self.poll_dialog(&ctx);
         #[cfg(not(target_os = "android"))]
         self.poll_wallpaper();
+        #[cfg(not(target_os = "android"))]
+        self.poll_screens();
         self.drain_log();
         #[cfg(feature = "screenshots")]
         self.drive_screenshots(&ctx);

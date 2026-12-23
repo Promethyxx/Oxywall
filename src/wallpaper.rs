@@ -37,6 +37,10 @@ mod platform {
         let list: Vec<_> = images.iter().map(|p| p.to_string_lossy()).collect();
         powershell(&list.join("|")).map(drop)
     }
+
+    pub fn screens() -> Result<Vec<(u32, u32)>> {
+        Ok(powershell("")?.lines().filter_map(parse_size).collect())
+    }
 }
 
 #[cfg(target_os = "macos")]
@@ -54,11 +58,39 @@ end run";
     pub fn set(images: &[PathBuf]) -> Result<()> {
         run(Command::new("osascript").args(["-e", SCRIPT]).args(images)).map(drop)
     }
+
+    pub fn screens() -> Result<Vec<(u32, u32)>> {
+        let report = run(Command::new("system_profiler").args(["SPDisplaysDataType", "-json"]))?;
+        let report: serde_json::Value = serde_json::from_str(&report)?;
+        let cards = report["SPDisplaysDataType"].as_array();
+        Ok(cards
+            .into_iter()
+            .flatten()
+            .filter_map(|card| card["spdisplays_ndrvs"].as_array())
+            .flatten()
+            .filter_map(|screen| parse_size(screen["_spdisplays_pixels"].as_str()?))
+            .collect())
+    }
 }
 
 #[cfg(all(unix, not(target_os = "macos")))]
 mod platform {
     use super::*;
+
+    /// The preferred mode of each connected output, which works on X11 and Wayland alike.
+    pub fn screens() -> Result<Vec<(u32, u32)>> {
+        let mut sizes = Vec::new();
+        for entry in std::fs::read_dir("/sys/class/drm")? {
+            let path = entry?.path();
+            let status = std::fs::read_to_string(path.join("status")).unwrap_or_default();
+            if status.trim() != "connected" {
+                continue;
+            }
+            let modes = std::fs::read_to_string(path.join("modes")).unwrap_or_default();
+            sizes.extend(modes.lines().next().and_then(parse_size));
+        }
+        Ok(sizes)
+    }
 
     pub fn set(images: &[PathBuf]) -> Result<()> {
         if std::env::var_os("FLATPAK_ID").is_some() {
@@ -129,6 +161,17 @@ fn file_uri(path: &std::path::Path) -> String {
     uri
 }
 
+/// Reads `1920x1080` or `1920 x 1080`.
+fn parse_size(text: &str) -> Option<(u32, u32)> {
+    let (width, height) = text.trim().split_once('x')?;
+    Some((width.trim().parse().ok()?, height.trim().parse().ok()?))
+}
+
+/// The pixel size of each attached screen.
+pub fn screens() -> Result<Vec<(u32, u32)>> {
+    platform::screens()
+}
+
 /// Shows one image per screen, starting over when there are more screens than images.
 pub fn set(images: &[PathBuf]) -> Result<()> {
     if images.is_empty() {
@@ -147,6 +190,13 @@ mod tests {
             file_uri(std::path::Path::new("/a b/it's é.jpg")),
             "file:///a%20b/it%27s%20%C3%A9.jpg"
         );
+    }
+
+    #[test]
+    fn screen_sizes_are_parsed() {
+        assert_eq!(parse_size("2560x1440\r"), Some((2560, 1440)));
+        assert_eq!(parse_size("3456 x 2234"), Some((3456, 2234)));
+        assert_eq!(parse_size("auto"), None);
     }
 
     #[test]
