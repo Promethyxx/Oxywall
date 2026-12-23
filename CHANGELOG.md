@@ -1,3 +1,8 @@
+## [1.7.0] - 2026-12-23
+
+### 🚀 Features
+
+- Rotate the wallpaper from any folder through the system scheduler
 ## [1.6.0] - 2026-12-23
 
 ### 🚀 Features
