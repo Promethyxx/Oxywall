@@ -1,3 +1,8 @@
+## [1.8.0] - 2026-12-23
+
+### 🚀 Features
+
+- *(android)* Set the wallpaper and rotate it with a live wallpaper
 ## [1.7.0] - 2026-12-23
 
 ### 🚀 Features
