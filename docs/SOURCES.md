@@ -10,7 +10,7 @@ Request limits and keys are explained in [CONFIGURATION.md](CONFIGURATION.md). T
 | Unsplash | required | 30 | yes | cropped by the service |
 | Pixabay | required | 200 | yes | local crop |
 | Wallhaven | optional | service default | no | service-side minimum or exact size, local crop |
-| Wallpaper Abyss | required | 30 | yes (wallpaper or mobile wallpaper) | local crop |
+| Alpha Coders | required | 30 | yes (wallpaper or mobile wallpaper) | local crop |
 | Flickr | required | 100 | yes | local crop |
 | Openverse | none | 20 | yes (wide or tall) | local crop |
 | Wikimedia Commons | none | 50 | no | minimum size in the query, local crop |
@@ -37,7 +37,7 @@ Photos only, with safe search on. Oxywall uses the original image when the API p
 
 Safe-for-work content only, in all categories (general, anime, people), sorted by relevance. Without the exact-size option, the smallest selected size is requested as a minimum resolution. With it, only the selected resolutions are requested. The API key is optional.
 
-### Wallpaper Abyss
+### Alpha Coders
 
 Searches the Alpha Coders API. Landscape sizes request desktop wallpapers, portrait sizes request mobile wallpapers, and a mix of both requests everything.
 

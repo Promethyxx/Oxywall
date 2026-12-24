@@ -50,7 +50,7 @@ On desktop, `downloaded.txt` is kept in the output folder, next to the wallpaper
 | Unsplash | `UNSPLASH_API_KEY` | required |
 | Pixabay | `PIXABAY_API_KEY` | required |
 | Wallhaven | `WALLHAVEN_API_KEY` | optional |
-| Wallpaper Abyss | `ALPHACODERS_API_KEY` | required |
+| Alpha Coders | `ALPHACODERS_API_KEY` | required |
 | Flickr | `FLICKR_API_KEY` | required |
 | Openverse, Wikimedia Commons, NASA, Cleveland Museum of Art, Bing daily, Wikimedia picture of the day | none | not needed |
 | NASA APOD | `NASA_API_KEY` | optional (`DEMO_KEY` otherwise) |
@@ -85,7 +85,7 @@ Type or paste (**📋 Paste**) each key in the Config tab. Keys are saved automa
 In the Config tab, each source has a checkbox, its key field, and a request limit.
 
 - Pexels, Unsplash and Pixabay are enabled by default, the others are disabled. A source with a required key but no key is ignored.
-- The limit is the maximum number of **search requests** per window. Image downloads are not counted. The window is one minute for Pixabay, Wallhaven and Wallpaper Abyss, and one hour for the other sources. The window slides, and counters survive restarts through `usage.json`.
+- The limit is the maximum number of **search requests** per window. Image downloads are not counted. The window is one minute for Pixabay, Wallhaven and Alpha Coders, and one hour for the other sources. The window slides, and counters survive restarts through `usage.json`.
 - Limits can be set from 1 to 100000. Defaults match what each service typically allows:
 
 | Source | Default limit |
@@ -94,7 +94,7 @@ In the Config tab, each source has a checkbox, its key field, and a request limi
 | Unsplash | 50 / hour |
 | Pixabay | 100 / minute |
 | Wallhaven | 45 / minute |
-| Wallpaper Abyss | 30 / minute |
+| Alpha Coders | 30 / minute |
 | Flickr | 1000 / hour |
 | Openverse | 60 / hour |
 | Wikimedia Commons | 500 / hour |

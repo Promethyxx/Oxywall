@@ -23,7 +23,7 @@ Oxywall connects to the network only to search and download wallpapers, and only
 - **Unsplash** (`api.unsplash.com`): receives your search terms, the requested sizes and your Unsplash API key. See https://unsplash.com/privacy
 - **Pixabay** (`pixabay.com`): receives your search terms, the requested sizes and your Pixabay API key. See https://pixabay.com/service/privacy/
 - **Wallhaven** (`wallhaven.cc`): receives your search terms, the requested sizes and your Wallhaven API key if you entered one. See https://wallhaven.cc
-- **Wallpaper Abyss** (`api.alphacoders.com`): receives your search terms, the requested orientation and your Alpha Coders API key. See https://alphacoders.com
+- **Alpha Coders** (`api.alphacoders.com`): receives your search terms, the requested orientation and your Alpha Coders API key. See https://alphacoders.com
 - **Flickr** (`api.flickr.com`): receives your search terms, the requested orientation and your Flickr API key. See https://www.flickr.com/help/privacy
 - **Openverse** (`api.openverse.org`): receives your search terms and the requested orientation. No key. See https://wordpress.org/about/privacy/
 - **Wikimedia Commons** (`commons.wikimedia.org`): receives your search terms and the requested sizes. No key. See https://foundation.wikimedia.org/wiki/Policy:Privacy_policy

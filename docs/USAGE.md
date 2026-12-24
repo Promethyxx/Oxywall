@@ -4,7 +4,7 @@ Oxywall searches wallpaper sources for the keywords you pick, keeps only the ima
 
 ## First run
 
-1. Open the **Config** tab and enter the API keys of the sources you want. Pexels, Unsplash and Pixabay are enabled by default and need a key. Wallpaper Abyss and Flickr need a key and are disabled by default. Wallhaven (key optional), Openverse, Wikimedia Commons, NASA and the Cleveland Museum of Art work without a key but are disabled by default, so tick them to use them. See [CONFIGURATION.md](CONFIGURATION.md#api-keys).
+1. Open the **Config** tab and enter the API keys of the sources you want. Pexels, Unsplash and Pixabay are enabled by default and need a key. Alpha Coders and Flickr need a key and are disabled by default. Wallhaven (key optional), Openverse, Wikimedia Commons, NASA and the Cleveland Museum of Art work without a key but are disabled by default, so tick them to use them. See [CONFIGURATION.md](CONFIGURATION.md#api-keys).
 2. Open the **Themes** tab and check at least one sub-theme.
 3. Open the **Download** tab, check at least one size, then press **Get**.
 

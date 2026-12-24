@@ -76,7 +76,7 @@ Docs: [Usage](docs/USAGE.md) · [Configuration](docs/CONFIGURATION.md) · [Sourc
 
 ## Features
 
-- Wallpapers from 13 sources: Pexels, Unsplash, Pixabay, Wallhaven, Wallpaper Abyss, Flickr (openly licensed photos only), Openverse, Wikimedia Commons, NASA and the Cleveland Museum of Art (open access), plus the Bing daily, NASA APOD and Wikimedia picture of the day
+- Wallpapers from 13 sources: Pexels, Unsplash, Pixabay, Wallhaven, Alpha Coders, Flickr (openly licensed photos only), Openverse, Wikimedia Commons, NASA and the Cleveland Museum of Art (open access), plus the Bing daily, NASA APOD and Wikimedia picture of the day
 - Sources enabled one by one, seven of them work without an API key
 - 15 built-in themes with 12 sub-themes each, plus your own themes and keywords
 - Screen resolutions detected and ticked automatically (desktop)
@@ -105,7 +105,7 @@ Openverse, Wikimedia Commons, NASA and the Cleveland Museum of Art need no key.
 
 On Android, wallpapers are saved in `Pictures/Oxywall`. No storage permission is required.
 
-Request limits are set per source in the Config tab (defaults: Pexels 200/h, Unsplash 50/h, Pixabay 100/min, Wallhaven 45/min, Wallpaper Abyss 30/min, Flickr 1000/h, Openverse 60/h, Wikimedia Commons, NASA, Cleveland, Bing and the picture of the day 500/h, APOD 30/h).
+Request limits are set per source in the Config tab (defaults: Pexels 200/h, Unsplash 50/h, Pixabay 100/min, Wallhaven 45/min, Alpha Coders 30/min, Flickr 1000/h, Openverse 60/h, Wikimedia Commons, NASA, Cleveland, Bing and the picture of the day 500/h, APOD 30/h).
 
 4. In the Themes tab, check the sub-themes you want to search
 5. In the Download tab, choose your sizes and press Get

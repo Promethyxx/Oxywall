@@ -463,7 +463,7 @@ impl Source {
             Source::Unsplash => "Unsplash",
             Source::Pixabay => "Pixabay",
             Source::Wallhaven => "Wallhaven",
-            Source::AlphaCoders => "Wallpaper Abyss",
+            Source::AlphaCoders => "Alpha Coders",
             Source::Flickr => "Flickr",
             Source::Openverse => "Openverse",
             Source::Wikimedia => "Wikimedia Commons",
