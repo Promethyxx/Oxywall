@@ -1,7 +1,9 @@
 use crate::config::{Rotation, config_dir, write_json};
 use crate::{limits, wallpaper};
 use anyhow::{Result, bail};
-use chrono::{DateTime, Local, NaiveDateTime, TimeDelta};
+use jiff::civil::{DateTime, date};
+use jiff::tz::TimeZone;
+use jiff::{SignedDuration, Timestamp};
 use serde::{Deserialize, Serialize};
 use std::hash::{BuildHasher, RandomState};
 use std::path::{Path, PathBuf};
@@ -91,20 +93,19 @@ fn choose(
 }
 
 /// The number of the day `time` belongs to, when days start `at` minutes after midnight.
-fn day(time: NaiveDateTime, at: u32) -> i64 {
-    let start = time - TimeDelta::minutes(at.into());
-    start
-        .date()
-        .signed_duration_since(NaiveDateTime::default().date())
-        .num_days()
+fn day(time: DateTime, at: u32) -> i64 {
+    let start = time.saturating_sub(SignedDuration::from_mins(at.into()));
+    date(1970, 1, 1)
+        .until(start.date())
+        .map_or(0, |span| i64::from(span.get_days()))
 }
 
-fn local(seconds: u64) -> NaiveDateTime {
+fn local(seconds: u64) -> DateTime {
     let seconds = i64::try_from(seconds).unwrap_or_default();
-    DateTime::from_timestamp(seconds, 0)
+    Timestamp::from_second(seconds)
         .unwrap_or_default()
-        .with_timezone(&Local)
-        .naive_local()
+        .to_zoned_datetime(TimeZone::system())
+        .datetime()
 }
 
 fn is_due(rotation: &Rotation, changed_at: u64, time: u64) -> bool {
@@ -205,7 +206,7 @@ mod tests {
 
     #[test]
     fn days_start_at_the_chosen_time() {
-        let at = |text: &str| text.parse::<NaiveDateTime>().unwrap();
+        let at = |text: &str| text.parse::<DateTime>().unwrap();
         let midnight = |text| day(at(text), 0);
         assert_eq!(
             midnight("2026-01-02T00:00:00") - midnight("2026-01-01T23:59:00"),
