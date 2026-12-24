@@ -80,7 +80,7 @@ Docs: [Usage](docs/USAGE.md) · [Configuration](docs/CONFIGURATION.md) · [Sourc
 - Sources enabled one by one, seven of them work without an API key
 - 15 built-in themes with 12 sub-themes each, plus your own themes and keywords
 - Screen resolutions detected and ticked automatically (desktop)
-- Sizes: 15 presets across 16/9, 16/10, 21/9, 32/9 and 3/2, or a custom size, with an option to keep only originals of the exact size (no crop or resize)
+- Sizes: 15 presets across 16/9, 16/10, 21/9, 32/9 and 3/2, or a custom size. Only pictures of exactly a selected size are downloaded, saved untouched as JPEG, PNG or JPEG XL
 - Adjustable request limits per source
 - Images already downloaded are skipped
 - Set downloaded images as wallpaper, one per screen (Windows, macOS, KDE, GNOME)

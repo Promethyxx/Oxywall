@@ -211,22 +211,23 @@ fn folder_name(query: &str) -> String {
     }
 }
 
-fn fit_to_size(bytes: &[u8], width: u32, height: u32, lang: &Lang) -> Result<Vec<u8>> {
-    let decoded = image::load_from_memory(bytes)?;
-    if decoded.width() < width || decoded.height() < height {
-        anyhow::bail!(fill(lang.too_small, &[&decoded.width(), &decoded.height()]));
+const JXL_SIGNATURES: [&[u8]; 2] = [&[0xFF, 0x0A], b"\0\0\0\x0cJXL \r\n\x87\n"];
+
+/// The extension and the size of the picture held in `bytes`.
+fn inspect(bytes: &[u8], announced: (u32, u32)) -> Result<(&'static str, (u32, u32))> {
+    // JPEG XL cannot be decoded here, so the size given by the source is trusted.
+    if JXL_SIGNATURES.iter().any(|s| bytes.starts_with(s)) {
+        return Ok(("jxl", announced));
     }
-    if (decoded.width(), decoded.height()) == (width, height)
-        && image::guess_format(bytes)? == image::ImageFormat::Jpeg
-    {
-        return Ok(bytes.to_vec());
-    }
-    let resized = decoded
-        .resize_to_fill(width, height, image::imageops::FilterType::Lanczos3)
-        .to_rgb8();
-    let mut out = Vec::new();
-    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 95).encode_image(&resized)?;
-    Ok(out)
+    let extension = match image::guess_format(bytes)? {
+        image::ImageFormat::Jpeg => "jpg",
+        image::ImageFormat::Png => "png",
+        other => anyhow::bail!("unsupported format: {:?}", other),
+    };
+    let size = image::ImageReader::new(std::io::Cursor::new(bytes))
+        .with_guessed_format()?
+        .into_dimensions()?;
+    Ok((extension, size))
 }
 
 async fn download_image(
@@ -242,23 +243,12 @@ async fn download_image(
         anyhow::bail!("HTTP {}", resp.status());
     }
     let bytes = resp.bytes().await.map_err(reqwest::Error::without_url)?;
-    let (width, height) = if img.width == 0 {
-        let (w, h) = image::ImageReader::new(std::io::Cursor::new(&bytes))
-            .with_guessed_format()?
-            .into_dimensions()?;
-        filter
-            .pick(w, h)
-            .ok_or_else(|| anyhow::anyhow!(fill(lang.too_small, &[&w, &h])))?
-    } else {
-        (img.width, img.height)
-    };
-    let path = folder.join(format!("{}_{}x{}.jpg", img.id, width, height));
-    if img.resize_locally {
-        let fitted = fit_to_size(&bytes, width, height, lang)?;
-        tokio::fs::write(path, fitted).await?;
-    } else {
-        tokio::fs::write(path, &bytes).await?;
-    }
+    let (extension, (w, h)) = inspect(&bytes, (img.width, img.height))?;
+    let (width, height) = filter
+        .pick(w, h)
+        .ok_or_else(|| anyhow::anyhow!(fill(lang.wrong_size, &[&w, &h])))?;
+    let path = folder.join(format!("{}_{}x{}.{}", img.id, width, height, extension));
+    tokio::fs::write(path, &bytes).await?;
     Ok((width, height))
 }
 
@@ -532,43 +522,16 @@ mod tests {
     }
 
     #[test]
-    fn fit_to_size_rejects_images_that_are_too_small() -> Result<()> {
-        let bytes = encode(100, 100, image::ImageFormat::Jpeg)?;
-        let lang = Language::En.text();
-        assert!(fit_to_size(&bytes, 200, 100, lang).is_err());
-        assert!(fit_to_size(&bytes, 100, 200, lang).is_err());
+    fn inspect_follows_the_content() -> Result<()> {
+        let jpeg = encode(16, 8, image::ImageFormat::Jpeg)?;
+        assert_eq!(inspect(&jpeg, (0, 0))?, ("jpg", (16, 8)));
+        let png = encode(8, 16, image::ImageFormat::Png)?;
+        assert_eq!(inspect(&png, (1, 1))?, ("png", (8, 16)));
+        for signature in JXL_SIGNATURES {
+            assert_eq!(inspect(signature, (64, 36))?, ("jxl", (64, 36)));
+        }
+        assert!(inspect(b"not an image", (0, 0)).is_err());
         Ok(())
-    }
-
-    #[test]
-    fn fit_to_size_keeps_exact_jpegs_untouched() -> Result<()> {
-        let bytes = encode(64, 36, image::ImageFormat::Jpeg)?;
-        let fitted = fit_to_size(&bytes, 64, 36, Language::En.text())?;
-        assert_eq!(fitted, bytes);
-        Ok(())
-    }
-
-    #[test]
-    fn fit_to_size_crops_to_the_exact_size() -> Result<()> {
-        let bytes = encode(128, 128, image::ImageFormat::Jpeg)?;
-        let fitted = fit_to_size(&bytes, 64, 36, Language::En.text())?;
-        let decoded = image::load_from_memory(&fitted)?;
-        assert_eq!((decoded.width(), decoded.height()), (64, 36));
-        assert_eq!(image::guess_format(&fitted)?, image::ImageFormat::Jpeg);
-        Ok(())
-    }
-
-    #[test]
-    fn fit_to_size_reencodes_png_as_jpeg_even_at_the_right_size() -> Result<()> {
-        let bytes = encode(64, 36, image::ImageFormat::Png)?;
-        let fitted = fit_to_size(&bytes, 64, 36, Language::En.text())?;
-        assert_eq!(image::guess_format(&fitted)?, image::ImageFormat::Jpeg);
-        Ok(())
-    }
-
-    #[test]
-    fn fit_to_size_rejects_garbage() {
-        assert!(fit_to_size(b"not an image", 10, 10, Language::En.text()).is_err());
     }
 
     fn serve(status: &'static str, body: Vec<u8>) -> std::io::Result<String> {
@@ -591,20 +554,19 @@ mod tests {
         Ok(url)
     }
 
-    fn picture(url: String, resize_locally: bool) -> Image {
+    fn picture(url: String) -> Image {
         Image {
             id: "test_1".to_string(),
             url,
             width: 64,
             height: 36,
-            resize_locally,
         }
     }
 
     #[tokio::test]
-    async fn an_image_is_saved_as_received_or_resized() -> Result<()> {
+    async fn an_image_is_saved_as_received_when_its_size_is_selected() -> Result<()> {
         let dir = temp_dir("download_image");
-        let bytes = encode(128, 128, image::ImageFormat::Png)?;
+        let bytes = encode(64, 36, image::ImageFormat::Png)?;
         let url = serve("200 OK", bytes.clone())?;
         let client = http_client()?;
         let lang = Language::En.text();
@@ -617,40 +579,28 @@ mod tests {
 
         let filter = SizeFilter {
             targets: vec![(64, 36)],
-            exact_only: false,
         };
-        let saved = dir.join("test_1_64x36.jpg");
-        download_image(
-            &client,
-            &picture(url.clone(), false),
-            &dir,
-            &filter,
-            lang,
-            &retry,
-        )
-        .await?;
-        let raw = saved.clone();
-        assert_eq!(std::fs::read(&raw)?, bytes);
+        let saved = dir.join("test_1_64x36.png");
+        download_image(&client, &picture(url.clone()), &dir, &filter, lang, &retry).await?;
+        assert_eq!(std::fs::read(&saved)?, bytes);
+        std::fs::remove_file(&saved)?;
 
-        let unknown = Image {
-            width: 0,
-            height: 0,
-            ..picture(url, true)
+        let other = SizeFilter {
+            targets: vec![(32, 18)],
         };
-        let chosen = download_image(&client, &unknown, &dir, &filter, lang, &retry).await?;
-        assert_eq!(chosen, (64, 36));
-        let fitted = saved;
-        let size = image::load_from_memory(&std::fs::read(&fitted)?)?;
-        assert_eq!((size.width(), size.height()), (64, 36));
-
-        let gone = serve("404 Not Found", Vec::new())?;
-        std::fs::remove_file(&fitted)?;
         assert!(
-            download_image(&client, &picture(gone, false), &dir, &filter, lang, &retry)
+            download_image(&client, &picture(url), &dir, &other, lang, &retry)
                 .await
                 .is_err()
         );
-        assert!(!fitted.exists());
+
+        let gone = serve("404 Not Found", Vec::new())?;
+        assert!(
+            download_image(&client, &picture(gone), &dir, &filter, lang, &retry)
+                .await
+                .is_err()
+        );
+        assert!(!saved.exists());
         std::fs::remove_dir_all(dir).ok();
         Ok(())
     }
@@ -700,7 +650,6 @@ mod tests {
             keys: Vec::new(),
             filter: SizeFilter {
                 targets: vec![(64, 36)],
-                exact_only: false,
             },
             output_dir: dir.clone(),
             cancel: Arc::new(AtomicBool::new(cancel)),

@@ -17,7 +17,6 @@ The **Get** button stays disabled, with a hint next to it, until at least one su
 - **Output folder**: where wallpapers are written. On desktop you can type a path or use **Browse…**. On Android it is fixed to `Pictures/Oxywall`.
 - **Sizes**: tick any of the preset resolutions, grouped by aspect ratio (16/9, 16/10, 21/9, 32/9, 3/2), and/or a **Custom** size (width and height between 320 and 15360).
 - On desktop, the resolution of each screen is ticked the first time it is seen (on a new install it replaces the default sizes). A resolution without a preset appears on the 🖥 line. Untick one and it stays unticked.
-- **Only originals with this exact size (no crop or resize)**: keep only images that already have exactly one of the selected sizes.
 - **Set as wallpaper** (desktop) applies the images you pick: one per screen, starting over when you pick fewer images than screens. On Windows, macOS and KDE each screen can get its own image; GNOME shows the first one everywhere. Other Linux desktops and the Flatpak package are not supported.
 - **Get** starts the run, **Stop** cancels it after the current image. The log below shows each search, the number of results, and every saved file.
 
@@ -55,17 +54,18 @@ For each checked sub-theme, in order:
 
 1. Every enabled and usable source is searched, up to 3 pages each. Each page is one request counted against that source's limit. A source stops early when it has no more pages or when 50 matching images were found for the sub-theme.
 2. Results from all sources are merged. Images already listed in `downloaded.txt`, and duplicates within the run, are dropped.
-3. Each remaining image is downloaded to `<output folder>/<sub-theme>/<source>_<id>_<width>x<height>.jpg`, for example `wallhaven_abc123_1920x1080.jpg`. Characters that are not allowed in folder names (spaces and `< > : " / \ | ? *`, plus control characters) become `_`.
+3. Each remaining image is downloaded to `<output folder>/<sub-theme>/<source>_<id>_<width>x<height>.<extension>` (`jpg`, `png` or `jxl`, following the content), for example `wallhaven_abc123_1920x1080.jpg`. Characters that are not allowed in folder names (spaces and `< > : " / \ | ? *`, plus control characters) become `_`.
 4. Each saved image ID is appended to `downloaded.txt`, so it is never downloaded again, even if you delete the file.
 
 A short pause is added between pages and between downloads to stay polite with the services.
 
 ### How images are matched to your sizes
 
-- The selected sizes are tried from the largest to the smallest. An image is assigned the first size that fits entirely inside it (both width and height at least as large).
-- With the exact-size option, the image must match a selected size exactly.
+- An image is downloaded only when its width and height are exactly those of a selected size.
 - Orientation is requested from sources that support it when all selected sizes are landscape (width ≥ height) or all are portrait. With a mix of both, no orientation is requested.
-- Pexels and Unsplash crop to the target size on their side. For every other source, Oxywall downloads the image, crops it from the center to the target ratio, resizes it with Lanczos3 and saves a JPEG at quality 95. An image that is already a JPEG of exactly the target size is saved untouched. An image smaller than the target is skipped and reported in the log.
+- Images are saved as received: no crop, resize or conversion. A file whose real size is not selected is skipped and reported in the log.
+- A service may offer few pictures of a given size, so a search can return little or nothing.
+- JPEG XL files are not decoded by Oxywall: rotation reads their size from the file name, using them as a wallpaper depends on the system, and the Android live wallpaper ignores them.
 
 ### Limits, errors and stopping
 

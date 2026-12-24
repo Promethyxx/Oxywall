@@ -118,7 +118,7 @@ Sizes are selected in the Download tab. Presets by aspect ratio:
 | 32/9 | 3840×1080, 5120×1440, 7680×2160 |
 | 3/2 | 2160×1440, 3000×2000, 3840×2560 |
 
-The default selection is 1920×1080 and 3840×2160. **Custom** adds one more size, between 320 and 15360 pixels per side (3440×1440 by default). **Only originals with this exact size** disables cropping and resizing, see [USAGE.md](USAGE.md#how-images-are-matched-to-your-sizes).
+The default selection is 1920×1080 and 3840×2160. **Custom** adds one more size, between 320 and 15360 pixels per side (3440×1440 by default). Only pictures of exactly a selected size are downloaded, see [USAGE.md](USAGE.md#how-images-are-matched-to-your-sizes).
 
 ## Language
 
@@ -134,7 +134,6 @@ Written by the app, all fields are optional and fall back to defaults when missi
 | `env_path` | Path of the `.env` file to load at startup (desktop) |
 | `sizes.selected` | List of `[width, height]` pairs |
 | `sizes.custom`, `sizes.custom_width`, `sizes.custom_height` | Custom size switch and dimensions |
-| `sizes.exact_only` | Exact-size option |
 | `language`, `lang_auto` | Language and automatic detection |
 | `limits` | Request limit per source ID |
 | `sources` | Enabled state per source ID |

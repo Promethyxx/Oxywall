@@ -22,7 +22,6 @@ pub(crate) struct Sizes {
     pub(crate) custom: bool,
     pub(crate) custom_width: u32,
     pub(crate) custom_height: u32,
-    pub(crate) exact_only: bool,
     /// Screen sizes already seen, so that unticking one is remembered.
     pub(crate) screens: Vec<(u32, u32)>,
     #[serde(skip_serializing)]
@@ -40,7 +39,6 @@ impl Default for Sizes {
             custom: false,
             custom_width: 3440,
             custom_height: 1440,
-            exact_only: false,
             screens: Vec::new(),
             full_hd: None,
             qhd: None,
@@ -127,7 +125,6 @@ impl Sizes {
 #[derive(Clone)]
 pub(crate) struct SizeFilter {
     pub(crate) targets: Vec<(u32, u32)>,
-    pub(crate) exact_only: bool,
 }
 
 impl SizeFilter {
@@ -139,13 +136,10 @@ impl SizeFilter {
     }
 
     pub(crate) fn pick(&self, width: u32, height: u32) -> Option<(u32, u32)> {
-        self.targets.iter().copied().find(|&(w, h)| {
-            if self.exact_only {
-                width == w && height == h
-            } else {
-                width >= w && height >= h
-            }
-        })
+        self.targets
+            .iter()
+            .copied()
+            .find(|&size| size == (width, height))
     }
 
     pub(crate) fn orientation(&self) -> Option<&'static str> {
@@ -452,62 +446,35 @@ mod tests {
         Ok(())
     }
 
-    fn filter(targets: &[(u32, u32)], exact_only: bool) -> SizeFilter {
+    fn filter(targets: &[(u32, u32)]) -> SizeFilter {
         SizeFilter {
             targets: targets.to_vec(),
-            exact_only,
         }
     }
 
     #[test]
-    fn pick_returns_the_largest_target_that_fits() {
-        let filter = filter(&[(3840, 2160), (1920, 1080)], false);
-        assert_eq!(filter.pick(4000, 3000), Some((3840, 2160)));
-        assert_eq!(filter.pick(2560, 1440), Some((1920, 1080)));
+    fn pick_needs_an_exact_match() {
+        let filter = filter(&[(3840, 2160), (1920, 1080)]);
         assert_eq!(filter.pick(1920, 1080), Some((1920, 1080)));
-        assert_eq!(filter.pick(1920, 1000), None);
-    }
-
-    #[test]
-    fn pick_requires_both_dimensions() {
-        let filter = filter(&[(1920, 1080)], false);
-        assert_eq!(filter.pick(1920, 1079), None);
-        assert_eq!(filter.pick(1919, 1080), None);
-    }
-
-    #[test]
-    fn pick_with_exact_only_needs_an_exact_match() {
-        let filter = filter(&[(3840, 2160), (1920, 1080)], true);
-        assert_eq!(filter.pick(1920, 1080), Some((1920, 1080)));
+        assert_eq!(filter.pick(3840, 2160), Some((3840, 2160)));
         assert_eq!(filter.pick(2560, 1440), None);
+        assert_eq!(filter.pick(1920, 1081), None);
     }
 
     #[test]
     fn smallest_picks_the_lowest_pixel_count() {
         assert_eq!(
-            filter(&[(3840, 2160), (1920, 1080), (2560, 1080)], false).smallest(),
+            filter(&[(3840, 2160), (1920, 1080), (2560, 1080)]).smallest(),
             Some((1920, 1080))
         );
-        assert_eq!(filter(&[], false).smallest(), None);
+        assert_eq!(filter(&[]).smallest(), None);
     }
 
     #[test]
     fn orientation_follows_the_targets() {
-        assert_eq!(
-            filter(&[(1920, 1080)], false).orientation(),
-            Some("landscape")
-        );
-        assert_eq!(
-            filter(&[(1080, 1920)], false).orientation(),
-            Some("portrait")
-        );
-        assert_eq!(
-            filter(&[(1080, 1080)], false).orientation(),
-            Some("landscape")
-        );
-        assert_eq!(
-            filter(&[(1920, 1080), (1080, 1920)], false).orientation(),
-            None
-        );
+        assert_eq!(filter(&[(1920, 1080)]).orientation(), Some("landscape"));
+        assert_eq!(filter(&[(1080, 1920)]).orientation(), Some("portrait"));
+        assert_eq!(filter(&[(1080, 1080)]).orientation(), Some("landscape"));
+        assert_eq!(filter(&[(1920, 1080), (1080, 1920)]).orientation(), None);
     }
 }

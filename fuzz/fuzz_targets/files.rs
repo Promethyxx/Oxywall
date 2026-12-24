@@ -22,7 +22,6 @@ fuzz_target!(|text: &str| {
         let sizes = app.sizes.migrated();
         let filter = config::SizeFilter {
             targets: sizes.targets(),
-            exact_only: sizes.exact_only,
         };
         for source in sources::Source::ALL {
             let _ = source.request(&CLIENT, "query", 1, "key", &filter);

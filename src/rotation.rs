@@ -21,10 +21,25 @@ struct State {
 
 fn is_picture(path: &Path) -> bool {
     path.extension().is_some_and(|e| {
-        ["jpg", "jpeg", "png"]
+        ["jpg", "jpeg", "png", "jxl"]
             .iter()
             .any(|wanted| e.eq_ignore_ascii_case(wanted))
     })
+}
+
+/// JPEG XL cannot be decoded here, so its size comes from a `_1920x1080` file name.
+fn size_of_picture(path: &Path) -> Option<(u32, u32)> {
+    if !path
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("jxl"))
+    {
+        return image::image_dimensions(path).ok();
+    }
+    let named = path.file_stem().and_then(|stem| {
+        let (width, height) = stem.to_str()?.rsplit('_').next()?.split_once('x')?;
+        Some((width.parse().ok()?, height.parse().ok()?))
+    });
+    Some(named.unwrap_or((1, 1)))
 }
 
 fn collect(folder: &Path, depth: u32, found: &mut Vec<PathBuf>) {
@@ -140,7 +155,7 @@ pub fn rotate(rotation: &Rotation, downloads: &Path, now: bool) -> Result<()> {
     let mut pictures = Vec::new();
     collect(&folder, 0, &mut pictures);
     if pictures.is_empty() {
-        bail!("no JPEG or PNG image in {}", folder.display());
+        bail!("no JPEG, PNG or JPEG XL image in {}", folder.display());
     }
     let random = RandomState::new();
     pictures.sort_by_cached_key(|p| random.hash_one(p));
@@ -149,9 +164,7 @@ pub fn rotate(rotation: &Rotation, downloads: &Path, now: bool) -> Result<()> {
     if screens.is_empty() {
         screens.push((1920, 1080));
     }
-    let chosen = choose(&pictures, &screens, &mut state.shown, |p| {
-        image::image_dimensions(p).ok()
-    });
+    let chosen = choose(&pictures, &screens, &mut state.shown, size_of_picture);
     wallpaper::set(&chosen)?;
     state.changed_at = time;
     write_json("rotation.json", &state)
@@ -221,6 +234,13 @@ mod tests {
             morning("2026-01-02T08:00:00") - morning("2026-01-01T08:00:00"),
             1
         );
+    }
+
+    #[test]
+    fn jpeg_xl_size_is_read_from_the_name() {
+        let size = |name: &str| size_of_picture(Path::new(name));
+        assert_eq!(size("nasa_1_1920x1080.jxl"), Some((1920, 1080)));
+        assert_eq!(size("holidays.JXL"), Some((1, 1)));
     }
 
     #[test]

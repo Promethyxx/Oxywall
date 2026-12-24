@@ -499,7 +499,6 @@ mod tests {
                 lang.tab_config,
                 lang.need_source,
                 lang.need_sub,
-                lang.exact_only,
                 lang.themes_invalid,
                 lang.limit_reached,
                 lang.all_limited,

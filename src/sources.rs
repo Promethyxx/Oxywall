@@ -8,7 +8,6 @@ pub struct Image {
     pub url: String,
     pub width: u32,
     pub height: u32,
-    pub resize_locally: bool,
 }
 
 #[derive(Debug)]
@@ -65,13 +64,13 @@ fn flex_id<'de, D: Deserializer<'de>>(d: D) -> Result<String, D::Error> {
     })
 }
 
-fn is_jpeg_or_png(url: &str) -> bool {
+fn is_picture_url(url: &str) -> bool {
     let path = url
         .split(['?', '#'])
         .next()
         .unwrap_or_default()
         .to_ascii_lowercase();
-    [".jpg", ".jpeg", ".png"]
+    [".jpg", ".jpeg", ".png", ".jxl"]
         .iter()
         .any(|ext| path.ends_with(ext))
 }
@@ -394,7 +393,7 @@ const WIKIMEDIA_PAGE: u32 = 50;
 const WIKIMEDIA_MAX_BYTES: u64 = 60_000_000;
 const CLEVELAND_PAGE: u32 = 100;
 const ALPHACODERS_PAGE: usize = 30;
-const BING_SIZE: (u32, u32) = (3840, 2160);
+const BING_SIZES: [((u32, u32), &str); 2] = [((3840, 2160), "UHD"), ((1920, 1080), "1920x1080")];
 
 fn utc_date(seconds: u64) -> String {
     let days = seconds / 86_400 + 719_468;
@@ -607,16 +606,12 @@ impl Source {
                     ("purity", "100".into()),
                     ("sorting", "relevance".into()),
                 ]);
-                if filter.exact_only {
-                    let list: Vec<String> = filter
-                        .targets
-                        .iter()
-                        .map(|(w, h)| format!("{}x{}", w, h))
-                        .collect();
-                    params.push(("resolutions", list.join(",")));
-                } else if let Some((w, h)) = filter.smallest() {
-                    params.push(("atleast", format!("{}x{}", w, h)));
-                }
+                let list: Vec<String> = filter
+                    .targets
+                    .iter()
+                    .map(|(w, h)| format!("{}x{}", w, h))
+                    .collect();
+                params.push(("resolutions", list.join(",")));
                 if !key.is_empty() {
                     params.push(("apikey", key.into()));
                 }
@@ -671,7 +666,9 @@ impl Source {
             }
             Source::Wikimedia => {
                 let mut search = format!("{} filetype:bitmap", query);
-                if let Some((w, h)) = filter.smallest() {
+                if let [(w, h)] = filter.targets[..] {
+                    search.push_str(&format!(" filew:{} fileh:{}", w, h));
+                } else if let Some((w, h)) = filter.smallest() {
                     search.push_str(&format!(
                         " filew:>{} fileh:>{}",
                         w.saturating_sub(1),
@@ -760,16 +757,12 @@ impl Source {
         filter: &SizeFilter,
         page: u32,
     ) -> Result<(Vec<Image>, usize, bool)> {
-        let image =
-            |prefix: &str, id: &str, url: String, (width, height): (u32, u32), resize_locally| {
-                Image {
-                    id: format!("{}_{}", prefix, id),
-                    url,
-                    width,
-                    height,
-                    resize_locally,
-                }
-            };
+        let image = |prefix: &str, id: &str, url: String, (width, height): (u32, u32)| Image {
+            id: format!("{}_{}", prefix, id),
+            url,
+            width,
+            height,
+        };
         match self {
             Source::Pexels => {
                 let data: PexelsSearch = serde_json::from_slice(body)?;
@@ -779,16 +772,8 @@ impl Source {
                     .photos
                     .into_iter()
                     .filter_map(|p| {
-                        let (w, h) = filter.pick(p.width, p.height)?;
-                        let url = if (w, h) == (p.width, p.height) {
-                            p.src.original
-                        } else {
-                            format!(
-                                "{}?auto=compress&cs=tinysrgb&fm=jpg&fit=crop&w={}&h={}",
-                                p.src.original, w, h
-                            )
-                        };
-                        Some(image("pexels", &p.id.to_string(), url, (w, h), false))
+                        let size = filter.pick(p.width, p.height)?;
+                        Some(image("pexels", &p.id.to_string(), p.src.original, size))
                     })
                     .collect();
                 Ok((images, scanned, more))
@@ -800,9 +785,8 @@ impl Source {
                     .results
                     .into_iter()
                     .filter_map(|p| {
-                        let (w, h) = filter.pick(p.width, p.height)?;
-                        let url = format!("{}&w={}&h={}&fit=crop&fm=jpg&q=100", p.urls.raw, w, h);
-                        Some(image("unsplash", &p.id, url, (w, h), false))
+                        let size = filter.pick(p.width, p.height)?;
+                        Some(image("unsplash", &p.id, p.urls.raw, size))
                     })
                     .collect();
                 Ok((images, scanned, scanned > 0))
@@ -816,13 +800,7 @@ impl Source {
                     .filter_map(|p| {
                         let (url, avail_w, avail_h) = p.best_source()?;
                         let size = filter.pick(avail_w, avail_h)?;
-                        Some(image(
-                            "pixabay",
-                            &p.id.to_string(),
-                            url.to_string(),
-                            size,
-                            true,
-                        ))
+                        Some(image("pixabay", &p.id.to_string(), url.to_string(), size))
                     })
                     .collect();
                 Ok((images, scanned, scanned == 200))
@@ -834,10 +812,10 @@ impl Source {
                 let images = data
                     .data
                     .into_iter()
-                    .filter(|p| is_jpeg_or_png(&p.path))
+                    .filter(|p| is_picture_url(&p.path))
                     .filter_map(|p| {
                         let size = filter.pick(p.dimension_x, p.dimension_y)?;
-                        Some(image("wallhaven", &p.id, p.path, size, true))
+                        Some(image("wallhaven", &p.id, p.path, size))
                     })
                     .collect();
                 Ok((images, scanned, more))
@@ -854,9 +832,9 @@ impl Source {
                     .contents
                     .into_iter()
                     .filter_map(|p| {
-                        let url = p.src.filter(|u| is_jpeg_or_png(u))?;
+                        let url = p.src.filter(|u| is_picture_url(u))?;
                         let size = filter.pick(p.width, p.height)?;
-                        Some(image("alphacoders", &p.content_id, url, size, true))
+                        Some(image("alphacoders", &p.content_id, url, size))
                     })
                     .collect();
                 Ok((images, scanned, scanned >= ALPHACODERS_PAGE))
@@ -876,9 +854,9 @@ impl Source {
                     .iter()
                     .filter_map(|p| {
                         p.variants().into_iter().find_map(|(url, w, h)| {
-                            let url = url.filter(|u| is_jpeg_or_png(u))?;
+                            let url = url.filter(|u| is_picture_url(u))?;
                             let size = filter.pick(w?, h?)?;
-                            Some(image("flickr", &p.id, url.clone(), size, true))
+                            Some(image("flickr", &p.id, url.clone(), size))
                         })
                     })
                     .collect();
@@ -891,10 +869,10 @@ impl Source {
                 let images = data
                     .results
                     .into_iter()
-                    .filter(|p| is_jpeg_or_png(&p.url))
+                    .filter(|p| is_picture_url(&p.url))
                     .filter_map(|p| {
                         let size = filter.pick(p.width?, p.height?)?;
-                        Some(image("openverse", &p.id, p.url, size, true))
+                        Some(image("openverse", &p.id, p.url, size))
                     })
                     .collect();
                 Ok((images, scanned, more))
@@ -908,19 +886,13 @@ impl Source {
                     .into_iter()
                     .filter_map(|p| {
                         let info = p.imageinfo.into_iter().next()?;
-                        if !matches!(info.mime.as_str(), "image/jpeg" | "image/png")
+                        if !matches!(info.mime.as_str(), "image/jpeg" | "image/png" | "image/jxl")
                             || info.size > WIKIMEDIA_MAX_BYTES
                         {
                             return None;
                         }
                         let size = filter.pick(info.width, info.height)?;
-                        Some(image(
-                            self.id(),
-                            &p.pageid.to_string(),
-                            info.url,
-                            size,
-                            true,
-                        ))
+                        Some(image(self.id(), &p.pageid.to_string(), info.url, size))
                     })
                     .collect();
                 Ok((images, scanned, more))
@@ -936,11 +908,11 @@ impl Source {
                     .filter_map(|item| {
                         let id = item.data.into_iter().next()?.nasa_id;
                         let link = item.links.into_iter().find(|l| l.rel == "canonical")?;
-                        if !is_jpeg_or_png(&link.href) {
+                        if !is_picture_url(&link.href) {
                             return None;
                         }
                         let size = filter.pick(link.width?, link.height?)?;
-                        Some(image("nasa", &id, link.href, size, true))
+                        Some(image("nasa", &id, link.href, size))
                     })
                     .collect();
                 Ok((images, scanned, more))
@@ -953,17 +925,11 @@ impl Source {
                     .into_iter()
                     .filter_map(|art| {
                         let print = art.images?.print?;
-                        if !is_jpeg_or_png(&print.url) {
+                        if !is_picture_url(&print.url) {
                             return None;
                         }
                         let size = filter.pick(print.width, print.height)?;
-                        Some(image(
-                            "cleveland",
-                            &art.id.to_string(),
-                            print.url,
-                            size,
-                            true,
-                        ))
+                        Some(image("cleveland", &art.id.to_string(), print.url, size))
                     })
                     .collect();
                 Ok((images, scanned, scanned as u32 >= CLEVELAND_PAGE))
@@ -975,9 +941,11 @@ impl Source {
                     .images
                     .into_iter()
                     .filter_map(|p| {
-                        let size = filter.pick(BING_SIZE.0, BING_SIZE.1)?;
-                        let url = format!("https://www.bing.com{}_UHD.jpg", p.urlbase);
-                        Some(image("bing", &p.startdate, url, size, true))
+                        let (size, suffix) = BING_SIZES
+                            .iter()
+                            .find_map(|&((w, h), suffix)| Some((filter.pick(w, h)?, suffix)))?;
+                        let url = format!("https://www.bing.com{}_{}.jpg", p.urlbase, suffix);
+                        Some(image("bing", &p.startdate, url, size))
                     })
                     .collect();
                 Ok((images, scanned, false))
@@ -988,8 +956,8 @@ impl Source {
                 let images = data
                     .hdurl
                     .or(data.url)
-                    .filter(|u| data.media_type == "image" && is_jpeg_or_png(u))
-                    .map(|url| image("apod", &data.date, url, (0, 0), true))
+                    .filter(|u| data.media_type == "image" && is_picture_url(u))
+                    .map(|url| image("apod", &data.date, url, (0, 0)))
                     .into_iter()
                     .collect();
                 Ok((images, 1, false))
@@ -1005,13 +973,12 @@ mod tests {
     fn filter() -> SizeFilter {
         SizeFilter {
             targets: vec![(1920, 1080)],
-            exact_only: false,
         }
     }
 
     #[test]
     fn wallhaven() {
-        let body = br#"{"data":[{"id":"abc","path":"https://w.wallhaven.cc/full/ab/wallhaven-abc.jpg","dimension_x":3840,"dimension_y":2160},{"id":"small","path":"https://x/y.png","dimension_x":800,"dimension_y":600}],"meta":{"current_page":1,"last_page":4}}"#;
+        let body = br#"{"data":[{"id":"abc","path":"https://w.wallhaven.cc/full/ab/wallhaven-abc.jpg","dimension_x":1920,"dimension_y":1080},{"id":"small","path":"https://x/y.png","dimension_x":800,"dimension_y":600}],"meta":{"current_page":1,"last_page":4}}"#;
         let (images, scanned, more) = Source::Wallhaven.parse(body, &filter(), 1).unwrap();
         assert_eq!((images.len(), scanned, more), (1, 2, true));
         assert_eq!(images[0].id, "wallhaven_abc");
@@ -1020,7 +987,7 @@ mod tests {
 
     #[test]
     fn alphacoders() {
-        let ok = br#"{"success":true,"page":1,"contents":[{"content_id":12345,"width":"2560","height":1440,"src":"https://images.alphacoders.com/1/12345.jpg"}],"tag":{}}"#;
+        let ok = br#"{"success":true,"page":1,"contents":[{"content_id":12345,"width":"1920","height":1080,"src":"https://images.alphacoders.com/1/12345.jpg"}],"tag":{}}"#;
         let (images, _, more) = Source::AlphaCoders.parse(ok, &filter(), 1).unwrap();
         assert_eq!(images[0].id, "alphacoders_12345");
         assert!(!more);
@@ -1031,7 +998,7 @@ mod tests {
 
     #[test]
     fn flickr() {
-        let body = br#"{"photos":{"page":1,"pages":"3","perpage":100,"total":250,"photo":[{"id":"42","url_k":"https://live.staticflickr.com/1/42_k.jpg","width_k":2048,"height_k":"1365","url_h":"https://live.staticflickr.com/1/42_h.jpg","width_h":1600,"height_h":1067},{"id":"43","url_h":"https://x/43.jpg","width_h":1600,"height_h":1067}]},"stat":"ok"}"#;
+        let body = br#"{"photos":{"page":1,"pages":"3","perpage":100,"total":250,"photo":[{"id":"42","url_k":"https://live.staticflickr.com/1/42_k.jpg","width_k":1920,"height_k":"1080","url_h":"https://live.staticflickr.com/1/42_h.jpg","width_h":1600,"height_h":1067},{"id":"43","url_h":"https://x/43.jpg","width_h":1600,"height_h":1067}]},"stat":"ok"}"#;
         let (images, scanned, more) = Source::Flickr.parse(body, &filter(), 1).unwrap();
         assert_eq!((images.len(), scanned, more), (1, 2, true));
         assert!(images[0].url.ends_with("42_k.jpg"));
@@ -1044,7 +1011,7 @@ mod tests {
 
     #[test]
     fn openverse() {
-        let body = br#"{"result_count":240,"page_count":12,"page_size":20,"page":1,"results":[{"id":"9f","url":"https://live.staticflickr.com/a.jpg","width":4000,"height":3000},{"id":"no","url":"https://x/b.jpg","width":null,"height":null}]}"#;
+        let body = br#"{"result_count":240,"page_count":12,"page_size":20,"page":1,"results":[{"id":"9f","url":"https://live.staticflickr.com/a.jpg","width":1920,"height":1080},{"id":"no","url":"https://x/b.jpg","width":null,"height":null}]}"#;
         let (images, scanned, more) = Source::Openverse.parse(body, &filter(), 1).unwrap();
         assert_eq!((images.len(), scanned, more), (1, 2, true));
         let (_, _, more) = Source::Openverse.parse(body, &filter(), 12).unwrap();
@@ -1053,7 +1020,7 @@ mod tests {
 
     #[test]
     fn wikimedia() {
-        let body = br#"{"batchcomplete":true,"continue":{"gsroffset":50,"continue":"gsroffset||"},"query":{"pages":[{"pageid":7,"ns":6,"title":"File:A.jpg","index":1,"imageinfo":[{"size":5000000,"width":6000,"height":4000,"url":"https://upload.wikimedia.org/a.jpg","mime":"image/jpeg"}]},{"pageid":8,"ns":6,"title":"File:B.tif","index":2,"imageinfo":[{"size":5000,"width":6000,"height":4000,"url":"https://upload.wikimedia.org/b.tif","mime":"image/tiff"}]}]}}"#;
+        let body = br#"{"batchcomplete":true,"continue":{"gsroffset":50,"continue":"gsroffset||"},"query":{"pages":[{"pageid":7,"ns":6,"title":"File:A.jpg","index":1,"imageinfo":[{"size":5000000,"width":1920,"height":1080,"url":"https://upload.wikimedia.org/a.jpg","mime":"image/jpeg"}]},{"pageid":8,"ns":6,"title":"File:B.tif","index":2,"imageinfo":[{"size":5000,"width":6000,"height":4000,"url":"https://upload.wikimedia.org/b.tif","mime":"image/tiff"}]}]}}"#;
         let (images, scanned, more) = Source::Wikimedia.parse(body, &filter(), 1).unwrap();
         assert_eq!((images.len(), scanned, more), (1, 2, true));
         let empty = br#"{"batchcomplete":true}"#;
@@ -1062,7 +1029,7 @@ mod tests {
 
     #[test]
     fn nasa() {
-        let body = br#"{"collection":{"items":[{"href":"https://images-assets.nasa.gov/image/PIA14417/collection.json","data":[{"nasa_id":"PIA14417"}],"links":[{"href":"https://images-assets.nasa.gov/image/PIA14417/PIA14417~thumb.jpg","rel":"preview","render":"image","width":640,"height":320},{"href":"https://images-assets.nasa.gov/image/PIA14417/PIA14417~orig.jpg","rel":"canonical","render":"image","width":2800,"height":1400}]}],"links":[{"rel":"next","prompt":"Next","href":"http://images-api.nasa.gov/search?page=2"}],"metadata":{"total_hits":316}}}"#;
+        let body = br#"{"collection":{"items":[{"href":"https://images-assets.nasa.gov/image/PIA14417/collection.json","data":[{"nasa_id":"PIA14417"}],"links":[{"href":"https://images-assets.nasa.gov/image/PIA14417/PIA14417~thumb.jpg","rel":"preview","render":"image","width":640,"height":320},{"href":"https://images-assets.nasa.gov/image/PIA14417/PIA14417~orig.jpg","rel":"canonical","render":"image","width":1920,"height":1080}]}],"links":[{"rel":"next","prompt":"Next","href":"http://images-api.nasa.gov/search?page=2"}],"metadata":{"total_hits":316}}}"#;
         let (images, scanned, more) = Source::Nasa.parse(body, &filter(), 1).unwrap();
         assert_eq!((images.len(), scanned, more), (1, 1, true));
         assert!(images[0].url.ends_with("~orig.jpg"));
@@ -1070,7 +1037,7 @@ mod tests {
 
     #[test]
     fn cleveland() {
-        let body = br#"{"info":{"total":546},"data":[{"id":93014,"images":{"web":{"url":"https://c/w.jpg","width":"1263","height":"775"},"print":{"url":"https://openaccess-cdn.clevelandart.org/1917.1335/1917.1335_print.jpg","width":"3400","height":"2086"}}},{"id":1,"images":null}]}"#;
+        let body = br#"{"info":{"total":546},"data":[{"id":93014,"images":{"web":{"url":"https://c/w.jpg","width":"1263","height":"775"},"print":{"url":"https://openaccess-cdn.clevelandart.org/1917.1335/1917.1335_print.jpg","width":"1920","height":"1080"}}},{"id":1,"images":null}]}"#;
         let (images, scanned, more) = Source::Cleveland.parse(body, &filter(), 1).unwrap();
         assert_eq!((images.len(), scanned, more), (1, 2, false));
         assert_eq!(images[0].id, "cleveland_93014");
@@ -1082,7 +1049,7 @@ mod tests {
         let (images, scanned, more) = Source::Bing.parse(body, &filter(), 1)?;
         assert_eq!((images.len(), scanned, more), (1, 1, false));
         assert!(images.iter().all(|i| i.id == "bing_20261223"
-            && i.url == "https://www.bing.com/th?id=OHR.X_EN-US1_UHD.jpg"));
+            && i.url == "https://www.bing.com/th?id=OHR.X_EN-US1_1920x1080.jpg"));
         Ok(())
     }
 
@@ -1103,7 +1070,7 @@ mod tests {
 
     #[test]
     fn picture_of_the_day_is_a_single_page() -> Result<()> {
-        let body = br#"{"continue":{"iistart":"x"},"query":{"pages":[{"pageid":9,"imageinfo":[{"size":5000,"width":6000,"height":4000,"url":"https://u/a.jpg","mime":"image/jpeg"}]}]}}"#;
+        let body = br#"{"continue":{"iistart":"x"},"query":{"pages":[{"pageid":9,"imageinfo":[{"size":5000,"width":1920,"height":1080,"url":"https://u/a.jpg","mime":"image/jpeg"}]}]}}"#;
         let (images, _, more) = Source::Potd.parse(body, &filter(), 1)?;
         assert!(images.iter().all(|i| i.id == "potd_9"));
         assert_eq!((images.len(), more), (1, false));
@@ -1135,7 +1102,7 @@ mod tests {
         assert!(w.contains("gsroffset=50") && !w.contains("page="), "{w}");
         assert!(!url(Source::Wallhaven, "").contains("apikey"));
         assert!(url(Source::Wallhaven, "k").contains("apikey=k"));
-        assert!(url(Source::Wallhaven, "").contains("atleast=1920x1080"));
+        assert!(url(Source::Wallhaven, "").contains("resolutions=1920x1080"));
     }
 
     #[test]
@@ -1145,39 +1112,42 @@ mod tests {
             {"id":2,"width":4000,"height":3000,"src":{"original":"https://a/2.jpg"}},
             {"id":3,"width":10,"height":10,"src":{"original":"https://a/3.jpg"}}]}"#;
         let (images, scanned, more) = Source::Pexels.parse(body, &filter(), 1)?;
-        assert_eq!((images.len(), scanned, more), (2, 3, true));
+        assert_eq!((images.len(), scanned, more), (1, 3, true));
         assert_eq!(
             images.first().map(|i| i.url.as_str()),
             Some("https://a/1.jpg")
         );
-        assert!(images.iter().any(|i| i.url.contains("fit=crop")));
         Ok(())
     }
 
     #[test]
     fn unsplash() -> Result<()> {
         let body = br#"{"results":[
-            {"id":"u","width":4000,"height":3000,"urls":{"raw":"https://a/u?x=1"}},
+            {"id":"u","width":1920,"height":1080,"urls":{"raw":"https://a/u?x=1"}},
             {"id":"v","width":10,"height":10,"urls":{"raw":"https://a/v?x=1"}}]}"#;
         let (images, scanned, more) = Source::Unsplash.parse(body, &filter(), 1)?;
         assert_eq!((images.len(), scanned, more), (1, 2, true));
-        assert!(images.iter().all(|i| i.id == "unsplash_u"));
+        assert!(
+            images
+                .iter()
+                .all(|i| i.id == "unsplash_u" && i.url == "https://a/u?x=1")
+        );
         Ok(())
     }
 
     #[test]
     fn pixabay() -> Result<()> {
         let body = br#"{"hits":[
-            {"id":1,"imageWidth":6000,"imageHeight":4000,"imageURL":"https://a/1.jpg"},
-            {"id":2,"imageWidth":6000,"imageHeight":4000,"fullHDURL":"https://a/2.jpg"},
-            {"id":3,"imageWidth":6000,"imageHeight":4000,"largeImageURL":"https://a/3.jpg"},
-            {"id":4,"imageWidth":6000,"imageHeight":4000}]}"#;
+            {"id":1,"imageWidth":1920,"imageHeight":1080,"imageURL":"https://a/1.jpg"},
+            {"id":2,"imageWidth":1920,"imageHeight":1080,"fullHDURL":"https://a/2.jpg"},
+            {"id":3,"imageWidth":1920,"imageHeight":1080,"largeImageURL":"https://a/3.jpg"},
+            {"id":4,"imageWidth":1920,"imageHeight":1080}]}"#;
         let (images, scanned, more) = Source::Pixabay.parse(body, &filter(), 1)?;
         assert_eq!((scanned, more), (4, false));
         assert!(
             images
                 .iter()
-                .any(|i| i.id == "pixabay_1" && i.resize_locally)
+                .any(|i| i.id == "pixabay_1" && i.url == "https://a/1.jpg")
         );
         assert!(!images.iter().any(|i| i.id == "pixabay_4"));
         Ok(())

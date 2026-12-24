@@ -57,7 +57,7 @@ impl OxywallApp {
                 DialogKind::Wallpaper => dialog
                     .set_title(lang.set_wallpaper)
                     .set_directory(output_dir)
-                    .add_filter("JPEG, PNG", &["jpg", "jpeg", "png"])
+                    .add_filter("JPEG, PNG, JPEG XL", &["jpg", "jpeg", "png", "jxl"])
                     .pick_files()
                     .unwrap_or_default(),
                 DialogKind::RotationFolder => dialog

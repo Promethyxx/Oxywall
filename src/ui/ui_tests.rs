@@ -47,9 +47,8 @@ fn sizes_are_ticked_and_remembered() {
     assert!(harness.state().sizes.selected.contains(&(2560, 1440)));
     assert!(load_config().sizes.selected.contains(&(2560, 1440)));
     click(&mut harness, Language::En.text().custom);
-    click(&mut harness, Language::En.text().exact_only);
     let saved = load_config().sizes;
-    assert!(saved.custom && saved.exact_only);
+    assert!(saved.custom);
 }
 
 #[test]

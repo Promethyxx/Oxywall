@@ -21,7 +21,6 @@ impl OxywallApp {
             keys: self.keys(),
             filter: SizeFilter {
                 targets: self.sizes.targets(),
-                exact_only: self.sizes.exact_only,
             },
             output_dir: PathBuf::from(&self.output_dir),
             cancel: self.cancel.clone(),
@@ -163,9 +162,6 @@ impl OxywallApp {
                         .changed();
                 });
             });
-            changed |= ui
-                .checkbox(&mut self.sizes.exact_only, lang.exact_only)
-                .changed();
             if changed {
                 self.persist_config();
             }
