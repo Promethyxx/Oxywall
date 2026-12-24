@@ -1,38 +1,33 @@
-## [1.8.0] - 2026-12-23
+## [2.0.0] - 2026-12-24
 
 ### 🚀 Features
 
-- *(android)* Set the wallpaper and rotate it with a live wallpaper
-## [1.7.0] - 2026-12-23
-
-### 🚀 Features
-
-- Rotate the wallpaper from any folder through the system scheduler
-## [1.6.0] - 2026-12-23
-
-### 🚀 Features
-
-- Detect screen resolutions and tick them
-## [1.5.0] - 2026-12-23
-
-### 🚀 Features
-
-- Set images as desktop wallpaper, one per screen
-## [1.4.0] - 2026-12-23
-
-### 🚀 Features
-
-- Add Bing daily, NASA APOD and Wikimedia picture of the day
-## [1.3.0] - 2026-12-23
+- [**breaking**] Download only pictures of a selected size and save them untouched
+## [1.8.0] - 2026-12-24
 
 ### 🚀 Features
 
 - Retry transient errors and show rate-limited sources
+- Add Bing daily, NASA APOD and Wikimedia picture of the day
+- Set images as desktop wallpaper, one per screen
+- Detect screen resolutions and tick them
+- Rotate the wallpaper from any folder through the system scheduler
+- *(android)* Set the wallpaper and rotate it with a live wallpaper
+
+### 🐛 Bug Fixes
+
+- *(deps)* Replace unmaintained chrono with jiff
+- *(sources)* Rename Wallpaper Abyss to Alpha Coders
 
 ### 📚 Documentation
 
 - Add roadmap link to README
 - *(roadmap)* Drop custom themes, already available
+- *(roadmap)* Drop filters, preview grid and smart crop
+
+### ⚙️ Miscellaneous Tasks
+
+- Update daily rotation
 ## [1.2.2] - 2026-12-21
 
 ### 🐛 Bug Fixes
