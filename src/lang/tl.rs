@@ -71,6 +71,7 @@ pub const TL: Lang = Lang {
     unit_minutes: "minuto",
     unit_hours: "oras",
     unit_days: "araw",
+    rotation_at: "sa oras na",
     rotation_folder: "Folder ng larawan (blangko: mga na-download)",
     rotation_now: "⏭ Palitan ngayon",
     rotation_on: "✅ Naiskedyul ang pagpapalit",

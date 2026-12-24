@@ -71,6 +71,7 @@ pub const ID: Lang = Lang {
     unit_minutes: "menit",
     unit_hours: "jam",
     unit_days: "hari",
+    rotation_at: "pukul",
     rotation_folder: "Folder gambar (kosong: wallpaper terunduh)",
     rotation_now: "⏭ Ganti sekarang",
     rotation_on: "✅ Pergantian dijadwalkan",

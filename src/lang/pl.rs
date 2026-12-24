@@ -71,6 +71,7 @@ pub const PL: Lang = Lang {
     unit_minutes: "minuty",
     unit_hours: "godziny",
     unit_days: "dni",
+    rotation_at: "o",
     rotation_folder: "Folder z obrazami (pusty: pobrane tapety)",
     rotation_now: "⏭ Zmień teraz",
     rotation_on: "✅ Rotacja zaplanowana",

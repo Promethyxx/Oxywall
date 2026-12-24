@@ -71,6 +71,7 @@ pub const JA: Lang = Lang {
     unit_minutes: "分",
     unit_hours: "時間",
     unit_days: "日",
+    rotation_at: "時刻",
     rotation_folder: "画像フォルダー（空欄: ダウンロードした壁紙）",
     rotation_now: "⏭ 今すぐ切り替え",
     rotation_on: "✅ 切り替えを予約しました",

@@ -71,6 +71,7 @@ pub const KO: Lang = Lang {
     unit_minutes: "분",
     unit_hours: "시간",
     unit_days: "일",
+    rotation_at: "시각",
     rotation_folder: "이미지 폴더 (비워 두면 다운로드한 배경화면)",
     rotation_now: "⏭ 지금 변경",
     rotation_on: "✅ 자동 변경을 예약했습니다",

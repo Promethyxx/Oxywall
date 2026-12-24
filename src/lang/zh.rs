@@ -71,6 +71,7 @@ pub const ZH: Lang = Lang {
     unit_minutes: "分钟",
     unit_hours: "小时",
     unit_days: "天",
+    rotation_at: "时间",
     rotation_folder: "图片文件夹（留空：已下载的壁纸）",
     rotation_now: "⏭ 立即更换",
     rotation_on: "✅ 已安排轮换",

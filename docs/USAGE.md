@@ -41,7 +41,7 @@ Language, `.env` file (desktop only), and the sources table: enable a source, en
 
 ## Wallpaper rotation
 
-In the **Config** tab (desktop), tick **Change every** and choose 1 to 59 minutes, 1 to 23 hours or 1 to 7 days. Pictures come from the download folder, or from any folder you choose, sub-folders included (4 levels). Each screen gets a picture close to its shape, and none comes back before the others have been shown. The pictures themselves are not modified.
+In the **Config** tab (desktop), tick **Change every** and choose 1 to 59 minutes, 1 to 23 hours or 1 to 7 days. With days, the change happens at a fixed time, midnight by default (or as soon as the computer or phone is available again). Pictures come from the download folder, or from any folder you choose, sub-folders included (4 levels). Each screen gets a picture close to its shape, and none comes back before the others have been shown. The pictures themselves are not modified.
 
 Rotation works with the app closed: Oxywall registers itself with Task Scheduler (Windows), a systemd user timer (Linux) or a LaunchAgent (macOS), which runs `Oxywall --rotate`. If you move the executable, untick and tick the box again. Untick it before deleting Oxywall.
 

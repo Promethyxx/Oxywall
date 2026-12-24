@@ -71,6 +71,7 @@ pub const HA: Lang = Lang {
     unit_minutes: "mintuna",
     unit_hours: "awanni",
     unit_days: "kwanaki",
+    rotation_at: "da ƙarfe",
     rotation_folder: "Babban fayil na hotuna (fanko: waɗanda aka sauke)",
     rotation_now: "⏭ Canza yanzu",
     rotation_on: "✅ An tsara canzawa",

@@ -71,6 +71,7 @@ pub const TR: Lang = Lang {
     unit_minutes: "dakika",
     unit_hours: "saat",
     unit_days: "gün",
+    rotation_at: "saat",
     rotation_folder: "Görsel klasörü (boş: indirilenler)",
     rotation_now: "⏭ Şimdi değiştir",
     rotation_on: "✅ Döngü zamanlandı",

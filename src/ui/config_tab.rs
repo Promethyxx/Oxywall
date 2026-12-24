@@ -102,6 +102,19 @@ impl OxywallApp {
                 }
             });
         rotation.every = rotation.every.clamp(1, rotation.unit.max());
+        if let Some(at) = rotation.time_of_day() {
+            ui.label(lang.rotation_at);
+            let (mut hour, mut minute) = (at / 60, at % 60);
+            for (value, max) in [(&mut hour, 23), (&mut minute, 59)] {
+                let field = ui.add(
+                    egui::DragValue::new(value)
+                        .range(0..=max)
+                        .custom_formatter(|v, _| format!("{v:02}")),
+                );
+                edited |= field.drag_stopped() || field.lost_focus();
+            }
+            rotation.at = hour * 60 + minute;
+        }
         edited
     }
 
@@ -113,7 +126,7 @@ impl OxywallApp {
             ui.set_width(ui.available_width());
             ui.label(egui::RichText::new(lang.rotation_title).strong());
             let edited = ui
-                .horizontal(|ui| {
+                .horizontal_wrapped(|ui| {
                     ui.label(lang.rotation_enable);
                     self.interval(ui)
                 })
@@ -159,7 +172,7 @@ impl OxywallApp {
             ui.label(egui::RichText::new(lang.rotation_title).strong());
             let mut reschedule = false;
             ui.add_enabled_ui(idle, |ui| {
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     reschedule |= ui
                         .checkbox(&mut self.rotation.enabled, lang.rotation_enable)
                         .changed();

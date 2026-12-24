@@ -261,6 +261,7 @@ pub struct Lang {
     pub unit_minutes: &'static str,
     pub unit_hours: &'static str,
     pub unit_days: &'static str,
+    pub rotation_at: &'static str,
     pub rotation_folder: &'static str,
     pub rotation_now: &'static str,
     pub rotation_on: &'static str,

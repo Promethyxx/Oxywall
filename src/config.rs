@@ -192,6 +192,8 @@ pub(crate) struct Rotation {
     pub(crate) enabled: bool,
     pub(crate) every: u32,
     pub(crate) unit: Unit,
+    /// Minutes after midnight at which an interval in days changes the wallpaper.
+    pub(crate) at: u32,
     /// Empty to rotate the downloaded wallpapers.
     pub(crate) folder: String,
 }
@@ -202,6 +204,7 @@ impl Default for Rotation {
             enabled: false,
             every: 10,
             unit: Unit::Minutes,
+            at: 0,
             folder: String::new(),
         }
     }
@@ -210,6 +213,11 @@ impl Default for Rotation {
 impl Rotation {
     pub(crate) fn seconds(&self) -> u64 {
         u64::from(self.every.clamp(1, self.unit.max())) * self.unit.seconds()
+    }
+
+    /// The fixed time of day of the changes, which only an interval in days has.
+    pub(crate) fn time_of_day(&self) -> Option<u32> {
+        (self.unit == Unit::Days).then(|| self.at.min(24 * 60 - 1))
     }
 }
 

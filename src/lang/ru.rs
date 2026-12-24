@@ -71,6 +71,7 @@ pub const RU: Lang = Lang {
     unit_minutes: "минуты",
     unit_hours: "часы",
     unit_days: "дни",
+    rotation_at: "в",
     rotation_folder: "Папка с изображениями (пусто: скачанные обои)",
     rotation_now: "⏭ Сменить сейчас",
     rotation_on: "✅ Смена запланирована",

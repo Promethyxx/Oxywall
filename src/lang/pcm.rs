@@ -71,6 +71,7 @@ pub const PCM: Lang = Lang {
     unit_minutes: "minutes",
     unit_hours: "hours",
     unit_days: "days",
+    rotation_at: "for",
     rotation_folder: "Folder for pictures (empty: di ones wey you download)",
     rotation_now: "⏭ Change now",
     rotation_on: "✅ Change don set",

@@ -1,6 +1,7 @@
 use crate::config::{Rotation, config_dir, write_json};
 use crate::{limits, wallpaper};
 use anyhow::{Result, bail};
+use chrono::{DateTime, Local, NaiveDateTime, TimeDelta};
 use serde::{Deserialize, Serialize};
 use std::hash::{BuildHasher, RandomState};
 use std::path::{Path, PathBuf};
@@ -89,6 +90,34 @@ fn choose(
     chosen
 }
 
+/// The number of the day `time` belongs to, when days start `at` minutes after midnight.
+fn day(time: NaiveDateTime, at: u32) -> i64 {
+    let start = time - TimeDelta::minutes(at.into());
+    start
+        .date()
+        .signed_duration_since(NaiveDateTime::default().date())
+        .num_days()
+}
+
+fn local(seconds: u64) -> NaiveDateTime {
+    let seconds = i64::try_from(seconds).unwrap_or_default();
+    DateTime::from_timestamp(seconds, 0)
+        .unwrap_or_default()
+        .with_timezone(&Local)
+        .naive_local()
+}
+
+fn is_due(rotation: &Rotation, changed_at: u64, time: u64) -> bool {
+    // Schedulers are not punctual to the second.
+    let time = time + 30;
+    match rotation.time_of_day() {
+        Some(at) => {
+            day(local(time), at) - day(local(changed_at), at) >= i64::from(rotation.every.max(1))
+        }
+        None => time.saturating_sub(changed_at) >= rotation.seconds(),
+    }
+}
+
 /// Changes the wallpaper when it is due, or right away when `now` is set.
 pub fn rotate(rotation: &Rotation, downloads: &Path, now: bool) -> Result<()> {
     let state_path = config_dir().join("rotation.json");
@@ -97,9 +126,7 @@ pub fn rotate(rotation: &Rotation, downloads: &Path, now: bool) -> Result<()> {
         .and_then(|s| serde_json::from_str(&s).ok())
         .unwrap_or_default();
     let time = limits::now();
-    // Schedulers are not punctual to the second.
-    let elapsed = time.saturating_sub(state.changed_at) + 30;
-    if !now && elapsed < rotation.seconds() {
+    if !now && !is_due(rotation, state.changed_at, time) {
         return Ok(());
     }
 
@@ -173,6 +200,25 @@ mod tests {
         assert_eq!(
             choose(&pictures, &screen, &mut shown, size_of),
             paths(&["wide"])
+        );
+    }
+
+    #[test]
+    fn days_start_at_the_chosen_time() {
+        let at = |text: &str| text.parse::<NaiveDateTime>().unwrap();
+        let midnight = |text| day(at(text), 0);
+        assert_eq!(
+            midnight("2026-01-02T00:00:00") - midnight("2026-01-01T23:59:00"),
+            1
+        );
+        let morning = |text| day(at(text), 8 * 60);
+        assert_eq!(
+            morning("2026-01-02T07:59:00"),
+            morning("2026-01-01T08:00:00")
+        );
+        assert_eq!(
+            morning("2026-01-02T08:00:00") - morning("2026-01-01T08:00:00"),
+            1
         );
     }
 

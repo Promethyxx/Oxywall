@@ -71,6 +71,7 @@ pub const UK: Lang = Lang {
     unit_minutes: "хвилини",
     unit_hours: "години",
     unit_days: "дні",
+    rotation_at: "о",
     rotation_folder: "Тека із зображеннями (порожньо: завантажені шпалери)",
     rotation_now: "⏭ Змінити зараз",
     rotation_on: "✅ Зміну заплановано",

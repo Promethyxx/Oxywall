@@ -290,6 +290,7 @@ impl OxywallApp {
         };
         let settings = serde_json::json!({
             "seconds": self.rotation.seconds(),
+            "at": self.rotation.time_of_day(),
             "folder": folder,
         });
         if let Err(e) = write_json("live.json", &settings) {

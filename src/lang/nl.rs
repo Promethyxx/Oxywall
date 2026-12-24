@@ -71,6 +71,7 @@ pub const NL: Lang = Lang {
     unit_minutes: "minuten",
     unit_hours: "uur",
     unit_days: "dagen",
+    rotation_at: "om",
     rotation_folder: "Map met afbeeldingen (leeg: gedownloade achtergronden)",
     rotation_now: "⏭ Nu wisselen",
     rotation_on: "✅ Wisselen ingepland",

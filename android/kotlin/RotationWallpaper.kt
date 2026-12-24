@@ -15,6 +15,8 @@ import android.view.SurfaceHolder
 import org.json.JSONObject
 import java.io.File
 import java.io.InputStream
+import java.time.Instant
+import java.time.ZoneId
 import kotlin.math.abs
 import kotlin.math.ln
 import kotlin.math.max
@@ -61,12 +63,15 @@ class RotationWallpaper : WallpaperService() {
             handler.removeCallbacks(tick)
             if (width == 0 || height == 0) return
             var interval = 600_000L
+            var at: Long? = null
             try {
                 val settings = JSONObject(File(filesDir, "oxywall_config/live.json").readText())
                 interval = max(settings.getLong("seconds"), 60L) * 1000
+                // Minutes after midnight, only set for an interval in days.
+                at = if (settings.isNull("at")) null else settings.getLong("at")
                 val now = System.currentTimeMillis()
                 var current = prefs.getString("current", null)
-                if (current == null || now - prefs.getLong("changed", 0) >= interval) {
+                if (current == null || now >= due(prefs.getLong("changed", 0), interval, at)) {
                     current = next(settings.getString("folder"))
                     if (current != null) {
                         prefs.edit().putString("current", current).putLong("changed", now).apply()
@@ -80,9 +85,18 @@ class RotationWallpaper : WallpaperService() {
                 paint(null)
             }
             if (shown) {
-                val due = prefs.getLong("changed", 0) + interval - System.currentTimeMillis()
-                handler.postDelayed(tick, due.coerceIn(1000, interval))
+                val wait = due(prefs.getLong("changed", 0), interval, at) - System.currentTimeMillis()
+                handler.postDelayed(tick, wait.coerceIn(1000, interval))
             }
+        }
+
+        /** When the picture changed at `changed` has to be replaced. */
+        private fun due(changed: Long, interval: Long, at: Long?): Long {
+            if (at == null) return changed + interval
+            val zone = ZoneId.systemDefault()
+            val day = Instant.ofEpochMilli(changed).atZone(zone).toLocalDateTime().minusMinutes(at).toLocalDate()
+            return day.plusDays(interval / 86_400_000).atStartOfDay().plusMinutes(at)
+                .atZone(zone).toInstant().toEpochMilli()
         }
 
         /** A picture not shown yet, preferably shaped like the screen. */

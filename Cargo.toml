@@ -29,6 +29,7 @@ sys-locale = "0.3"
 
 # --- Desktop (Windows + Linux) ---
 [target.'cfg(not(target_os = "android"))'.dependencies]
+chrono = { version = "0.4.46", default-features = false, features = ["clock"] }
 dirs = "7"
 eframe = { version = "0.38", features = ["persistence"] }
 reqwest = { version = "0.13", features = ["json", "stream"] }

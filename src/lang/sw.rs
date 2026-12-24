@@ -71,6 +71,7 @@ pub const SW: Lang = Lang {
     unit_minutes: "dakika",
     unit_hours: "saa",
     unit_days: "siku",
+    rotation_at: "saa",
     rotation_folder: "Folda ya picha (tupu: mandhari yaliyopakuliwa)",
     rotation_now: "⏭ Badilisha sasa",
     rotation_on: "✅ Ubadilishaji umepangwa",

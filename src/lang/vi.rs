@@ -71,6 +71,7 @@ pub const VI: Lang = Lang {
     unit_minutes: "phút",
     unit_hours: "giờ",
     unit_days: "ngày",
+    rotation_at: "lúc",
     rotation_folder: "Thư mục ảnh (để trống: hình nền đã tải)",
     rotation_now: "⏭ Đổi ngay",
     rotation_on: "✅ Đã lên lịch đổi",
