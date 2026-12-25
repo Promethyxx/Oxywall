@@ -143,10 +143,71 @@ jobs:
         path: Oxywall_Win_x64.msix
         if-no-files-found: error
 
+  build-android:
+    needs: check
+    runs-on: ubuntu-latest
+    name: Build Android APK
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+    - name: Install Rust
+      uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+      with:
+        toolchain: stable
+        targets: aarch64-linux-android
+    - name: Cache Cargo
+      uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+      with:
+        path: |
+          ~/.cargo/registry
+          ~/.cargo/git
+          target
+        key: android-cargo-${{ hashFiles('**/Cargo.lock') }}
+        restore-keys: android-cargo-
+    - name: Setup Java
+      uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+      with:
+        distribution: temurin
+        java-version: 21
+    - name: Setup Android SDK
+      uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
+    - name: Install Android NDK and Platform
+      run: |
+        sdkmanager "ndk;30.0.14904198" "platforms;android-37.0"
+        echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/30.0.14904198" >> $GITHUB_ENV
+        echo "ANDROID_NDK_ROOT=$ANDROID_SDK_ROOT/ndk/30.0.14904198" >> $GITHUB_ENV
+        ln -sf $ANDROID_SDK_ROOT/platforms/android-37.0 $ANDROID_SDK_ROOT/platforms/android-37
+    - name: Locate Kotlin
+      run: echo "KOTLIN_HOME=$(dirname "$(dirname "$(readlink -f "$(command -v kotlinc)")")")" >> "$GITHUB_ENV"
+    - name: Setup keystore
+      env:
+        KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE }}
+        STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+      run: |
+        echo "$KEYSTORE_B64" | base64 -d > "$GITHUB_WORKSPACE/keystore.jks"
+        printf '\n[package.metadata.android.signing.release]\npath = "%s/keystore.jks"\n' "$GITHUB_WORKSPACE" >> Cargo.toml
+        printf 'keystore_password = "%s"\n' "$STORE_PASSWORD" >> Cargo.toml
+    - name: Install cargo-apk2
+      run: cargo install cargo-apk2 --locked
+    - name: Build APK
+      run: cargo apk2 build --release --lib
+      env:
+        ANDROID_NDK_HOME: ${{ env.ANDROID_NDK_HOME }}
+        ANDROID_NDK_ROOT: ${{ env.ANDROID_NDK_HOME }}
+    - name: Rename APK
+      run: |
+        mkdir -p apk_out
+        find target -name "*.apk" ! -name "*-unaligned.apk" -exec cp {} apk_out/Oxywall_And.apk \;
+    - name: Upload APK
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+      with:
+        name: apk-android
+        path: apk_out/Oxywall_And.apk
+        if-no-files-found: error
+
   release:
     permissions:
       contents: write
-    needs: build-windows
+    needs: [build-windows, build-android]
     runs-on: ubuntu-latest
     name: Release
     steps:
@@ -169,7 +230,7 @@ jobs:
           ## Platforms
           | Platform | Oxywall | Name |
           |---|:---:|---|
-          | Android (added on demand) | ✅ | Oxywall_And.apk |
+          | Android | ✅ | Oxywall_And.apk |
           | Linux x64 (added on demand) | ✅ | Oxywall_Lin_x64.flatpak |
           | macOS ARM64 (added on demand) | ✅ | Oxywall_Mac_ARM64.dmg |
           | Windows x64 | ✅ | Oxywall_Win_x64.exe |
@@ -183,6 +244,7 @@ jobs:
           ## macOS install
           Open the `.dmg` and drag Oxywall into Applications. The app is not notarized by Apple: after the first blocked launch, go to System Settings > Privacy & Security and click Open Anyway.
         files: |
+          Oxywall_And.apk
           Oxywall_Win_x64.exe
           Oxywall_Win_x64.msix
       env:
