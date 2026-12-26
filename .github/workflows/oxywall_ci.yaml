@@ -8,6 +8,9 @@ env:
 jobs:
   check:
     name: Checks
+    permissions:
+      actions: write
+      contents: read
     uses: ./.github/workflows/oxywall_check.yaml
 
   build-windows:
@@ -271,3 +274,19 @@ jobs:
         --clientSecret ${{ secrets.AZURE_AD_APPLICATION_SECRET }}
     - name: Submit update
       run: msstore publish Oxywall_Win_x64.msix -id ${{ vars.MSSTORE_PRODUCT_ID }}
+
+  cleanup:
+    needs: publish-store
+    if: ${{ !failure() && !cancelled() }}
+    runs-on: ubuntu-latest
+    name: Delete previous runs
+    permissions:
+      actions: write
+    steps:
+    - name: Delete previous runs
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        GH_REPO: ${{ github.repository }}
+      run: |
+        gh run list --workflow oxywall_ci.yaml --status completed --limit 1000 --json databaseId --jq '.[].databaseId' |
+          xargs -r -n 1 gh run delete
