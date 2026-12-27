@@ -47,6 +47,7 @@ pub const EN: Lang = Lang {
     write_failed: "❌ Failed to write {}",
     save_failed: "❌ Failed to save {}: {}",
     themes_invalid: "❌ themes.json is invalid ({}). Default themes loaded, copy kept in {}",
+    config_invalid: "❌ config.json is invalid ({}). Default settings loaded, copy kept in {}",
     output_dir: "Output dir: {}",
     stopped: "⏹ Stopped",
     no_source: "❌ No usable source left, stopping",

@@ -237,6 +237,7 @@ pub struct Lang {
     pub write_failed: &'static str,
     pub save_failed: &'static str,
     pub themes_invalid: &'static str,
+    pub config_invalid: &'static str,
     pub output_dir: &'static str,
     pub stopped: &'static str,
     pub no_source: &'static str,

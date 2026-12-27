@@ -47,6 +47,7 @@ pub const KO: Lang = Lang {
     write_failed: "❌ {}에 쓸 수 없습니다",
     save_failed: "❌ {} 저장 실패: {}",
     themes_invalid: "❌ themes.json이 올바르지 않습니다 ({}). 기본 테마를 불러왔고 사본은 {}에 보관했습니다",
+    config_invalid: "❌ config.json이 올바르지 않습니다 ({}). 기본 설정을 불러왔고 사본은 {}에 보관했습니다",
     output_dir: "저장 폴더: {}",
     stopped: "⏹ 중지됨",
     no_source: "❌ 사용할 수 있는 소스가 없어 중지합니다",

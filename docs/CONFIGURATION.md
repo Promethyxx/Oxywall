@@ -39,6 +39,7 @@ You can change the output folder at any time in the Download tab.
 | `.env` | API keys (Android only, written automatically) |
 | `downloaded.txt` | IDs of already downloaded images (Android only) |
 | `themes.invalid.json` | Copy of an unreadable `themes.json`, created when needed |
+| `config.invalid.json` | Copy of an unreadable `config.json`, created when needed |
 
 On desktop, `downloaded.txt` is kept in the output folder, next to the wallpaper folders. Delete it, or remove lines from it, to download images again. On Android it is kept in the settings folder (an existing one in the output folder is copied there once).
 
@@ -142,7 +143,7 @@ Rotation settings are saved in `config.json` under `rotation`, and the pictures 
 
 Source IDs: `pexels`, `unsplash`, `pixabay`, `wallhaven`, `alphacoders`, `flickr`, `openverse`, `wikimedia`, `nasa`, `cleveland`, `bing`, `apod`, `potd`.
 
-If the file is missing or unreadable, defaults are used.
+If the file is missing, defaults are used. If it cannot be parsed, defaults are used, a copy is kept as `config.invalid.json` and the error is shown in the log.
 
 ## `themes.json`
 

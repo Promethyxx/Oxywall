@@ -47,6 +47,7 @@ pub const PCM: Lang = Lang {
     write_failed: "❌ Dem no fit write {}",
     save_failed: "❌ Dem no fit save {}: {}",
     themes_invalid: "❌ Di themes.json no correct ({}). Dem load di default themes, di copy dey {}",
+    config_invalid: "❌ Di config.json no correct ({}). Dem load di default settings, di copy dey {}",
     output_dir: "Output dir: {}",
     stopped: "⏹ E don stop",
     no_source: "❌ No source remain wey dem fit use, e dey stop",

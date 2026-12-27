@@ -47,6 +47,7 @@ pub const PL: Lang = Lang {
     write_failed: "❌ Nie można zapisać {}",
     save_failed: "❌ Nie udało się zapisać {}: {}",
     themes_invalid: "❌ themes.json jest nieprawidłowy ({}). Wczytano domyślne motywy, kopia zachowana w {}",
+    config_invalid: "❌ config.json jest nieprawidłowy ({}). Wczytano ustawienia domyślne, kopia zachowana w {}",
     output_dir: "Folder docelowy: {}",
     stopped: "⏹ Zatrzymano",
     no_source: "❌ Brak dostępnych źródeł, zatrzymano",

@@ -47,6 +47,7 @@ pub const FR: Lang = Lang {
     write_failed: "❌ Impossible d'écrire {}",
     save_failed: "❌ Échec de l'enregistrement de {} : {}",
     themes_invalid: "❌ themes.json est invalide ({}). Thèmes par défaut chargés, copie conservée dans {}",
+    config_invalid: "❌ config.json est invalide ({}). Réglages par défaut chargés, copie conservée dans {}",
     output_dir: "Dossier de sortie : {}",
     stopped: "⏹ Arrêté",
     no_source: "❌ Plus aucune source utilisable, arrêt",

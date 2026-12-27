@@ -47,6 +47,7 @@ pub const SW: Lang = Lang {
     write_failed: "❌ Imeshindwa kuandika {}",
     save_failed: "❌ Imeshindwa kuhifadhi {}: {}",
     themes_invalid: "❌ themes.json si sahihi ({}). Mandhari chaguomsingi imewekwa, nakala imehifadhiwa {}",
+    config_invalid: "❌ config.json si sahihi ({}). Mipangilio chaguomsingi imewekwa, nakala imehifadhiwa {}",
     output_dir: "Saraka ya matokeo: {}",
     stopped: "⏹ Imesimamishwa",
     no_source: "❌ Hakuna chanzo kinachofaa kilachobaki, inasimama",

@@ -47,6 +47,7 @@ pub const PT: Lang = Lang {
     write_failed: "❌ Não foi possível gravar {}",
     save_failed: "❌ Falha ao salvar {}: {}",
     themes_invalid: "❌ themes.json é inválido ({}). Temas padrão carregados, cópia mantida em {}",
+    config_invalid: "❌ config.json é inválido ({}). Configurações padrão carregadas, cópia mantida em {}",
     output_dir: "Pasta de destino: {}",
     stopped: "⏹ Parado",
     no_source: "❌ Nenhuma fonte utilizável restante, parando",

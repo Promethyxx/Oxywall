@@ -47,6 +47,7 @@ pub const ZH: Lang = Lang {
     write_failed: "❌ 无法写入 {}",
     save_failed: "❌ 保存 {} 失败：{}",
     themes_invalid: "❌ themes.json 无效（{}）。已加载默认主题，副本保存在 {}",
+    config_invalid: "❌ config.json 无效（{}）。已加载默认设置，副本保存在 {}",
     output_dir: "输出文件夹：{}",
     stopped: "⏹ 已停止",
     no_source: "❌ 没有可用的来源，已停止",

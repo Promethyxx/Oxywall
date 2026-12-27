@@ -303,16 +303,44 @@ pub(crate) fn write_json<T: Serialize>(name: &str, value: &T) -> Result<()> {
     Ok(())
 }
 
+/// Why a file was set aside, and where its copy is.
+pub(crate) type Invalid = (serde_json::Error, PathBuf);
+
 pub(crate) fn load_config() -> AppConfig {
-    std::fs::read_to_string(config_dir().join("config.json"))
-        .ok()
-        .and_then(|s| serde_json::from_str(&s).ok())
-        .unwrap_or_default()
+    read_config(&config_dir().join("config.json")).0
+}
+
+/// The settings, keeping a copy of the file when it cannot be read.
+pub(crate) fn read_config(path: &std::path::Path) -> (AppConfig, Option<Invalid>) {
+    let Ok(content) = std::fs::read_to_string(path) else {
+        return (AppConfig::default(), None);
+    };
+    match serde_json::from_str(content.trim_start_matches('\u{feff}')) {
+        Ok(config) => (config, None),
+        Err(e) => {
+            let backup = path.with_file_name("config.invalid.json");
+            let _ = std::fs::copy(path, &backup);
+            (AppConfig::default(), Some((e, backup)))
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_invalid_config_is_copied_before_using_the_defaults() -> anyhow::Result<()> {
+        let dir = std::env::temp_dir().join(format!("oxywall_config_{}", std::process::id()));
+        std::fs::create_dir_all(&dir)?;
+        let path = dir.join("config.json");
+        std::fs::write(&path, "{broken")?;
+        let (config, invalid) = read_config(&path);
+        assert!(config.output_dir.is_none());
+        assert!(invalid.is_some_and(|(_, copy)| copy.exists()));
+        std::fs::remove_dir_all(dir)?;
+        Ok(())
+    }
 
     #[test]
     fn default_sizes_are_full_hd_and_uhd() {

@@ -47,6 +47,7 @@ pub const JA: Lang = Lang {
     write_failed: "❌ {} に書き込めませんでした",
     save_failed: "❌ {} の保存に失敗しました: {}",
     themes_invalid: "❌ themes.json が無効です（{}）。既定のテーマを読み込み、コピーを {} に残しました",
+    config_invalid: "❌ config.json が無効です（{}）。既定の設定を読み込み、コピーを {} に残しました",
     output_dir: "保存先: {}",
     stopped: "⏹ 停止しました",
     no_source: "❌ 使えるソースがなくなったため停止します",

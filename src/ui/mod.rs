@@ -8,11 +8,9 @@ mod themes_tab;
 #[cfg(all(test, not(target_os = "android")))]
 mod ui_tests;
 
-#[cfg(target_os = "android")]
-use crate::config::config_dir;
 #[cfg(not(target_os = "android"))]
 use crate::config::default_output_dir;
-use crate::config::{AppConfig, Rotation, Sizes, load_config, write_json};
+use crate::config::{AppConfig, Rotation, Sizes, config_dir, read_config, write_json};
 use crate::envfile;
 use crate::lang::{self, Language, fill};
 use crate::limits::{Limits, Waits};
@@ -92,7 +90,7 @@ impl OxywallApp {
         let ctx = &cc.egui_ctx;
         ctx.set_visuals(egui::Visuals::dark());
 
-        let cfg = load_config();
+        let (cfg, config_error) = read_config(&config_dir().join("config.json"));
         let language = if cfg.lang_auto {
             lang::detect()
         } else {
@@ -145,7 +143,11 @@ impl OxywallApp {
             android_status: String::new(),
             is_running: false,
             cancel: Arc::new(AtomicBool::new(false)),
-            log_lines: themes_error.into_iter().collect(),
+            log_lines: config_error
+                .map(|(e, copy)| fill(language.text().config_invalid, &[&e, &copy.display()]))
+                .into_iter()
+                .chain(themes_error)
+                .collect(),
             log_rx: None,
             waits: Waits::default(),
             #[cfg(feature = "screenshots")]

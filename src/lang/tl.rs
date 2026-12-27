@@ -47,6 +47,7 @@ pub const TL: Lang = Lang {
     write_failed: "❌ Nabigong isulat ang {}",
     save_failed: "❌ Nabigong i-save ang {}: {}",
     themes_invalid: "❌ Di-wasto ang themes.json ({}). Nai-load ang mga default na tema, nakaimbak ang kopya sa {}",
+    config_invalid: "❌ Di-wasto ang config.json ({}). Nai-load ang mga default na setting, nakaimbak ang kopya sa {}",
     output_dir: "Output dir: {}",
     stopped: "⏹ Nahinto",
     no_source: "❌ Walang natirang pinagkunan na magagamit, humihinto",

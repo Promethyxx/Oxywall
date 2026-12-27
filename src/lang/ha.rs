@@ -47,6 +47,7 @@ pub const HA: Lang = Lang {
     write_failed: "❌ An kasa rubuta {}",
     save_failed: "❌ An kasa ajiye {}: {}",
     themes_invalid: "❌ themes.json ba inganci ba ({}). An ɗora tsoffin saloli, kwafin yana {}",
+    config_invalid: "❌ config.json ba inganci ba ({}). An ɗora tsoffin saituna, kwafin yana {}",
     output_dir: "Babban fayil ɗin fitarwa: {}",
     stopped: "⏹ An tsaya",
     no_source: "❌ Babu tushe mai amfani da ya rage, ana tsayawa",

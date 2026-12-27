@@ -47,6 +47,7 @@ pub const NL: Lang = Lang {
     write_failed: "❌ Kan {} niet schrijven",
     save_failed: "❌ Opslaan van {} mislukt: {}",
     themes_invalid: "❌ themes.json is ongeldig ({}). Standaardthema's geladen, kopie bewaard in {}",
+    config_invalid: "❌ config.json is ongeldig ({}). Standaardinstellingen geladen, kopie bewaard in {}",
     output_dir: "Doelmap: {}",
     stopped: "⏹ Gestopt",
     no_source: "❌ Geen bruikbare bron meer, gestopt",

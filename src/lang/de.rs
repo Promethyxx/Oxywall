@@ -47,6 +47,7 @@ pub const DE: Lang = Lang {
     write_failed: "❌ {} konnte nicht geschrieben werden",
     save_failed: "❌ {} konnte nicht gespeichert werden: {}",
     themes_invalid: "❌ themes.json ist ungültig ({}). Standardthemen geladen, Kopie in {} behalten",
+    config_invalid: "❌ config.json ist ungültig ({}). Standardeinstellungen geladen, Kopie in {} behalten",
     output_dir: "Zielordner: {}",
     stopped: "⏹ Gestoppt",
     no_source: "❌ Keine nutzbare Quelle mehr, Abbruch",

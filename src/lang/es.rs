@@ -47,6 +47,7 @@ pub const ES: Lang = Lang {
     write_failed: "❌ No se pudo escribir {}",
     save_failed: "❌ No se pudo guardar {}: {}",
     themes_invalid: "❌ themes.json no es válido ({}). Temas predeterminados cargados, copia conservada en {}",
+    config_invalid: "❌ config.json no es válido ({}). Ajustes predeterminados cargados, copia conservada en {}",
     output_dir: "Carpeta de destino: {}",
     stopped: "⏹ Detenido",
     no_source: "❌ No queda ninguna fuente utilizable, se detiene",

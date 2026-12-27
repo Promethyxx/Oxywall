@@ -47,6 +47,7 @@ pub const TR: Lang = Lang {
     write_failed: "❌ {} yazılamadı",
     save_failed: "❌ {} kaydedilemedi: {}",
     themes_invalid: "❌ themes.json geçersiz ({}). Varsayılan temalar yüklendi, kopyası şurada tutuldu: {}",
+    config_invalid: "❌ config.json geçersiz ({}). Varsayılan ayarlar yüklendi, kopyası şurada tutuldu: {}",
     output_dir: "Hedef klasör: {}",
     stopped: "⏹ Durduruldu",
     no_source: "❌ Kullanılabilir kaynak kalmadı, durduruluyor",

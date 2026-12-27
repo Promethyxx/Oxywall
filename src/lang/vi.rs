@@ -47,6 +47,7 @@ pub const VI: Lang = Lang {
     write_failed: "❌ Không ghi được {}",
     save_failed: "❌ Không lưu được {}: {}",
     themes_invalid: "❌ themes.json không hợp lệ ({}). Đã nạp chủ đề mặc định, bản sao được giữ ở {}",
+    config_invalid: "❌ config.json không hợp lệ ({}). Đã nạp cài đặt mặc định, bản sao được giữ ở {}",
     output_dir: "Thư mục lưu: {}",
     stopped: "⏹ Đã dừng",
     no_source: "❌ Không còn nguồn nào dùng được, đang dừng",

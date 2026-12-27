@@ -47,6 +47,7 @@ pub const ID: Lang = Lang {
     write_failed: "❌ Gagal menulis {}",
     save_failed: "❌ Gagal menyimpan {}: {}",
     themes_invalid: "❌ themes.json tidak valid ({}). Tema bawaan dimuat, salinannya disimpan di {}",
+    config_invalid: "❌ config.json tidak valid ({}). Pengaturan bawaan dimuat, salinannya disimpan di {}",
     output_dir: "Direktori keluaran: {}",
     stopped: "⏹ Dihentikan",
     no_source: "❌ Tidak ada sumber yang bisa dipakai, berhenti",
