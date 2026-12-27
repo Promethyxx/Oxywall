@@ -36,6 +36,43 @@ fn start(options: eframe::NativeOptions) -> eframe::Result {
 /// Changes the wallpaper if the rotation is on and due, without opening the window.
 #[cfg(not(target_os = "android"))]
 pub fn rotate() -> anyhow::Result<()> {
+    let result = rotate_if_due();
+    if let Err(e) = &result {
+        // Nobody sees the output of a scheduled run.
+        log_rotation(
+            &config::config_dir().join("rotation.log"),
+            &format!("{e:#}"),
+        );
+    }
+    result
+}
+
+#[cfg(not(target_os = "android"))]
+fn log_rotation(path: &std::path::Path, message: &str) {
+    use std::io::Write;
+    let full = std::fs::metadata(path).is_ok_and(|m| m.len() > MAX_LOG_BYTES);
+    if let Some(dir) = path.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    let file = std::fs::OpenOptions::new()
+        .create(true)
+        .write(true)
+        .append(!full)
+        .truncate(full)
+        .open(path);
+    if let Ok(mut file) = file {
+        let time = jiff::Timestamp::now()
+            .to_zoned_datetime(jiff::tz::TimeZone::system())
+            .strftime("%F %T");
+        let _ = writeln!(file, "{time} {message}");
+    }
+}
+
+#[cfg(not(target_os = "android"))]
+const MAX_LOG_BYTES: u64 = 100_000;
+
+#[cfg(not(target_os = "android"))]
+fn rotate_if_due() -> anyhow::Result<()> {
     let config = config::load_config();
     if !config.rotation.enabled {
         return Ok(());
@@ -83,4 +120,21 @@ fn android_main(app: android_activity::AndroidApp) {
         ..Default::default()
     });
     std::process::exit(0);
+}
+
+#[cfg(all(test, not(target_os = "android")))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_rotation_log_stays_small() -> anyhow::Result<()> {
+        let path = std::env::temp_dir().join(format!("oxywall_log_{}", std::process::id()));
+        std::fs::write(&path, vec![b'x'; MAX_LOG_BYTES as usize + 1])?;
+        log_rotation(&path, "first");
+        log_rotation(&path, "second");
+        let content = std::fs::read_to_string(&path)?;
+        std::fs::remove_file(path)?;
+        assert!(content.len() < 100 && content.contains("first") && content.contains("second"));
+        Ok(())
+    }
 }

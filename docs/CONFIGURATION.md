@@ -38,6 +38,7 @@ You can change the output folder at any time in the Download tab.
 | `usage.json` | Timestamps of recent search requests, used to enforce the request limits across runs |
 | `.env` | API keys (Android only, written automatically) |
 | `downloaded.txt` | IDs of already downloaded images (Android only) |
+| `rotation.log` | Errors of the scheduled rotation |
 | `rejected.txt` | Images whose real size did not match, so they are not downloaded again |
 | `themes.invalid.json` | Copy of an unreadable `themes.json`, created when needed |
 | `config.invalid.json` | Copy of an unreadable `config.json`, created when needed |

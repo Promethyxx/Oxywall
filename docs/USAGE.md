@@ -44,7 +44,7 @@ The Flatpak package does not offer rotation: its sandbox cannot change the wallp
 
 In the **Config** tab (desktop), tick **Change every** and choose 1 to 59 minutes, 1 to 23 hours or 1 to 7 days. With days, the change happens at a fixed time, midnight by default (or as soon as the computer or phone is available again). Pictures come from the download folder, or from any folder you choose, sub-folders included (4 levels). Each screen gets a picture close to its shape, and none comes back before the others have been shown. The pictures themselves are not modified.
 
-Rotation works with the app closed: Oxywall registers itself with Task Scheduler (Windows), a systemd user timer (Linux) or a LaunchAgent (macOS), which runs `Oxywall --rotate`. If you move the executable, untick and tick the box again. Untick it before deleting Oxywall.
+Rotation works with the app closed: Oxywall registers itself with Task Scheduler (Windows), a systemd user timer (Linux) or a LaunchAgent (macOS), which runs `Oxywall --rotate`. Errors of these runs are written to `rotation.log` in the settings folder. If you move the executable, untick and tick the box again. Untick it before deleting Oxywall.
 
 ### On Android
 
