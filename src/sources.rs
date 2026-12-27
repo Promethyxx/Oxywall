@@ -75,6 +75,19 @@ fn is_picture_url(url: &str) -> bool {
         .any(|ext| path.ends_with(ext))
 }
 
+/// Identifiers end up in file names and in the download history.
+fn file_safe(id: &str) -> String {
+    id.chars()
+        .map(|c| {
+            if c.is_control() || "<>:\"/\\|?*".contains(c) {
+                '_'
+            } else {
+                c
+            }
+        })
+        .collect()
+}
+
 // -----------------------------------------------------------------------------
 // API responses
 // -----------------------------------------------------------------------------
@@ -758,7 +771,7 @@ impl Source {
         page: u32,
     ) -> Result<(Vec<Image>, usize, bool)> {
         let image = |prefix: &str, id: &str, url: String, (width, height): (u32, u32)| Image {
-            id: format!("{}_{}", prefix, id),
+            id: format!("{}_{}", prefix, file_safe(id)),
             url,
             width,
             height,
@@ -1151,6 +1164,12 @@ mod tests {
         );
         assert!(!images.iter().any(|i| i.id == "pixabay_4"));
         Ok(())
+    }
+
+    #[test]
+    fn identifiers_cannot_leave_their_folder() {
+        assert_eq!(file_safe("x/../..\\y\n"), "x_.._.._y_");
+        assert_eq!(file_safe("PIA 14417"), "PIA 14417");
     }
 
     #[test]
