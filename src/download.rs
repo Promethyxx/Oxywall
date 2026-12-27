@@ -17,6 +17,8 @@ pub(crate) const MAX_PAGES: u32 = 3;
 const MAX_PER_SOURCE: usize = 50;
 const MAX_RETRIES: u32 = 2;
 const MAX_RETRY_WAIT: u64 = 30;
+/// File systems limit names to 255 bytes.
+const MAX_FOLDER_BYTES: usize = 200;
 
 #[cfg(not(target_os = "android"))]
 fn log_path(output_dir: &Path) -> PathBuf {
@@ -203,7 +205,11 @@ fn folder_name(query: &str) -> String {
             }
         })
         .collect();
-    let name = name.trim_matches('.');
+    let mut end = name.len().min(MAX_FOLDER_BYTES);
+    while !name.is_char_boundary(end) {
+        end -= 1;
+    }
+    let name = name.get(..end).unwrap_or_default().trim_matches('.');
     if name.is_empty() {
         "theme".to_string()
     } else {
@@ -378,7 +384,10 @@ async fn download_job(client: &Client, job: Job, log: &dyn Fn(String)) -> Result
         let folder = job
             .output_dir
             .join(folder_name(task.map_or("daily", String::as_str)));
-        create_dir_all(&folder).await?;
+        if let Err(e) = create_dir_all(&folder).await {
+            log(format!("  ❌ {}: {}", folder.display(), e));
+            continue;
+        }
         let mut downloaded = 0;
         for img in &images {
             if job.cancel.load(Ordering::Relaxed) {
@@ -387,7 +396,9 @@ async fn download_job(client: &Client, job: Job, log: &dyn Fn(String)) -> Result
             match download_image(client, img, &folder, &job.filter, lang, &retry).await {
                 Ok((width, height)) => {
                     let size = format!("{}x{}", width, height);
-                    save_log(&log_file, &img.id).await?;
+                    if let Err(e) = save_log(&log_file, &img.id).await {
+                        log(format!("  ⚠️ {}: {}", log_file.display(), e));
+                    }
                     already.insert(img.id.clone());
                     downloaded += 1;
                     log(format!(
@@ -479,6 +490,12 @@ mod tests {
         assert_eq!(folder_name("..hidden.."), "hidden");
         assert_eq!(folder_name(".."), "theme");
         assert_eq!(folder_name(""), "theme");
+    }
+
+    #[test]
+    fn folder_name_fits_the_file_system() {
+        let name = folder_name(&"山".repeat(100));
+        assert!(name.len() <= MAX_FOLDER_BYTES && name.chars().all(|c| c == '山'));
     }
 
     #[test]
