@@ -16,6 +16,10 @@ impl OxywallApp {
                 #[cfg(not(target_os = "android"))]
                 self.env_group(ui);
                 self.sources_group(ui);
+                #[cfg(not(target_os = "android"))]
+                if !crate::wallpaper::supported() {
+                    return;
+                }
                 self.rotation_group(ui);
             });
     }

@@ -193,7 +193,7 @@ impl OxywallApp {
                 self.start_download(&ctx);
             }
             #[cfg(not(target_os = "android"))]
-            {
+            if crate::wallpaper::supported() {
                 let idle = self.dialog.is_none() && self.applying.is_none();
                 if ui
                     .add_enabled(idle, egui::Button::new(lang.set_wallpaper))

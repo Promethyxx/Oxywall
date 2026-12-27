@@ -99,7 +99,7 @@ mod platform {
     }
 
     pub fn set(images: &[PathBuf]) -> Result<()> {
-        if std::env::var_os("FLATPAK_ID").is_some() {
+        if !supported() {
             bail!("the Flatpak sandbox does not allow changing the wallpaper");
         }
         let desktop = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default();
@@ -174,6 +174,11 @@ pub(crate) use platform::powershell;
 fn parse_size(text: &str) -> Option<(u32, u32)> {
     let (width, height) = text.trim().split_once('x')?;
     Some((width.trim().parse().ok()?, height.trim().parse().ok()?))
+}
+
+/// Whether this installation can change the wallpaper, which the Flatpak sandbox cannot.
+pub fn supported() -> bool {
+    std::env::var_os("FLATPAK_ID").is_none()
 }
 
 /// The pixel size of each attached screen.

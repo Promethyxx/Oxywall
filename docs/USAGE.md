@@ -17,7 +17,7 @@ The **Get** button stays disabled, with a hint next to it, until at least one su
 - **Output folder**: where wallpapers are written. On desktop you can type a path or use **Browse…**. On Android it is fixed to `Pictures/Oxywall`.
 - **Sizes**: tick any of the preset resolutions, grouped by aspect ratio (16/9, 16/10, 21/9, 32/9, 3/2), and/or a **Custom** size (width and height between 320 and 15360).
 - On desktop, the resolution of each screen is ticked the first time it is seen (on a new install it replaces the default sizes). A resolution without a preset appears on the 🖥 line. Untick one and it stays unticked.
-- **Set as wallpaper** (desktop) applies the images you pick: one per screen, starting over when you pick fewer images than screens. On Windows, macOS and KDE each screen can get its own image; GNOME shows the first one everywhere. Other Linux desktops and the Flatpak package are not supported.
+- **Set as wallpaper** (desktop) applies the images you pick: one per screen, starting over when you pick fewer images than screens. On Windows, macOS and KDE each screen can get its own image; GNOME shows the first one everywhere. Other Linux desktops are not supported, and the Flatpak package does not offer this button.
 - **Get** starts the run, **Stop** cancels it after the current image. The log below shows each search, the number of results, and every saved file.
 
 The line next to **Get** shows the number of checked sub-themes and the maximum number of search requests per source for the run (3 pages per sub-theme).
@@ -39,6 +39,8 @@ Duplicate queries across themes (ignoring case) are searched only once.
 Language, `.env` file (desktop only), and the sources table: enable a source, enter its API key, set its request limit. See [CONFIGURATION.md](CONFIGURATION.md).
 
 ## Wallpaper rotation
+
+The Flatpak package does not offer rotation: its sandbox cannot change the wallpaper.
 
 In the **Config** tab (desktop), tick **Change every** and choose 1 to 59 minutes, 1 to 23 hours or 1 to 7 days. With days, the change happens at a fixed time, midnight by default (or as soon as the computer or phone is available again). Pictures come from the download folder, or from any folder you choose, sub-folders included (4 levels). Each screen gets a picture close to its shape, and none comes back before the others have been shown. The pictures themselves are not modified.
 
