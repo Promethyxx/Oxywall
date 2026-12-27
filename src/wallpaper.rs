@@ -85,6 +85,10 @@ mod platform {
 
     /// The preferred mode of each connected output, which works on X11 and Wayland alike.
     pub fn screens() -> Result<Vec<(u32, u32)>> {
+        // The kernel ignores rotation, which only the display server knows.
+        let portrait = run(Command::new("xrandr").arg("--query"))
+            .map(|report| orientations(&report))
+            .unwrap_or_default();
         let mut sizes = Vec::new();
         for entry in std::fs::read_dir("/sys/class/drm")? {
             let path = entry?.path();
@@ -93,7 +97,9 @@ mod platform {
                 continue;
             }
             let modes = std::fs::read_to_string(path.join("modes")).unwrap_or_default();
-            sizes.extend(modes.lines().next().and_then(parse_size));
+            let connector = path.file_name().unwrap_or_default().to_string_lossy();
+            let size = modes.lines().next().and_then(parse_size);
+            sizes.extend(size.map(|size| oriented(size, &connector, &portrait)));
         }
         Ok(sizes)
     }
@@ -150,6 +156,47 @@ mod platform {
             &format!("string:{script}"),
         ]))
         .map(drop)
+    }
+}
+
+/// `HDMI-A-1`, `HDMI-1` and `card1-HDMI-A-1` name the same output.
+#[cfg(any(test, all(unix, not(target_os = "macos"))))]
+fn output_name(connector: &str) -> String {
+    let name = match connector.split_once('-') {
+        Some((card, rest)) if card.starts_with("card") => rest,
+        _ => connector,
+    };
+    name.replace("-A-", "-")
+}
+
+/// Whether each output listed by `xrandr --query` is taller than wide.
+#[cfg(any(test, all(unix, not(target_os = "macos"))))]
+fn orientations(report: &str) -> Vec<(String, bool)> {
+    report
+        .lines()
+        .filter_map(|line| {
+            let mut words = line.split_whitespace();
+            let name = words.next()?;
+            if words.next()? != "connected" {
+                return None;
+            }
+            let geometry = words.find(|word| word.contains('x') && word.contains('+'))?;
+            let (width, height) = parse_size(geometry.split('+').next()?)?;
+            Some((output_name(name), height > width))
+        })
+        .collect()
+}
+
+#[cfg(any(test, all(unix, not(target_os = "macos"))))]
+fn oriented(
+    (width, height): (u32, u32),
+    connector: &str,
+    portrait: &[(String, bool)],
+) -> (u32, u32) {
+    let name = output_name(connector);
+    match portrait.iter().find(|(output, _)| *output == name) {
+        Some(&(_, tall)) if tall != (height > width) => (height, width),
+        _ => (width, height),
     }
 }
 
@@ -211,6 +258,27 @@ mod tests {
         assert_eq!(parse_size("2560x1440\r"), Some((2560, 1440)));
         assert_eq!(parse_size("3456 x 2234"), Some((3456, 2234)));
         assert_eq!(parse_size("auto"), None);
+    }
+
+    #[test]
+    fn rotated_outputs_are_turned() {
+        let report = "Screen 0: minimum 16 x 16\n\
+            DP-1 connected primary 2560x1440+1080+0 (normal) 600mm x 340mm\n\
+            HDMI-1 connected 1080x1920+0+0 left (normal) 530mm x 300mm\n\
+            DP-2 disconnected (normal)\n";
+        let portrait = orientations(report);
+        assert_eq!(
+            oriented((1920, 1080), "card1-HDMI-A-1", &portrait),
+            (1080, 1920)
+        );
+        assert_eq!(
+            oriented((2560, 1440), "card1-DP-1", &portrait),
+            (2560, 1440)
+        );
+        assert_eq!(
+            oriented((1920, 1080), "card1-eDP-1", &portrait),
+            (1920, 1080)
+        );
     }
 
     #[test]
