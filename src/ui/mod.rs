@@ -65,6 +65,9 @@ pub(crate) struct OxywallApp {
     #[cfg(not(target_os = "android"))]
     applying: Option<mpsc::Receiver<Result<Done, String>>>,
     rotation: Rotation,
+    /// The state of the rotation being scheduled, to undo it when that fails.
+    #[cfg(not(target_os = "android"))]
+    scheduling: Option<bool>,
     #[cfg(not(target_os = "android"))]
     rotation_status: String,
     #[cfg(not(target_os = "android"))]
@@ -130,6 +133,8 @@ impl OxywallApp {
             #[cfg(not(target_os = "android"))]
             applying: None,
             rotation: cfg.rotation,
+            #[cfg(not(target_os = "android"))]
+            scheduling: None,
             #[cfg(not(target_os = "android"))]
             rotation_status: String::new(),
             #[cfg(not(target_os = "android"))]

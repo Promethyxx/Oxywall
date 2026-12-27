@@ -149,3 +149,17 @@ fn keys_are_written_to_and_read_from_an_env_file() {
     app.write_env_file(&config_dir().join("missing/keys.env"));
     assert!(app.log_lines.len() >= 2);
 }
+
+#[test]
+fn a_failed_schedule_unticks_the_rotation() {
+    let (_guard, mut harness) = app();
+    let app = harness.state_mut();
+    let (tx, rx) = std::sync::mpsc::channel();
+    app.rotation.enabled = true;
+    app.scheduling = Some(true);
+    app.applying = Some(rx);
+    assert!(tx.send(Err("no scheduler".to_string())).is_ok());
+    app.poll_wallpaper();
+    assert!(!app.rotation.enabled);
+    assert!(!load_config().rotation.enabled);
+}

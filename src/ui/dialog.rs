@@ -118,6 +118,7 @@ impl OxywallApp {
     pub(super) fn schedule_rotation(&mut self, ctx: &egui::Context) {
         self.persist_config();
         let rotation = self.rotation.clone();
+        self.scheduling = Some(rotation.enabled);
         self.in_background(ctx, move || {
             scheduler::apply(&rotation).map(|()| {
                 if rotation.enabled {
@@ -160,6 +161,12 @@ impl OxywallApp {
             Err(e) => Err(e.to_string()),
         };
         self.applying = None;
+        if let Some(enabled) = self.scheduling.take()
+            && result.is_err()
+        {
+            self.rotation.enabled = !enabled;
+            self.persist_config();
+        }
         let lang = self.language.text();
         let message = match result {
             Ok(Done::Wallpaper) => lang.wallpaper_set.to_string(),
