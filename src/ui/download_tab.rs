@@ -12,6 +12,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, mpsc};
 use std::time::Duration;
 
+const MAX_LOG_LINES: usize = 500;
+
 impl OxywallApp {
     fn start_download(&mut self, ctx: &egui::Context) {
         self.persist_config();
@@ -33,18 +35,17 @@ impl OxywallApp {
         self.log_rx = Some(rx);
         self.is_running = true;
         self.log_lines.clear();
-        self.log_lines
-            .push(fill(self.language.text().output_dir, &[&self.output_dir]));
+        self.push_log(fill(self.language.text().output_dir, &[&self.output_dir]));
 
         let ctx = ctx.clone();
         std::thread::spawn(move || run_download(tx, job, ctx));
     }
 
     pub(super) fn drain_log(&mut self) {
-        let Some(rx) = &self.log_rx else { return };
         loop {
+            let Some(rx) = &self.log_rx else { return };
             match rx.try_recv() {
-                Ok(msg) => self.log_lines.push(msg),
+                Ok(msg) => self.push_log(msg),
                 Err(mpsc::TryRecvError::Empty) => break,
                 Err(mpsc::TryRecvError::Disconnected) => {
                     self.is_running = false;
@@ -53,6 +54,12 @@ impl OxywallApp {
                 }
             }
         }
+    }
+
+    pub(super) fn push_log(&mut self, line: String) {
+        self.log_lines.push(line);
+        let excess = self.log_lines.len().saturating_sub(MAX_LOG_LINES);
+        self.log_lines.drain(..excess);
     }
 
     fn limited_sources(&self, ui: &mut egui::Ui) {

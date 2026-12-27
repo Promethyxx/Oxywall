@@ -177,7 +177,7 @@ impl OxywallApp {
             Err(e) => fill(lang.wallpaper_failed, &[&e]),
         };
         self.rotation_status.clone_from(&message);
-        self.log_lines.push(message);
+        self.push_log(message);
     }
 }
 

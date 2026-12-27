@@ -231,8 +231,7 @@ impl OxywallApp {
         if failed == 0 {
             self.env_path.clear();
             self.persist_config();
-            self.log_lines
-                .push(fill(self.language.text().keys_imported, &[&path.display()]));
+            self.push_log(fill(self.language.text().keys_imported, &[&path.display()]));
         }
     }
 
@@ -245,8 +244,7 @@ impl OxywallApp {
         match crate::keys::store(name, value) {
             Ok(()) => true,
             Err(e) => {
-                self.log_lines
-                    .push(fill(self.language.text().save_failed, &[&name, &e]));
+                self.push_log(fill(self.language.text().save_failed, &[&name, &e]));
                 false
             }
         }
@@ -276,8 +274,7 @@ impl OxywallApp {
         let path = dir.join(".env");
         let saved = std::fs::create_dir_all(&dir).and_then(|()| self.save_env(&path));
         if saved.is_err() {
-            self.log_lines
-                .push(fill(self.language.text().write_failed, &[&path.display()]));
+            self.push_log(fill(self.language.text().write_failed, &[&path.display()]));
         }
     }
 
@@ -302,11 +299,9 @@ impl OxywallApp {
                 self.env_path = path.to_string_lossy().into_owned();
             }
             self.persist_config();
-            self.log_lines
-                .push(fill(self.language.text().env_saved, &[&path.display()]));
+            self.push_log(fill(self.language.text().env_saved, &[&path.display()]));
         } else {
-            self.log_lines
-                .push(fill(self.language.text().write_failed, &[&path.display()]));
+            self.push_log(fill(self.language.text().write_failed, &[&path.display()]));
         }
     }
 
@@ -323,7 +318,7 @@ impl OxywallApp {
             light_theme: !self.dark_mode,
         };
         if let Err(e) = write_json("config.json", &config) {
-            self.log_lines.push(fill(
+            self.push_log(fill(
                 self.language.text().save_failed,
                 &[&"config.json", &e],
             ));
@@ -345,8 +340,7 @@ impl OxywallApp {
             "folder": folder,
         });
         if let Err(e) = write_json("live.json", &settings) {
-            self.log_lines
-                .push(fill(self.language.text().save_failed, &[&"live.json", &e]));
+            self.push_log(fill(self.language.text().save_failed, &[&"live.json", &e]));
         }
     }
 
@@ -363,14 +357,14 @@ impl OxywallApp {
             } else {
                 fill(lang.wallpaper_failed, &[&result])
             };
-            self.log_lines.push(self.android_status.clone());
+            self.push_log(self.android_status.clone());
         }
         ctx.request_repaint_after(std::time::Duration::from_millis(500));
     }
 
     fn persist_themes(&mut self) {
         if let Err(e) = write_json("themes.json", &self.themes) {
-            self.log_lines.push(fill(
+            self.push_log(fill(
                 self.language.text().save_failed,
                 &[&"themes.json", &e],
             ));
