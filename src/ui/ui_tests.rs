@@ -77,6 +77,7 @@ fn settings_tab_changes_the_theme_and_shows_every_language() {
     let lang = Language::En.text();
     click(&mut harness, lang.theme_light);
     assert!(!harness.state().dark_mode);
+    assert!(load_config().light_theme);
     click(&mut harness, lang.tab_config);
     let before = harness.state().is_enabled(Source::Wallhaven);
     click(&mut harness, Source::Wallhaven.name());

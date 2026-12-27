@@ -88,8 +88,6 @@ pub(crate) struct OxywallApp {
 impl OxywallApp {
     pub(crate) fn new(cc: &eframe::CreationContext<'_>) -> Self {
         let ctx = &cc.egui_ctx;
-        ctx.set_visuals(egui::Visuals::dark());
-
         let (cfg, config_error) = read_config(&config_dir().join("config.json"));
         let language = if cfg.lang_auto {
             lang::detect()
@@ -97,10 +95,11 @@ impl OxywallApp {
             cfg.language
         };
         apply_fonts(ctx, language);
+        ctx.set_visuals(visuals(!cfg.light_theme));
         let (themes, themes_error) = load_themes(language.text());
 
         let mut app = Self {
-            dark_mode: true,
+            dark_mode: !cfg.light_theme,
             tex_dark: load_texture(ctx, "logo_dark", LOGO_DARK),
             tex_light: load_texture(ctx, "logo_light", LOGO_LIGHT),
             tab: Tab::Download,
@@ -267,6 +266,7 @@ impl OxywallApp {
             limits: self.limits.clone(),
             sources: self.enabled.clone(),
             rotation: self.rotation.clone(),
+            light_theme: !self.dark_mode,
         };
         if let Err(e) = write_json("config.json", &config) {
             self.log_lines.push(fill(
@@ -418,11 +418,8 @@ impl eframe::App for OxywallApp {
                     };
                     if ui.button(icon).clicked() {
                         self.dark_mode = !self.dark_mode;
-                        ctx.set_visuals(if self.dark_mode {
-                            egui::Visuals::dark()
-                        } else {
-                            egui::Visuals::light()
-                        });
+                        ctx.set_visuals(visuals(self.dark_mode));
+                        self.persist_config();
                     }
                 });
             });
@@ -446,6 +443,14 @@ impl eframe::App for OxywallApp {
             Tab::Themes => self.themes_tab(ui),
             Tab::Config => self.config_tab(ui),
         });
+    }
+}
+
+fn visuals(dark: bool) -> egui::Visuals {
+    if dark {
+        egui::Visuals::dark()
+    } else {
+        egui::Visuals::light()
     }
 }
 

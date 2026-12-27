@@ -231,6 +231,8 @@ pub(crate) struct AppConfig {
     pub(crate) sources: BTreeMap<String, bool>,
     #[serde(default)]
     pub(crate) rotation: Rotation,
+    #[serde(default)]
+    pub(crate) light_theme: bool,
 }
 
 impl Default for AppConfig {
@@ -244,6 +246,7 @@ impl Default for AppConfig {
             limits: Limits::default(),
             sources: BTreeMap::new(),
             rotation: Rotation::default(),
+            light_theme: false,
         }
     }
 }

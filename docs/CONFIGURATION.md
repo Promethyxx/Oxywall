@@ -139,6 +139,7 @@ Written by the app, all fields are optional and fall back to defaults when missi
 | `language`, `lang_auto` | Language and automatic detection |
 | `limits` | Request limit per source ID |
 | `sources` | Enabled state per source ID |
+| `light_theme` | Light theme instead of the dark one |
 
 Rotation settings are saved in `config.json` under `rotation`, and the pictures already shown in `rotation.json`.
 
