@@ -5,7 +5,7 @@ use crate::sources::{Image, Source, blocks_source, http_error};
 use anyhow::Result;
 use eframe::egui;
 use reqwest::{Client, RequestBuilder, Response, StatusCode, header};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, mpsc};
@@ -58,6 +58,46 @@ async fn save_log(log_file: &Path, id: &str) -> Result<()> {
     file.write_all(format!("{}\n", id).as_bytes()).await?;
     Ok(())
 }
+
+/// Images found to have another size than announced, with their real one.
+async fn load_rejected(path: &Path) -> HashMap<String, (u32, u32)> {
+    let content = tokio::fs::read_to_string(path).await.unwrap_or_default();
+    content
+        .lines()
+        .filter_map(|line| {
+            let mut parts = line.rsplitn(3, '\t');
+            let height = parts.next()?.parse().ok()?;
+            let width = parts.next()?.parse().ok()?;
+            Some((parts.next()?.to_string(), (width, height)))
+        })
+        .collect()
+}
+
+async fn save_rejected(path: &Path, id: &str, (width, height): (u32, u32)) -> Result<()> {
+    let mut file = OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+        .await?;
+    file.write_all(format!("{id}\t{width}\t{height}\n").as_bytes())
+        .await?;
+    file.flush().await?;
+    Ok(())
+}
+
+#[derive(Debug)]
+struct WrongSize {
+    size: (u32, u32),
+    message: String,
+}
+
+impl std::fmt::Display for WrongSize {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.message)
+    }
+}
+
+impl std::error::Error for WrongSize {}
 
 struct Quota {
     limits: Limits,
@@ -250,9 +290,10 @@ async fn download_image(
     }
     let bytes = resp.bytes().await.map_err(reqwest::Error::without_url)?;
     let (extension, (w, h)) = inspect(&bytes, (img.width, img.height))?;
-    let (width, height) = filter
-        .pick(w, h)
-        .ok_or_else(|| anyhow::anyhow!(fill(lang.wrong_size, &[&w, &h])))?;
+    let (width, height) = filter.pick(w, h).ok_or_else(|| WrongSize {
+        size: (w, h),
+        message: fill(lang.wrong_size, &[&w, &h]),
+    })?;
     let path = folder.join(format!("{}_{}x{}.{}", img.id, width, height, extension));
     tokio::fs::write(path, &bytes).await?;
     Ok((width, height))
@@ -274,6 +315,9 @@ async fn download_job(client: &Client, job: Job, log: &dyn Fn(String)) -> Result
     create_dir_all(&job.output_dir).await?;
     let log_file = log_path(&job.output_dir);
     let mut already = load_log(&log_file).await?;
+    let rejected_file = config_dir().join("rejected.txt");
+    let _ = create_dir_all(config_dir()).await;
+    let mut rejected = load_rejected(&rejected_file).await;
     let mut keys = job.keys;
     let mut total = 0usize;
     let usage_path = config_dir().join("usage.json");
@@ -375,7 +419,13 @@ async fn download_job(client: &Client, job: Job, log: &dyn Fn(String)) -> Result
         keys.retain(|(source, _)| !blocked.contains(source));
 
         let mut seen = HashSet::new();
-        images.retain(|img| !already.contains(&img.id) && seen.insert(img.id.clone()));
+        images.retain(|img| {
+            !already.contains(&img.id)
+                && rejected
+                    .get(&img.id)
+                    .is_none_or(|&(w, h)| job.filter.pick(w, h).is_some())
+                && seen.insert(img.id.clone())
+        });
         log(fill(lang.new_images, &[&images.len()]));
         if images.is_empty() {
             continue;
@@ -409,7 +459,15 @@ async fn download_job(client: &Client, job: Job, log: &dyn Fn(String)) -> Result
                         img.id
                     ));
                 }
-                Err(e) => log(format!("  ⚠️ {} — {}", img.id, e)),
+                Err(e) => {
+                    log(format!("  ⚠️ {} — {}", img.id, e));
+                    if let Some(wrong) = e.downcast_ref::<WrongSize>() {
+                        rejected.insert(img.id.clone(), wrong.size);
+                        if let Err(e) = save_rejected(&rejected_file, &img.id, wrong.size).await {
+                            log(format!("  ⚠️ {}: {}", rejected_file.display(), e));
+                        }
+                    }
+                }
             }
             sleep(Duration::from_millis(100)).await;
         }
@@ -534,6 +592,17 @@ mod tests {
         let ids = load_log(&file).await?;
         assert_eq!(ids.len(), 2);
         assert!(ids.contains("a1") && ids.contains("b2"));
+        std::fs::remove_dir_all(dir).ok();
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn rejected_images_keep_their_real_size() -> Result<()> {
+        let dir = temp_dir("rejected");
+        let file = dir.join("rejected.txt");
+        assert!(load_rejected(&file).await.is_empty());
+        save_rejected(&file, "nasa_a b", (10, 20)).await?;
+        assert_eq!(load_rejected(&file).await.get("nasa_a b"), Some(&(10, 20)));
         std::fs::remove_dir_all(dir).ok();
         Ok(())
     }
