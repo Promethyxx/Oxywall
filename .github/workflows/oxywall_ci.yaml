@@ -76,8 +76,10 @@ jobs:
         <?xml version="1.0" encoding="utf-8"?>
         <Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
                  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+                 xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
+                 xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
                  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
-                 IgnorableNamespaces="uap rescap">
+                 IgnorableNamespaces="uap uap3 desktop rescap">
           <Identity Name="Promethyxx.Oxywall"
                     Publisher="CN=967E447C-33B3-4B80-9CCF-F7C3964C0FB7"
                     Version="$version.0"
@@ -119,6 +121,13 @@ jobs:
                                   BackgroundColor="transparent"
                                   Square150x150Logo="Assets\Square150x150Logo.png"
                                   Square44x44Logo="Assets\Square44x44Logo.png" />
+              <Extensions>
+                <uap3:Extension Category="windows.appExecutionAlias" Executable="Oxywall.exe" EntryPoint="Windows.FullTrustApplication">
+                  <uap3:AppExecutionAlias>
+                    <desktop:ExecutionAlias Alias="Oxywall.exe" />
+                  </uap3:AppExecutionAlias>
+                </uap3:Extension>
+              </Extensions>
             </Application>
           </Applications>
           <Capabilities>

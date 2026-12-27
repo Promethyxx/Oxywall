@@ -155,6 +155,10 @@ impl OxywallApp {
         app.load_env_file(&config_dir().join(".env"));
         #[cfg(not(target_os = "android"))]
         app.detect_screens(ctx);
+        #[cfg(not(target_os = "android"))]
+        if app.rotation.enabled && crate::scheduler::packaged() {
+            app.schedule_rotation(ctx);
+        }
         #[cfg(target_os = "android")]
         {
             if app

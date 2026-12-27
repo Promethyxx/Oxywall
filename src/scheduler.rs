@@ -192,8 +192,27 @@ pub fn apply(rotation: &Rotation) -> Result<()> {
     if !rotation.enabled {
         return platform::remove();
     }
-    let exe = std::env::current_exe()?;
-    platform::install(&exe.to_string_lossy(), trigger(rotation))
+    let exe = std::env::current_exe()?.to_string_lossy().into_owned();
+    let exe = match std::env::var("LOCALAPPDATA") {
+        Ok(local) if is_store_package(&exe) => store_alias(&local),
+        _ => exe,
+    };
+    platform::install(&exe, trigger(rotation))
+}
+
+fn is_store_package(exe: &str) -> bool {
+    exe.contains("\\WindowsApps\\")
+}
+
+/// The folder of a Store package changes with each version, its execution alias does not.
+fn store_alias(local_app_data: &str) -> String {
+    format!("{local_app_data}\\Microsoft\\WindowsApps\\Oxywall.exe")
+}
+
+/// Whether the app runs from a Microsoft Store package.
+pub fn packaged() -> bool {
+    cfg!(windows)
+        && std::env::current_exe().is_ok_and(|exe| is_store_package(&exe.to_string_lossy()))
 }
 
 #[cfg(test)]
@@ -219,6 +238,18 @@ mod tests {
         );
         rotation.unit = Unit::Hours;
         assert_eq!(trigger(&rotation), Trigger::Every { minutes: 15 });
+    }
+
+    #[test]
+    fn a_store_package_is_scheduled_through_its_alias() {
+        assert!(is_store_package(
+            r"C:\Program Files\WindowsApps\Promethyxx.Oxywall_2.0.0.0_x64__a\Oxywall.exe"
+        ));
+        assert!(!is_store_package(r"C:\Apps\Oxywall.exe"));
+        assert_eq!(
+            store_alias(r"C:\Users\a\AppData\Local"),
+            r"C:\Users\a\AppData\Local\Microsoft\WindowsApps\Oxywall.exe"
+        );
     }
 
     #[test]
