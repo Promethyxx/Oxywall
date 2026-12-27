@@ -42,7 +42,7 @@ fn api_error(status: u16, detail: impl Into<String>) -> anyhow::Error {
 pub fn blocks_source(error: &anyhow::Error) -> bool {
     error
         .downcast_ref::<HttpError>()
-        .is_some_and(|e| matches!(e.status.as_u16(), 400 | 401 | 403 | 429))
+        .is_some_and(|e| matches!(e.status.as_u16(), 401 | 403 | 429))
 }
 
 fn flex<'de, D: Deserializer<'de>>(d: D) -> Result<u32, D::Error> {
@@ -1157,6 +1157,7 @@ mod tests {
     fn errors_that_disable_a_source() {
         assert!(blocks_source(&api_error(401, "key")));
         assert!(!blocks_source(&api_error(500, "server")));
+        assert!(!blocks_source(&api_error(400, "query")));
         assert!(api_error(429, "slow").to_string().contains("429"));
     }
 }
