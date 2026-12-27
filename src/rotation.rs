@@ -91,17 +91,16 @@ fn choose(
 ) -> Vec<PathBuf> {
     let mut chosen: Vec<PathBuf> = Vec::new();
     for &screen in screens {
-        let mut candidates: Vec<&PathBuf> = pictures
+        let unshown: Vec<&PathBuf> = pictures
             .iter()
             .filter(|p| !shown.contains(p) && !chosen.contains(p))
             .collect();
-        if candidates.is_empty() {
+        let next = best_match(&unshown, screen, &size_of).or_else(|| {
             shown.clear();
-            candidates = pictures.iter().filter(|p| !chosen.contains(p)).collect();
-        }
-        if let Some(path) = best_match(&candidates, screen, &size_of) {
-            chosen.push(path);
-        }
+            let all: Vec<&PathBuf> = pictures.iter().filter(|p| !chosen.contains(p)).collect();
+            best_match(&all, screen, &size_of)
+        });
+        chosen.extend(next);
     }
     shown.extend(chosen.iter().cloned());
     chosen
@@ -165,6 +164,9 @@ pub fn rotate(rotation: &Rotation, downloads: &Path, now: bool) -> Result<()> {
         screens.push((1920, 1080));
     }
     let chosen = choose(&pictures, &screens, &mut state.shown, size_of_picture);
+    if chosen.is_empty() {
+        bail!("no readable image in {}", folder.display());
+    }
     wallpaper::set(&chosen)?;
     state.changed_at = time;
     write_json("rotation.json", &state)
@@ -215,6 +217,18 @@ mod tests {
             choose(&pictures, &screen, &mut shown, size_of),
             paths(&["wide"])
         );
+    }
+
+    #[test]
+    fn an_unreadable_picture_does_not_stop_the_rotation() {
+        let pictures = paths(&["wide", "broken"]);
+        let mut shown = Vec::new();
+        for _ in 0..3 {
+            assert_eq!(
+                choose(&pictures, &[(1920, 1080)], &mut shown, size_of),
+                paths(&["wide"])
+            );
+        }
     }
 
     #[test]
