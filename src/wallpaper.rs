@@ -27,7 +27,10 @@ mod platform {
 
     /// A PowerShell run of `script` that opens no window.
     pub(crate) fn powershell(script: &str) -> Command {
-        let mut command = Command::new("powershell.exe");
+        // A bare name would run a `powershell.exe` placed next to the app first.
+        let root = std::env::var_os("SystemRoot").unwrap_or_else(|| "C:\\Windows".into());
+        let program = PathBuf::from(root).join("System32\\WindowsPowerShell\\v1.0\\powershell.exe");
+        let mut command = Command::new(program);
         command
             .args(["-NoProfile", "-NonInteractive", "-Command", script])
             .creation_flags(CREATE_NO_WINDOW);
