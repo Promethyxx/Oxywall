@@ -190,12 +190,12 @@ jobs:
         ln -sf $ANDROID_SDK_ROOT/platforms/android-37.0 $ANDROID_SDK_ROOT/platforms/android-37
     - name: Locate Kotlin
       run: echo "KOTLIN_HOME=$(dirname "$(dirname "$(readlink -f "$(command -v kotlinc)")")")" >> "$GITHUB_ENV"
+    - name: Install cargo-apk2
+      run: cargo install cargo-apk2 --locked
     - name: Setup keystore
       env:
         KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE }}
       run: echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/keystore.jks"
-    - name: Install cargo-apk2
-      run: cargo install cargo-apk2 --locked
     - name: Build APK
       run: cargo apk2 build --release --lib
       env:
