@@ -1,5 +1,6 @@
 //! Who made each picture, kept in a `credits.json` next to it.
 
+use crate::config::write_atomic;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -42,7 +43,7 @@ pub fn record(folder: &Path, file_name: &str, credit: &Credit) -> anyhow::Result
         Err(e) => return Err(e.into()),
     };
     all.insert(file_name.to_string(), credit.clone());
-    std::fs::write(path, serde_json::to_string_pretty(&all)?)?;
+    write_atomic(&path, serde_json::to_string_pretty(&all)?.as_bytes())?;
     Ok(())
 }
 

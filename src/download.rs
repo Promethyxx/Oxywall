@@ -1,4 +1,4 @@
-use crate::config::{SizeFilter, config_dir};
+use crate::config::{SizeFilter, config_dir, write_atomic};
 use crate::credits;
 use crate::lang::{Lang, fill};
 use crate::limits::{self, Limits, Usage, Waits, format_wait};
@@ -279,7 +279,7 @@ async fn download_image(
         message: fill(lang.wrong_size, &[&w, &h]),
     })?;
     let path = folder.join(format!("{}_{}x{}.{}", img.id, width, height, extension));
-    tokio::fs::write(&path, &bytes).await?;
+    write_atomic(&path, &bytes)?;
     let file_name = path.file_name().unwrap_or_default().to_string_lossy();
     if let Err(e) = credits::record(folder, &file_name, &img.credit) {
         (retry.log)(format!("  ⚠️ credits.json: {e}"));

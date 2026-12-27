@@ -299,10 +299,25 @@ pub(crate) fn config_dir() -> PathBuf {
     crate::android::data_dir().join("oxywall_config")
 }
 
+/// Replaces the file in one step, so an interruption never leaves half of it.
+pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    let mut part = path.as_os_str().to_owned();
+    part.push(".part");
+    let part = PathBuf::from(part);
+    let written = std::fs::write(&part, bytes).and_then(|()| std::fs::rename(&part, path));
+    if written.is_err() {
+        let _ = std::fs::remove_file(&part);
+    }
+    written
+}
+
 pub(crate) fn write_json<T: Serialize>(name: &str, value: &T) -> Result<()> {
     let dir = config_dir();
     std::fs::create_dir_all(&dir)?;
-    std::fs::write(dir.join(name), serde_json::to_string_pretty(value)?)?;
+    write_atomic(
+        &dir.join(name),
+        serde_json::to_string_pretty(value)?.as_bytes(),
+    )?;
     Ok(())
 }
 
@@ -507,5 +522,17 @@ mod tests {
         assert_eq!(filter(&[(1080, 1920)]).orientation(), Some("portrait"));
         assert_eq!(filter(&[(1080, 1080)]).orientation(), Some("landscape"));
         assert_eq!(filter(&[(1920, 1080), (1080, 1920)]).orientation(), None);
+    }
+
+    #[test]
+    fn writing_replaces_the_file_without_leftovers() -> std::io::Result<()> {
+        let dir = std::env::temp_dir().join(format!("oxywall_atomic_{}", std::process::id()));
+        std::fs::create_dir_all(&dir)?;
+        let path = dir.join("a.json");
+        write_atomic(&path, b"old")?;
+        write_atomic(&path, b"new")?;
+        assert_eq!(std::fs::read(&path)?, b"new");
+        assert_eq!(std::fs::read_dir(&dir)?.count(), 1);
+        std::fs::remove_dir_all(dir)
     }
 }

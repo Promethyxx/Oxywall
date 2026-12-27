@@ -35,7 +35,7 @@ impl Usage {
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir)?;
         }
-        std::fs::write(path, serde_json::to_vec(self)?)
+        crate::config::write_atomic(path, &serde_json::to_vec(self)?)
     }
 
     /// Records one request, or returns the seconds to wait before one is allowed.
