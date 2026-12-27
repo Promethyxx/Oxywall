@@ -68,6 +68,7 @@ name = "android.permission.INTERNET"
 name = "android.permission.SET_WALLPAPER"
 
 [package.metadata.android.application]
+allow_backup = false
 label = "Oxywall"
 icon = "@mipmap/ic_launcher"
 has_code = true
