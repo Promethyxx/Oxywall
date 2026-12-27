@@ -1,3 +1,55 @@
+## [2.1.0] - 2026-12-27
+
+### 🚀 Features
+
+- *(keys)* Store API keys in the system keyring
+- *(credits)* Save the author and license of each picture
+- *(rotation)* Log the errors of scheduled runs
+
+### 🐛 Bug Fixes
+
+- *(rotation)* Keep rotating when a picture cannot be read
+- *(env)* Keep unrelated lines when saving the .env file
+- *(windows)* Schedule the Store version through its execution alias
+- *(flatpak)* Hide wallpaper and rotation controls that cannot work
+- *(rotation)* Untick the rotation when scheduling it fails
+- *(config)* Report and keep an unreadable config.json
+- *(download)* Do not stop the whole run on a folder or log error
+- *(download)* Do not fetch again images of the wrong size
+- *(linux)* Detect screens rotated to portrait
+- *(sources)* Keep a source enabled after a bad request
+- *(ui)* Remember the chosen theme
+- *(android)* Keep API keys out of cloud backups
+- *(windows)* Run PowerShell from its system folder
+- *(sources)* Sanitize identifiers received from the APIs
+- *(download)* Require HTTPS and limit the size of responses
+- *(flatpak)* Narrow the sandbox permissions
+- *(ui)* Limit the log kept in memory
+- *(storage)* Write pictures and settings in one step
+
+### 📚 Documentation
+
+- *(privacy)* Describe what is really sent and stored
+
+### 🚜 Refactor
+
+- Remove unwrap and expect outside tests
+
+### 🧪 Testing
+
+- *(fuzz)* Cover picture inspection and .env files, and keep the corpus
+
+### ⚙️ Miscellaneous Tasks
+
+- Merge Android build into CI/CD workflow
+- Merge coverage and Scorecard workflows
+- Run fuzz, coverage and Scorecard weekly
+- Delete previous runs after success in every workflow
+- Pass the Android keystore and password without writing them in the checkout
+- Decode the Android keystore only after installing the tools
+- Publish checksums and provenance, and never overwrite a release
+- Lint and test on Windows and macOS
+- Replace deprecated launchctl, AppStream and Actions settings
 ## [2.0.0] - 2026-12-24
 
 ### 🚀 Features
