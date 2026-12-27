@@ -2,6 +2,7 @@ use crate::config::{SizeFilter, config_dir};
 use crate::credits;
 use crate::lang::{Lang, fill};
 use crate::limits::{self, Limits, Usage, Waits, format_wait};
+use crate::picture::inspect;
 use crate::sources::{Image, MAX_JSON_BYTES, Source, blocks_source, http_error, read_body};
 use anyhow::Result;
 use eframe::egui;
@@ -257,25 +258,6 @@ fn folder_name(query: &str) -> String {
     } else {
         name.to_string()
     }
-}
-
-const JXL_SIGNATURES: [&[u8]; 2] = [&[0xFF, 0x0A], b"\0\0\0\x0cJXL \r\n\x87\n"];
-
-/// The extension and the size of the picture held in `bytes`.
-fn inspect(bytes: &[u8], announced: (u32, u32)) -> Result<(&'static str, (u32, u32))> {
-    // JPEG XL cannot be decoded here, so the size given by the source is trusted.
-    if JXL_SIGNATURES.iter().any(|s| bytes.starts_with(s)) {
-        return Ok(("jxl", announced));
-    }
-    let extension = match image::guess_format(bytes)? {
-        image::ImageFormat::Jpeg => "jpg",
-        image::ImageFormat::Png => "png",
-        other => anyhow::bail!("unsupported format: {:?}", other),
-    };
-    let size = image::ImageReader::new(std::io::Cursor::new(bytes))
-        .with_guessed_format()?
-        .into_dimensions()?;
-    Ok((extension, size))
 }
 
 async fn download_image(
@@ -623,19 +605,6 @@ mod tests {
         save_rejected(&file, "nasa_a b", (10, 20)).await?;
         assert_eq!(load_rejected(&file).await.get("nasa_a b"), Some(&(10, 20)));
         std::fs::remove_dir_all(dir).ok();
-        Ok(())
-    }
-
-    #[test]
-    fn inspect_follows_the_content() -> Result<()> {
-        let jpeg = encode(16, 8, image::ImageFormat::Jpeg)?;
-        assert_eq!(inspect(&jpeg, (0, 0))?, ("jpg", (16, 8)));
-        let png = encode(8, 16, image::ImageFormat::Png)?;
-        assert_eq!(inspect(&png, (1, 1))?, ("png", (8, 16)));
-        for signature in JXL_SIGNATURES {
-            assert_eq!(inspect(signature, (64, 36))?, ("jxl", (64, 36)));
-        }
-        assert!(inspect(b"not an image", (0, 0)).is_err());
         Ok(())
     }
 

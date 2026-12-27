@@ -5,6 +5,8 @@
 mod config;
 #[path = "../../src/credits.rs"]
 mod credits;
+#[path = "../../src/envfile.rs"]
+mod envfile;
 #[path = "../../src/lang/mod.rs"]
 mod lang;
 #[path = "../../src/limits.rs"]
@@ -35,5 +37,11 @@ fuzz_target!(|text: &str| {
     }
     if let Ok(mut usage) = serde_json::from_str::<limits::Usage>(text) {
         let _ = usage.acquire("pexels", 1, 3600, limits::now());
+    }
+    let _ = envfile::parse(text).count();
+    let values = [("PEXELS_API_KEY", "key"), ("FLICKR_API_KEY", "")];
+    let merged = envfile::merge(text, &values);
+    if !text.contains('\r') {
+        assert_eq!(envfile::merge(&merged, &values), merged);
     }
 });

@@ -24,5 +24,6 @@ Requires Rust nightly, on Linux.
 * cargo install cargo-fuzz --locked
 * cargo +nightly fuzz run api
 * cargo +nightly fuzz run files
+* cargo +nightly fuzz run images
 
 On GitHub, run the `Oxywall Fuzz` workflow manually.

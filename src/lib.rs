@@ -9,6 +9,7 @@ mod keys;
 mod lang;
 mod limits;
 #[cfg(not(target_os = "android"))]
+mod picture;
 mod rotation;
 #[cfg(not(target_os = "android"))]
 mod scheduler;
