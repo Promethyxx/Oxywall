@@ -86,7 +86,9 @@ jobs:
           <summary>Oxywall</summary>
           <metadata_license>CC0-1.0</metadata_license>
           <project_license>${LICENSE}</project_license>
-          <developer_name>Promethyxx</developer_name>
+          <developer id="io.github.Promethyxx">
+            <name>Promethyxx</name>
+          </developer>
           <url type="homepage">https://github.com/Promethyxx/Oxywall</url>
           <description>
             <p>Oxywall</p>

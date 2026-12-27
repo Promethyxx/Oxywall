@@ -83,6 +83,12 @@ mod platform {
         Ok(home.join(format!("Library/LaunchAgents/{LABEL}.plist")))
     }
 
+    /// The launchd domain of the logged in user.
+    fn domain() -> Result<String> {
+        let id = run(Command::new("id").arg("-u"))?;
+        Ok(format!("gui/{}", id.trim()))
+    }
+
     pub fn install(exe: &str, trigger: Trigger) -> Result<()> {
         let path = plist()?;
         remove()?;
@@ -113,13 +119,20 @@ mod platform {
             std::fs::create_dir_all(dir)?;
         }
         std::fs::write(&path, content)?;
-        run(Command::new("launchctl").arg("load").arg(&path)).map(drop)
+        run(Command::new("launchctl")
+            .arg("bootstrap")
+            .arg(domain()?)
+            .arg(&path))
+        .map(drop)
     }
 
     pub fn remove() -> Result<()> {
         let path = plist()?;
         if path.exists() {
-            run(Command::new("launchctl").arg("unload").arg(&path))?;
+            // Fails when the agent is not loaded, which removing its file settles anyway.
+            let _ = run(Command::new("launchctl")
+                .arg("bootout")
+                .arg(format!("{}/{LABEL}", domain()?)));
             std::fs::remove_file(path)?;
         }
         Ok(())
