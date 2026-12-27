@@ -2,6 +2,7 @@
 mod android;
 mod config;
 mod download;
+mod envfile;
 mod lang;
 mod limits;
 #[cfg(not(target_os = "android"))]

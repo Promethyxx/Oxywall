@@ -64,7 +64,7 @@ Keys are read at startup from, in order:
 1. the environment variables above, if they are set;
 2. the `.env` file whose path is saved in the settings. Values from the file replace the ones from the environment.
 
-Use **Browse…** in the Config tab to pick a `.env` file. Once at least one key is filled in, **Save .env…** (or **Update .env…** when a file is already selected) writes all six variables to the file you choose and remembers its path. Oxywall does not write keys anywhere else on desktop.
+Use **Browse…** in the Config tab to pick a `.env` file. Once at least one key is filled in, **Save .env…** (or **Update .env…** when a file is already selected) writes all seven variables to the file you choose and remembers its path. Other variables and comments already in that file are kept. Oxywall does not write keys anywhere else on desktop.
 
 The `.env` format is one `NAME=value` per line. Empty lines and lines starting with `#` are ignored, and surrounding quotes are removed:
 

@@ -13,6 +13,7 @@ use crate::config::config_dir;
 #[cfg(not(target_os = "android"))]
 use crate::config::default_output_dir;
 use crate::config::{AppConfig, Rotation, Sizes, load_config, write_json};
+use crate::envfile;
 use crate::lang::{self, Language, fill};
 use crate::limits::{Limits, Waits};
 use crate::sources::Source;
@@ -200,23 +201,9 @@ impl OxywallApp {
         let Ok(content) = std::fs::read_to_string(path) else {
             return;
         };
-        for line in content.trim_start_matches('\u{feff}').lines() {
-            let line = line.trim();
-            if line.starts_with('#') {
-                continue;
-            }
-            let Some((key, val)) = line.split_once('=') else {
-                continue;
-            };
-            let val = val
-                .trim()
-                .trim_matches('"')
-                .trim_matches('\'')
-                .trim()
-                .to_string();
-            let name = key.trim();
+        for (name, value) in envfile::parse(&content) {
             if let Some(source) = Source::ALL.into_iter().find(|s| s.env_var() == Some(name)) {
-                self.keys.insert(source, val);
+                self.keys.insert(source, value.to_string());
             }
         }
     }
@@ -225,31 +212,30 @@ impl OxywallApp {
     fn save_keys(&mut self) {
         let dir = config_dir();
         let path = dir.join(".env");
-        let saved =
-            std::fs::create_dir_all(&dir).and_then(|()| std::fs::write(&path, self.env_content()));
+        let saved = std::fs::create_dir_all(&dir).and_then(|()| self.save_env(&path));
         if saved.is_err() {
             self.log_lines
                 .push(fill(self.language.text().write_failed, &[&path.display()]));
         }
     }
 
-    fn env_content(&self) -> String {
-        Source::ALL
+    /// Writes the keys into `path`, keeping the lines it does not manage.
+    fn save_env(&self, path: &Path) -> std::io::Result<()> {
+        let existing = match std::fs::read_to_string(path) {
+            Ok(content) => content,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+            Err(e) => return Err(e),
+        };
+        let values: Vec<(&str, &str)> = Source::ALL
             .into_iter()
-            .filter_map(|s| {
-                let var = s.env_var()?;
-                Some(format!(
-                    "{}={}\n",
-                    var,
-                    self.keys.get(&s).map_or("", |k| k.trim())
-                ))
-            })
-            .collect()
+            .filter_map(|s| Some((s.env_var()?, self.keys.get(&s).map_or("", |k| k.trim()))))
+            .collect();
+        std::fs::write(path, envfile::merge(&existing, &values))
     }
 
     #[cfg(not(target_os = "android"))]
     fn write_env_file(&mut self, path: &Path) {
-        if std::fs::write(path, self.env_content()).is_ok() {
+        if self.save_env(path).is_ok() {
             self.env_path = path.to_string_lossy().into_owned();
             self.persist_config();
             self.log_lines
