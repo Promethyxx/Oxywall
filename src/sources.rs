@@ -1,4 +1,5 @@
 use crate::config::SizeFilter;
+use crate::credits::{Credit, plain_text};
 use anyhow::Result;
 use reqwest::{Client, RequestBuilder, StatusCode, Url};
 use serde::{Deserialize, Deserializer};
@@ -8,6 +9,9 @@ pub struct Image {
     pub url: String,
     pub width: u32,
     pub height: u32,
+    pub credit: Credit,
+    /// Address Unsplash asks to call when one of its pictures is downloaded.
+    pub ping: Option<String>,
 }
 
 #[derive(Debug)]
@@ -90,6 +94,24 @@ fn is_picture_url(url: &str) -> bool {
         .any(|ext| path.ends_with(ext))
 }
 
+const UTM: &str = "?utm_source=oxywall&utm_medium=referral";
+
+fn flickr_license(id: u32) -> Option<&'static str> {
+    Some(match id {
+        1 => "CC BY-NC-SA 2.0",
+        2 => "CC BY-NC 2.0",
+        3 => "CC BY-NC-ND 2.0",
+        4 => "CC BY 2.0",
+        5 => "CC BY-SA 2.0",
+        6 => "CC BY-ND 2.0",
+        7 => "No known copyright restrictions",
+        8 => "United States Government Work",
+        9 => "CC0 1.0",
+        10 => "Public Domain Mark 1.0",
+        _ => return None,
+    })
+}
+
 fn secure(url: String) -> String {
     match url.strip_prefix("http://") {
         Some(rest) => format!("https://{rest}"),
@@ -122,6 +144,12 @@ struct PexelsSearch {
 #[derive(Deserialize)]
 struct PexelsPhoto {
     id: u64,
+    #[serde(default)]
+    url: Option<String>,
+    #[serde(default)]
+    photographer: Option<String>,
+    #[serde(default)]
+    photographer_url: Option<String>,
     width: u32,
     height: u32,
     src: PexelsSrc,
@@ -143,6 +171,26 @@ struct UnsplashPhoto {
     width: u32,
     height: u32,
     urls: UnsplashUrls,
+    #[serde(default)]
+    user: Option<UnsplashUser>,
+    #[serde(default)]
+    links: UnsplashLinks,
+}
+
+#[derive(Deserialize)]
+struct UnsplashUser {
+    #[serde(default)]
+    name: Option<String>,
+    #[serde(default)]
+    links: UnsplashLinks,
+}
+
+#[derive(Deserialize, Default)]
+struct UnsplashLinks {
+    #[serde(default)]
+    html: Option<String>,
+    #[serde(default)]
+    download_location: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -167,6 +215,10 @@ struct PixabayPhoto {
     full_hd_url: Option<String>,
     #[serde(rename = "largeImageURL")]
     large_image_url: Option<String>,
+    #[serde(default)]
+    user: Option<String>,
+    #[serde(default, rename = "pageURL")]
+    page_url: Option<String>,
 }
 
 fn scale_to_box(width: u32, height: u32, max: u32) -> (u32, u32) {
@@ -208,6 +260,8 @@ struct WallhavenSearch {
 struct WallhavenPhoto {
     id: String,
     path: String,
+    #[serde(default)]
+    url: Option<String>,
     #[serde(deserialize_with = "flex")]
     dimension_x: u32,
     #[serde(deserialize_with = "flex")]
@@ -266,6 +320,12 @@ struct FlickrPage {
 struct FlickrPhoto {
     #[serde(deserialize_with = "flex_id")]
     id: String,
+    #[serde(default)]
+    owner: Option<String>,
+    #[serde(default)]
+    ownername: Option<String>,
+    #[serde(default, deserialize_with = "flex_opt")]
+    license: Option<u32>,
     url_o: Option<String>,
     #[serde(default, deserialize_with = "flex_opt")]
     width_o: Option<u32>,
@@ -304,6 +364,16 @@ struct OpenverseSearch {
 struct OpenversePhoto {
     id: String,
     url: String,
+    #[serde(default)]
+    creator: Option<String>,
+    #[serde(default)]
+    creator_url: Option<String>,
+    #[serde(default)]
+    foreign_landing_url: Option<String>,
+    #[serde(default)]
+    license: Option<String>,
+    #[serde(default)]
+    license_version: Option<String>,
     #[serde(default, deserialize_with = "flex_opt")]
     width: Option<u32>,
     #[serde(default, deserialize_with = "flex_opt")]
@@ -340,6 +410,10 @@ struct WikimediaInfo {
     size: u64,
     #[serde(default)]
     mime: String,
+    #[serde(default)]
+    descriptionurl: Option<String>,
+    #[serde(default)]
+    extmetadata: serde_json::Value,
 }
 
 #[derive(Deserialize)]
@@ -351,6 +425,10 @@ struct BingArchive {
 struct BingImage {
     startdate: String,
     urlbase: String,
+    #[serde(default)]
+    copyright: Option<String>,
+    #[serde(default)]
+    copyrightlink: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -361,6 +439,8 @@ struct ApodPicture {
     url: Option<String>,
     #[serde(default)]
     hdurl: Option<String>,
+    #[serde(default)]
+    copyright: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -386,6 +466,12 @@ struct NasaItem {
 #[derive(Deserialize)]
 struct NasaData {
     nasa_id: String,
+    #[serde(default)]
+    photographer: Option<String>,
+    #[serde(default)]
+    secondary_creator: Option<String>,
+    #[serde(default)]
+    center: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -408,6 +494,16 @@ struct ClevelandSearch {
 struct ClevelandArtwork {
     id: u64,
     images: Option<ClevelandImages>,
+    #[serde(default)]
+    url: Option<String>,
+    #[serde(default)]
+    creators: Vec<ClevelandCreator>,
+}
+
+#[derive(Deserialize)]
+struct ClevelandCreator {
+    #[serde(default)]
+    description: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -676,7 +772,7 @@ impl Source {
                     ("content_types", "0".into()),
                     ("media", "photos".into()),
                     ("license", "1,2,3,4,5,6,7,8,9,10".into()),
-                    ("extras", "url_o,url_k,url_h".into()),
+                    ("extras", "url_o,url_k,url_h,owner_name,license".into()),
                     ("format", "json".into()),
                     ("nojsoncallback", "1".into()),
                 ]);
@@ -720,7 +816,8 @@ impl Source {
                     ("gsrlimit", WIKIMEDIA_PAGE.to_string()),
                     ("gsroffset", ((page - 1) * WIKIMEDIA_PAGE).to_string()),
                     ("prop", "imageinfo".into()),
-                    ("iiprop", "url|size|mime".into()),
+                    ("iiprop", "url|size|mime|extmetadata".into()),
+                    ("iiextmetadatafilter", "Artist|LicenseShortName".into()),
                 ]);
                 "https://commons.wikimedia.org/w/api.php"
             }
@@ -766,7 +863,8 @@ impl Source {
                         format!("Template:Potd/{}", utc_date(crate::limits::now())),
                     ),
                     ("prop", "imageinfo".into()),
-                    ("iiprop", "url|size|mime".into()),
+                    ("iiprop", "url|size|mime|extmetadata".into()),
+                    ("iiextmetadatafilter", "Artist|LicenseShortName".into()),
                 ]);
                 "https://commons.wikimedia.org/w/api.php"
             }
@@ -792,12 +890,18 @@ impl Source {
         filter: &SizeFilter,
         page: u32,
     ) -> Result<(Vec<Image>, usize, bool)> {
-        let image = |prefix: &str, id: &str, url: String, (width, height): (u32, u32)| Image {
-            id: format!("{}_{}", prefix, file_safe(id)),
-            url: secure(url),
-            width,
-            height,
-        };
+        let image =
+            |prefix: &str, id: &str, url: String, (width, height): (u32, u32), credit| Image {
+                id: format!("{}_{}", prefix, file_safe(id)),
+                url: secure(url),
+                width,
+                height,
+                credit: Credit {
+                    source: self.name().to_string(),
+                    ..credit
+                },
+                ping: None,
+            };
         match self {
             Source::Pexels => {
                 let data: PexelsSearch = serde_json::from_slice(body)?;
@@ -808,7 +912,20 @@ impl Source {
                     .into_iter()
                     .filter_map(|p| {
                         let size = filter.pick(p.width, p.height)?;
-                        Some(image("pexels", &p.id.to_string(), p.src.original, size))
+                        let credit = Credit {
+                            author: p.photographer,
+                            author_url: p.photographer_url,
+                            page: p.url,
+                            license: Some("Pexels License".to_string()),
+                            ..Credit::default()
+                        };
+                        Some(image(
+                            "pexels",
+                            &p.id.to_string(),
+                            p.src.original,
+                            size,
+                            credit,
+                        ))
                     })
                     .collect();
                 Ok((images, scanned, more))
@@ -821,7 +938,19 @@ impl Source {
                     .into_iter()
                     .filter_map(|p| {
                         let size = filter.pick(p.width, p.height)?;
-                        Some(image("unsplash", &p.id, p.urls.raw, size))
+                        let (author, author_url) =
+                            p.user.map_or((None, None), |u| (u.name, u.links.html));
+                        let credit = Credit {
+                            author,
+                            author_url: author_url.map(|url| url + UTM),
+                            page: p.links.html.map(|url| url + UTM),
+                            license: Some("Unsplash License".to_string()),
+                            ..Credit::default()
+                        };
+                        Some(Image {
+                            ping: p.links.download_location,
+                            ..image("unsplash", &p.id, p.urls.raw, size, credit)
+                        })
                     })
                     .collect();
                 Ok((images, scanned, scanned > 0))
@@ -835,7 +964,19 @@ impl Source {
                     .filter_map(|p| {
                         let (url, avail_w, avail_h) = p.best_source()?;
                         let size = filter.pick(avail_w, avail_h)?;
-                        Some(image("pixabay", &p.id.to_string(), url.to_string(), size))
+                        let credit = Credit {
+                            author: p.user.clone(),
+                            page: p.page_url.clone(),
+                            license: Some("Pixabay Content License".to_string()),
+                            ..Credit::default()
+                        };
+                        Some(image(
+                            "pixabay",
+                            &p.id.to_string(),
+                            url.to_string(),
+                            size,
+                            credit,
+                        ))
                     })
                     .collect();
                 Ok((images, scanned, scanned == 200))
@@ -850,7 +991,11 @@ impl Source {
                     .filter(|p| is_picture_url(&p.path))
                     .filter_map(|p| {
                         let size = filter.pick(p.dimension_x, p.dimension_y)?;
-                        Some(image("wallhaven", &p.id, p.path, size))
+                        let credit = Credit {
+                            page: p.url,
+                            ..Credit::default()
+                        };
+                        Some(image("wallhaven", &p.id, p.path, size, credit))
                     })
                     .collect();
                 Ok((images, scanned, more))
@@ -869,7 +1014,8 @@ impl Source {
                     .filter_map(|p| {
                         let url = p.src.filter(|u| is_picture_url(u))?;
                         let size = filter.pick(p.width, p.height)?;
-                        Some(image("alphacoders", &p.content_id, url, size))
+                        let credit = Credit::default();
+                        Some(image("alphacoders", &p.content_id, url, size, credit))
                     })
                     .collect();
                 Ok((images, scanned, scanned >= ALPHACODERS_PAGE))
@@ -891,7 +1037,15 @@ impl Source {
                         p.variants().into_iter().find_map(|(url, w, h)| {
                             let url = url.filter(|u| is_picture_url(u))?;
                             let size = filter.pick(w?, h?)?;
-                            Some(image("flickr", &p.id, url.clone(), size))
+                            let credit = Credit {
+                                author: p.ownername.clone(),
+                                page: p.owner.as_ref().map(|owner| {
+                                    format!("https://www.flickr.com/photos/{owner}/{}", p.id)
+                                }),
+                                license: p.license.and_then(flickr_license).map(String::from),
+                                ..Credit::default()
+                            };
+                            Some(image("flickr", &p.id, url.clone(), size, credit))
                         })
                     })
                     .collect();
@@ -907,7 +1061,18 @@ impl Source {
                     .filter(|p| is_picture_url(&p.url))
                     .filter_map(|p| {
                         let size = filter.pick(p.width?, p.height?)?;
-                        Some(image("openverse", &p.id, p.url, size))
+                        let license = p.license.map(|name| {
+                            let version = p.license_version.unwrap_or_default();
+                            format!("{name} {version}").trim().to_string()
+                        });
+                        let credit = Credit {
+                            author: p.creator,
+                            author_url: p.creator_url,
+                            page: p.foreign_landing_url,
+                            license,
+                            ..Credit::default()
+                        };
+                        Some(image("openverse", &p.id, p.url, size, credit))
                     })
                     .collect();
                 Ok((images, scanned, more))
@@ -927,7 +1092,22 @@ impl Source {
                             return None;
                         }
                         let size = filter.pick(info.width, info.height)?;
-                        Some(image(self.id(), &p.pageid.to_string(), info.url, size))
+                        let meta = |key: &str| {
+                            plain_text(info.extmetadata.get(key)?.get("value")?.as_str()?)
+                        };
+                        let credit = Credit {
+                            author: meta("Artist"),
+                            license: meta("LicenseShortName"),
+                            page: info.descriptionurl,
+                            ..Credit::default()
+                        };
+                        Some(image(
+                            self.id(),
+                            &p.pageid.to_string(),
+                            info.url,
+                            size,
+                            credit,
+                        ))
                     })
                     .collect();
                 Ok((images, scanned, more))
@@ -941,13 +1121,22 @@ impl Source {
                     .items
                     .into_iter()
                     .filter_map(|item| {
-                        let id = item.data.into_iter().next()?.nasa_id;
+                        let data = item.data.into_iter().next()?;
+                        let id = data.nasa_id;
                         let link = item.links.into_iter().find(|l| l.rel == "canonical")?;
                         if !is_picture_url(&link.href) {
                             return None;
                         }
                         let size = filter.pick(link.width?, link.height?)?;
-                        Some(image("nasa", &id, link.href, size))
+                        let credit = Credit {
+                            author: data.photographer.or(data.secondary_creator).or(data.center),
+                            page: Url::parse("https://images.nasa.gov/details/")
+                                .and_then(|base| base.join(&id))
+                                .ok()
+                                .map(String::from),
+                            ..Credit::default()
+                        };
+                        Some(image("nasa", &id, link.href, size, credit))
                     })
                     .collect();
                 Ok((images, scanned, more))
@@ -964,7 +1153,19 @@ impl Source {
                             return None;
                         }
                         let size = filter.pick(print.width, print.height)?;
-                        Some(image("cleveland", &art.id.to_string(), print.url, size))
+                        let credit = Credit {
+                            author: art.creators.into_iter().find_map(|c| c.description),
+                            page: art.url,
+                            license: Some("CC0".to_string()),
+                            ..Credit::default()
+                        };
+                        Some(image(
+                            "cleveland",
+                            &art.id.to_string(),
+                            print.url,
+                            size,
+                            credit,
+                        ))
                     })
                     .collect();
                 Ok((images, scanned, scanned as u32 >= CLEVELAND_PAGE))
@@ -980,7 +1181,12 @@ impl Source {
                             .iter()
                             .find_map(|&((w, h), suffix)| Some((filter.pick(w, h)?, suffix)))?;
                         let url = format!("https://www.bing.com{}_{}.jpg", p.urlbase, suffix);
-                        Some(image("bing", &p.startdate, url, size))
+                        let credit = Credit {
+                            author: p.copyright,
+                            page: p.copyrightlink,
+                            ..Credit::default()
+                        };
+                        Some(image("bing", &p.startdate, url, size, credit))
                     })
                     .collect();
                 Ok((images, scanned, false))
@@ -992,7 +1198,17 @@ impl Source {
                     .hdurl
                     .or(data.url)
                     .filter(|u| data.media_type == "image" && is_picture_url(u))
-                    .map(|url| image("apod", &data.date, url, (0, 0)))
+                    .map(|url| {
+                        let day = data.date.replace('-', "");
+                        let credit = Credit {
+                            author: data.copyright.as_deref().and_then(plain_text),
+                            page: day
+                                .get(2..)
+                                .map(|day| format!("https://apod.nasa.gov/apod/ap{day}.html")),
+                            ..Credit::default()
+                        };
+                        image("apod", &data.date, url, (0, 0), credit)
+                    })
                     .into_iter()
                     .collect();
                 Ok((images, 1, false))
@@ -1152,6 +1368,20 @@ mod tests {
             images.first().map(|i| i.url.as_str()),
             Some("https://a/1.jpg")
         );
+        Ok(())
+    }
+
+    #[test]
+    fn unsplash_pictures_carry_their_credit() -> Result<()> {
+        let body = br#"{"results":[{"id":"u","width":1920,"height":1080,"urls":{"raw":"https://a/u"},
+            "user":{"name":"Jane","links":{"html":"https://unsplash.com/@jane"}},
+            "links":{"html":"https://unsplash.com/photos/u","download_location":"https://api.unsplash.com/photos/u/download?ixid=1"}}]}"#;
+        let (images, _, _) = Source::Unsplash.parse(body, &filter(), 1)?;
+        let found = images.first().map(|i| (i.credit.clone(), i.ping.clone()));
+        let (credit, ping) = found.unwrap_or_default();
+        assert_eq!(credit.author.as_deref(), Some("Jane"));
+        assert!(credit.author_url.is_some_and(|url| url.ends_with(UTM)));
+        assert!(ping.is_some_and(|url| url.contains("/download")));
         Ok(())
     }
 

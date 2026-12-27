@@ -3,6 +3,8 @@
 
 #[path = "../../src/config.rs"]
 mod config;
+#[path = "../../src/credits.rs"]
+mod credits;
 #[path = "../../src/lang/mod.rs"]
 mod lang;
 #[path = "../../src/limits.rs"]

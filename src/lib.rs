@@ -1,6 +1,7 @@
 #[cfg(target_os = "android")]
 mod android;
 mod config;
+mod credits;
 mod download;
 mod envfile;
 #[cfg(not(target_os = "android"))]

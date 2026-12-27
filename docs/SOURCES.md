@@ -71,4 +71,4 @@ Bing daily, NASA APOD and the Wikimedia picture of the day ignore the themes: ea
 
 ## Licenses and attribution
 
-Oxywall does not save author, source or license information next to the images (see the [roadmap](../ROADMAP.MD)). Each service has its own terms: check them before reusing or redistributing images. The image file name starts with the source, followed by the image ID, which lets you find the original page.
+Each download folder has a `credits.json` giving, for every file, its source and, when the service sends them, the author, the page of the picture and the license. Unsplash is also told about each download, as its API guidelines require. Each service has its own terms: check them before reusing or redistributing images. The image file name starts with the source, followed by the image ID, which lets you find the original page.

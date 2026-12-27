@@ -1,4 +1,5 @@
 use crate::config::{SizeFilter, config_dir};
+use crate::credits;
 use crate::lang::{Lang, fill};
 use crate::limits::{self, Limits, Usage, Waits, format_wait};
 use crate::sources::{Image, MAX_JSON_BYTES, Source, blocks_source, http_error, read_body};
@@ -296,7 +297,11 @@ async fn download_image(
         message: fill(lang.wrong_size, &[&w, &h]),
     })?;
     let path = folder.join(format!("{}_{}x{}.{}", img.id, width, height, extension));
-    tokio::fs::write(path, &bytes).await?;
+    tokio::fs::write(&path, &bytes).await?;
+    let file_name = path.file_name().unwrap_or_default().to_string_lossy();
+    if let Err(e) = credits::record(folder, &file_name, &img.credit) {
+        (retry.log)(format!("  ⚠️ credits.json: {e}"));
+    }
     Ok((width, height))
 }
 
@@ -446,6 +451,17 @@ async fn download_job(client: &Client, job: Job, log: &dyn Fn(String)) -> Result
             }
             match download_image(client, img, &folder, &job.filter, lang, &retry).await {
                 Ok((width, height)) => {
+                    let unsplash = keys.iter().find(|(source, _)| *source == Source::Unsplash);
+                    if let Some(((_, key), url)) = unsplash.zip(img.ping.as_deref()) {
+                        // Counted against the quota, but sent even when it is used up.
+                        let _ = quota.acquire(Source::Unsplash);
+                        let request = client
+                            .get(url)
+                            .header(header::AUTHORIZATION, format!("Client-ID {key}"));
+                        if let Err(e) = retry.send(request, "Unsplash", || false).await {
+                            log(format!("  ⚠️ Unsplash — {e}"));
+                        }
+                    }
                     let size = format!("{}x{}", width, height);
                     if let Err(e) = save_log(&log_file, &img.id).await {
                         log(format!("  ⚠️ {}: {}", log_file.display(), e));
@@ -649,6 +665,8 @@ mod tests {
             url,
             width: 64,
             height: 36,
+            credit: Default::default(),
+            ping: None,
         }
     }
 
@@ -673,6 +691,7 @@ mod tests {
         download_image(&client, &picture(url.clone()), &dir, &filter, lang, &retry).await?;
         assert_eq!(std::fs::read(&saved)?, bytes);
         std::fs::remove_file(&saved)?;
+        assert!(dir.join("credits.json").exists());
 
         let other = SizeFilter {
             targets: vec![(32, 18)],

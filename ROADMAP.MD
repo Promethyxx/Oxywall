@@ -5,8 +5,6 @@
 ## 🟡 NEXT
 ### chore:
 - WinGet release
-### feat:
-- Attribution: save author, source and license next to each image
 
 ## 🔵 LATER
 ### feat:
