@@ -48,29 +48,30 @@ pub fn rotate() -> anyhow::Result<()> {
 
 #[cfg(not(target_os = "android"))]
 pub fn run() -> eframe::Result {
-    let icon = {
-        let img = image::load_from_memory(LOGO_ICON_PNG)
-            .expect("icon decode")
-            .to_rgba8();
-        let (w, h) = img.dimensions();
+    let icon = image::load_from_memory(LOGO_ICON_PNG).ok().map(|img| {
+        let img = img.to_rgba8();
+        let (width, height) = img.dimensions();
         egui::IconData {
             rgba: img.into_raw(),
-            width: w,
-            height: h,
+            width,
+            height,
         }
-    };
+    });
 
-    start(eframe::NativeOptions {
+    let mut options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("Oxywall")
             .with_app_id("io.github.Promethyxx.Oxywall")
             .with_inner_size([720.0, 700.0])
             .with_min_inner_size([560.0, 560.0])
-            .with_maximized(!cfg!(feature = "screenshots"))
-            .with_icon(icon),
+            .with_maximized(!cfg!(feature = "screenshots")),
         persistence_path: Some(config::config_dir().join("window.ron")),
         ..Default::default()
-    })
+    };
+    if let Some(icon) = icon {
+        options.viewport = options.viewport.with_icon(icon);
+    }
+    start(options)
 }
 
 #[cfg(target_os = "android")]

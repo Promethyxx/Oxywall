@@ -526,12 +526,14 @@ fn apply_fonts(ctx: &egui::Context, language: Language) {
 }
 
 fn load_texture(ctx: &egui::Context, name: &str, bytes: &[u8]) -> egui::TextureHandle {
-    let image = image::load_from_memory(bytes)
-        .expect("Failed to decode image")
-        .to_rgba8();
-    let (w, h) = image.dimensions();
-    let color_image =
-        egui::ColorImage::from_rgba_unmultiplied([w as usize, h as usize], image.as_raw());
+    let color_image = image::load_from_memory(bytes).map_or_else(
+        |_| egui::ColorImage::example(),
+        |image| {
+            let image = image.to_rgba8();
+            let (w, h) = image.dimensions();
+            egui::ColorImage::from_rgba_unmultiplied([w as usize, h as usize], image.as_raw())
+        },
+    );
     ctx.load_texture(name, color_image, egui::TextureOptions::LINEAR)
 }
 

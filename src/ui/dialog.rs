@@ -3,7 +3,7 @@ use crate::lang::fill;
 use crate::{rotation, scheduler, wallpaper};
 use eframe::egui;
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex, mpsc};
+use std::sync::{Arc, Mutex, PoisonError, mpsc};
 
 #[derive(Clone, Copy)]
 pub(super) enum DialogKind {
@@ -66,7 +66,7 @@ impl OxywallApp {
                     .into_iter()
                     .collect(),
             };
-            *result_clone.lock().unwrap() = Some(picked);
+            *result_clone.lock().unwrap_or_else(PoisonError::into_inner) = Some(picked);
             ctx.request_repaint();
         });
         self.dialog = Some(Dialog { kind, result });
@@ -74,9 +74,11 @@ impl OxywallApp {
 
     pub(super) fn poll_dialog(&mut self, ctx: &egui::Context) {
         let Some(dialog) = &self.dialog else { return };
-        let Some(picked) = dialog.result.lock().unwrap().clone() else {
+        let result = dialog.result.lock().unwrap_or_else(PoisonError::into_inner);
+        let Some(picked) = result.clone() else {
             return;
         };
+        drop(result);
         let kind = dialog.kind;
         self.dialog = None;
         if matches!(kind, DialogKind::Wallpaper) {
