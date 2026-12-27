@@ -45,7 +45,7 @@ jobs:
 
   windows:
     runs-on: windows-latest
-    name: Clippy Windows
+    name: Clippy and tests Windows
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
     - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
@@ -61,6 +61,27 @@ jobs:
         key: check-win-cargo-${{ hashFiles('**/Cargo.lock') }}
         restore-keys: check-win-cargo-
     - run: cargo clippy --all-targets --locked -- -D warnings
+    - run: cargo test --locked
+
+  macos:
+    runs-on: macos-26
+    name: Clippy and tests macOS
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+    - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+      with:
+        toolchain: stable
+        components: clippy
+    - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+      with:
+        path: |
+          ~/.cargo/registry
+          ~/.cargo/git
+          target
+        key: check-mac-cargo-${{ hashFiles('**/Cargo.lock') }}
+        restore-keys: check-mac-cargo-
+    - run: cargo clippy --all-targets --locked -- -D warnings
+    - run: cargo test --locked
 
   android:
     runs-on: ubuntu-latest
@@ -107,7 +128,7 @@ jobs:
     - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2
 
   cleanup:
-    needs: [lint-test, windows, android, deny]
+    needs: [lint-test, windows, macos, android, deny]
     if: ${{ !failure() && !cancelled() && github.workflow == 'Oxywall checks' }}
     runs-on: ubuntu-latest
     name: Delete previous runs

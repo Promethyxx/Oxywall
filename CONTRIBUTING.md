@@ -31,7 +31,7 @@ Before opening a pull request, run:
 - `cargo clippy --all-targets -- -D warnings`
 - `cargo test`
 
-The `Oxywall checks` workflow also runs Clippy for Windows and Android and checks the dependencies with cargo-deny.
+The `Oxywall checks` workflow also runs Clippy and the tests on Windows and macOS, Clippy for Android, and checks the dependencies with cargo-deny.
 
 ## 🛠 Pull Requests & Self-Testing
 
