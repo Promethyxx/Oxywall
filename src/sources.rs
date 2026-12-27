@@ -24,9 +24,24 @@ impl std::fmt::Display for HttpError {
 
 impl std::error::Error for HttpError {}
 
+pub const MAX_JSON_BYTES: usize = 20_000_000;
+
+/// The body of `resp`, refused when it is larger than `max` bytes.
+pub async fn read_body(mut resp: reqwest::Response, max: usize) -> Result<Vec<u8>> {
+    let mut body = Vec::new();
+    while let Some(chunk) = resp.chunk().await.map_err(reqwest::Error::without_url)? {
+        if body.len().saturating_add(chunk.len()) > max {
+            anyhow::bail!("response larger than {} MB", max / 1_000_000);
+        }
+        body.extend_from_slice(&chunk);
+    }
+    Ok(body)
+}
+
 pub async fn http_error(resp: reqwest::Response) -> anyhow::Error {
     let status = resp.status();
-    let body = resp.text().await.unwrap_or_default();
+    let body = read_body(resp, MAX_JSON_BYTES).await.unwrap_or_default();
+    let body = String::from_utf8_lossy(&body);
     let detail: String = body.trim().chars().take(200).collect();
     HttpError { status, detail }.into()
 }
@@ -73,6 +88,13 @@ fn is_picture_url(url: &str) -> bool {
     [".jpg", ".jpeg", ".png", ".jxl"]
         .iter()
         .any(|ext| path.ends_with(ext))
+}
+
+fn secure(url: String) -> String {
+    match url.strip_prefix("http://") {
+        Some(rest) => format!("https://{rest}"),
+        None => url,
+    }
 }
 
 /// Identifiers end up in file names and in the download history.
@@ -772,7 +794,7 @@ impl Source {
     ) -> Result<(Vec<Image>, usize, bool)> {
         let image = |prefix: &str, id: &str, url: String, (width, height): (u32, u32)| Image {
             id: format!("{}_{}", prefix, file_safe(id)),
-            url,
+            url: secure(url),
             width,
             height,
         };

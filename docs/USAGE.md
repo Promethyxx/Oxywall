@@ -75,6 +75,7 @@ A short pause is added between pages and between downloads to stay polite with t
 - Rate-limited sources are listed under the **Get** button with a countdown.
 - When a source reaches its request limit, the log tells you when it is available again and the run continues with the other sources. If every source is limited, the run ends.
 - When a source answers with HTTP 401, 403 or 429 (invalid key, quota exceeded…), it is disabled for the rest of the run. If no source is left, the run ends.
+- Only HTTPS is used. Images over 100 MB are skipped.
 - Other download errors only skip the image concerned.
 - **Stop** is checked between sub-themes and between images.
 

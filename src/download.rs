@@ -1,7 +1,7 @@
 use crate::config::{SizeFilter, config_dir};
 use crate::lang::{Lang, fill};
 use crate::limits::{self, Limits, Usage, Waits, format_wait};
-use crate::sources::{Image, Source, blocks_source, http_error};
+use crate::sources::{Image, MAX_JSON_BYTES, Source, blocks_source, http_error, read_body};
 use anyhow::Result;
 use eframe::egui;
 use reqwest::{Client, RequestBuilder, Response, StatusCode, header};
@@ -19,6 +19,7 @@ const MAX_RETRIES: u32 = 2;
 const MAX_RETRY_WAIT: u64 = 30;
 /// File systems limit names to 255 bytes.
 const MAX_FOLDER_BYTES: usize = 200;
+const MAX_IMAGE_BYTES: usize = 100_000_000;
 
 #[cfg(not(target_os = "android"))]
 fn log_path(output_dir: &Path) -> PathBuf {
@@ -220,7 +221,7 @@ async fn search(
             }
             break;
         }
-        let body = resp.bytes().await.map_err(reqwest::Error::without_url)?;
+        let body = read_body(resp, MAX_JSON_BYTES).await?;
         let (images, count, more) = source.parse(&body, filter, page)?;
         scanned += count;
         found.extend(images);
@@ -288,7 +289,7 @@ async fn download_image(
     if !resp.status().is_success() {
         anyhow::bail!("HTTP {}", resp.status());
     }
-    let bytes = resp.bytes().await.map_err(reqwest::Error::without_url)?;
+    let bytes = read_body(resp, MAX_IMAGE_BYTES).await?;
     let (extension, (w, h)) = inspect(&bytes, (img.width, img.height))?;
     let (width, height) = filter.pick(w, h).ok_or_else(|| WrongSize {
         size: (w, h),
@@ -482,6 +483,8 @@ async fn download_job(client: &Client, job: Job, log: &dyn Fn(String)) -> Result
 fn http_client() -> Result<Client> {
     let builder = Client::builder()
         .timeout(Duration::from_secs(60))
+        // The tests serve their pictures over plain HTTP.
+        .https_only(!cfg!(test))
         .user_agent(format!(
             "Oxywall/{} (+https://github.com/Promethyxx/Oxywall)",
             crate::APP_VERSION
@@ -752,6 +755,14 @@ mod tests {
         .await?;
         std::fs::remove_dir_all(dir).ok();
         Ok(lines.into_inner().unwrap_or_default())
+    }
+
+    #[tokio::test]
+    async fn an_oversized_body_is_refused() -> Result<()> {
+        let url = serve("200 OK", vec![0; 32])?;
+        let response = http_client()?.get(url).send().await?;
+        assert!(read_body(response, 16).await.is_err());
+        Ok(())
     }
 
     #[tokio::test]
