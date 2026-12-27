@@ -110,11 +110,11 @@ jobs:
         finish-args:
           - --share=ipc
           - --share=network
-          - --socket=x11
+          - --socket=fallback-x11
           - --socket=wayland
           - --device=dri
           - --talk-name=org.freedesktop.secrets
-          - --filesystem=home
+          - --filesystem=xdg-pictures
         modules:
           - name: Oxywall
             buildsystem: simple
