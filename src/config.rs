@@ -3,9 +3,7 @@ use crate::limits::Limits;
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-#[cfg(not(target_os = "android"))]
-use std::path::Path;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 pub(crate) const RATIOS: [(&str, [(u32, u32); 3]); 5] = [
     ("16/9", [(1920, 1080), (2560, 1440), (3840, 2160)]),
@@ -324,6 +322,7 @@ pub(crate) fn write_json<T: Serialize>(name: &str, value: &T) -> Result<()> {
 /// Why a file was set aside, and where its copy is.
 pub(crate) type Invalid = (serde_json::Error, PathBuf);
 
+#[cfg(not(target_os = "android"))]
 pub(crate) fn load_config() -> AppConfig {
     read_config(&config_dir().join("config.json")).0
 }

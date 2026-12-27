@@ -8,8 +8,8 @@ mod envfile;
 mod keys;
 mod lang;
 mod limits;
-#[cfg(not(target_os = "android"))]
 mod picture;
+#[cfg(not(target_os = "android"))]
 mod rotation;
 #[cfg(not(target_os = "android"))]
 mod scheduler;
