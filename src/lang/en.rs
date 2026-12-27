@@ -44,6 +44,7 @@ pub const EN: Lang = Lang {
     dialog_output: "Choose wallpaper output folder",
     dialog_save_env: "Save .env file",
     env_saved: "✅ .env saved to {}",
+    keys_imported: "🔐 API keys moved to the system keyring. {} is no longer read, you can delete it",
     write_failed: "❌ Failed to write {}",
     save_failed: "❌ Failed to save {}: {}",
     themes_invalid: "❌ themes.json is invalid ({}). Default themes loaded, copy kept in {}",

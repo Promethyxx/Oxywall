@@ -44,6 +44,7 @@ pub const DE: Lang = Lang {
     dialog_output: "Zielordner für Hintergrundbilder wählen",
     dialog_save_env: ".env-Datei speichern",
     env_saved: "✅ .env gespeichert unter {}",
+    keys_imported: "🔐 API-Schlüssel in den Systemschlüsselbund übernommen. {} wird nicht mehr gelesen und kann gelöscht werden",
     write_failed: "❌ {} konnte nicht geschrieben werden",
     save_failed: "❌ {} konnte nicht gespeichert werden: {}",
     themes_invalid: "❌ themes.json ist ungültig ({}). Standardthemen geladen, Kopie in {} behalten",

@@ -46,6 +46,9 @@ pub(crate) struct OxywallApp {
     lang_auto: bool,
 
     keys: HashMap<Source, String>,
+    /// Whether the keys live in the system keyring rather than in a `.env` file.
+    #[cfg(not(target_os = "android"))]
+    keyring: bool,
     enabled: BTreeMap<String, bool>,
 
     env_path: String,
@@ -109,6 +112,8 @@ impl OxywallApp {
                 .into_iter()
                 .filter_map(|s| Some((s, env::var(s.env_var()?).ok()?)))
                 .collect(),
+            #[cfg(not(target_os = "android"))]
+            keyring: crate::keys::available(),
             enabled: cfg.sources,
             env_path: String::new(),
             #[cfg(not(target_os = "android"))]
@@ -154,11 +159,20 @@ impl OxywallApp {
         };
 
         #[cfg(not(target_os = "android"))]
-        if let Some(path) = cfg.env_path {
-            app.load_env_file(Path::new(&path));
+        {
+            if app.keyring {
+                for source in Source::ALL {
+                    if let Some(key) = source.env_var().and_then(crate::keys::load) {
+                        app.keys.insert(source, key);
+                    }
+                }
+            }
+            if let Some(path) = cfg.env_path {
+                app.import_env_file(Path::new(&path));
+            }
         }
         #[cfg(target_os = "android")]
-        app.load_env_file(&config_dir().join(".env"));
+        let _ = app.load_env_file(&config_dir().join(".env"));
         #[cfg(not(target_os = "android"))]
         app.detect_screens(ctx);
         #[cfg(not(target_os = "android"))]
@@ -206,16 +220,54 @@ impl OxywallApp {
         }
     }
 
-    fn load_env_file(&mut self, path: &Path) {
-        self.env_path = path.to_string_lossy().into_owned();
-        let Ok(content) = std::fs::read_to_string(path) else {
+    /// Reads a `.env` file, and moves its keys to the keyring when there is one.
+    #[cfg(not(target_os = "android"))]
+    fn import_env_file(&mut self, path: &Path) {
+        let found = self.load_env_file(path);
+        if !self.keyring || found.is_empty() {
             return;
+        }
+        let failed = found.into_iter().filter(|&s| !self.store_key(s)).count();
+        if failed == 0 {
+            self.env_path.clear();
+            self.persist_config();
+            self.log_lines
+                .push(fill(self.language.text().keys_imported, &[&path.display()]));
+        }
+    }
+
+    #[cfg(not(target_os = "android"))]
+    fn store_key(&mut self, source: Source) -> bool {
+        let Some(name) = source.env_var() else {
+            return true;
+        };
+        let value = self.keys.get(&source).map_or("", |k| k.trim());
+        match crate::keys::store(name, value) {
+            Ok(()) => true,
+            Err(e) => {
+                self.log_lines
+                    .push(fill(self.language.text().save_failed, &[&name, &e]));
+                false
+            }
+        }
+    }
+
+    /// Returns the sources whose key the file holds.
+    fn load_env_file(&mut self, path: &Path) -> Vec<Source> {
+        self.env_path = path.to_string_lossy().into_owned();
+        let mut found = Vec::new();
+        let Ok(content) = std::fs::read_to_string(path) else {
+            return found;
         };
         for (name, value) in envfile::parse(&content) {
             if let Some(source) = Source::ALL.into_iter().find(|s| s.env_var() == Some(name)) {
                 self.keys.insert(source, value.to_string());
+                if !value.is_empty() {
+                    found.push(source);
+                }
             }
         }
+        found
     }
 
     #[cfg(target_os = "android")]
@@ -246,7 +298,9 @@ impl OxywallApp {
     #[cfg(not(target_os = "android"))]
     fn write_env_file(&mut self, path: &Path) {
         if self.save_env(path).is_ok() {
-            self.env_path = path.to_string_lossy().into_owned();
+            if !self.keyring {
+                self.env_path = path.to_string_lossy().into_owned();
+            }
             self.persist_config();
             self.log_lines
                 .push(fill(self.language.text().env_saved, &[&path.display()]));

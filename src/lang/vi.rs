@@ -44,6 +44,7 @@ pub const VI: Lang = Lang {
     dialog_output: "Chọn thư mục lưu hình nền",
     dialog_save_env: "Lưu tệp .env",
     env_saved: "✅ Đã lưu .env vào {}",
+    keys_imported: "🔐 Đã chuyển khóa API vào chùm khóa của hệ thống. {} không còn được đọc, bạn có thể xóa",
     write_failed: "❌ Không ghi được {}",
     save_failed: "❌ Không lưu được {}: {}",
     themes_invalid: "❌ themes.json không hợp lệ ({}). Đã nạp chủ đề mặc định, bản sao được giữ ở {}",

@@ -217,8 +217,7 @@ impl OxywallApp {
     fn sources_group(&mut self, ui: &mut egui::Ui) {
         let lang = self.language.text();
         let mut changed = false;
-        #[cfg(target_os = "android")]
-        let mut edited = false;
+        let mut edited = Vec::new();
 
         ui.group(|ui| {
             ui.set_width(ui.available_width());
@@ -242,13 +241,16 @@ impl OxywallApp {
                         match hint {
                             Some(hint) => {
                                 let key = self.keys.entry(source).or_default();
-                                let _field = ui.add_enabled(
+                                let field = ui.add_enabled(
                                     enabled,
                                     egui::TextEdit::singleline(key)
                                         .hint_text(hint)
                                         .password(true)
                                         .desired_width(field_width),
                                 );
+                                if field.lost_focus() {
+                                    edited.push(source);
+                                }
                                 #[cfg(not(target_os = "android"))]
                                 if ui
                                     .add_enabled(enabled, egui::Button::new(lang.copy))
@@ -257,16 +259,13 @@ impl OxywallApp {
                                     ui.ctx().copy_text(key.clone());
                                 }
                                 #[cfg(target_os = "android")]
+                                if ui
+                                    .add_enabled(enabled, egui::Button::new(lang.paste))
+                                    .clicked()
+                                    && let Some(text) = crate::android::clipboard_text()
                                 {
-                                    edited |= _field.lost_focus();
-                                    if ui
-                                        .add_enabled(enabled, egui::Button::new(lang.paste))
-                                        .clicked()
-                                        && let Some(text) = crate::android::clipboard_text()
-                                    {
-                                        *key = text.trim().to_string();
-                                        edited = true;
-                                    }
+                                    *key = text.trim().to_string();
+                                    edited.push(source);
                                 }
                             }
                             None => {
@@ -311,8 +310,14 @@ impl OxywallApp {
             self.persist_config();
         }
         #[cfg(target_os = "android")]
-        if edited {
+        if !edited.is_empty() {
             self.save_keys();
+        }
+        #[cfg(not(target_os = "android"))]
+        if self.keyring {
+            for source in edited {
+                self.store_key(source);
+            }
         }
     }
 }

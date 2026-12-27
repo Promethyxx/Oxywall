@@ -44,6 +44,7 @@ pub const PL: Lang = Lang {
     dialog_output: "Wybierz folder na tapety",
     dialog_save_env: "Zapisz plik .env",
     env_saved: "✅ Zapisano .env w {}",
+    keys_imported: "🔐 Klucze API przeniesione do pęku kluczy systemu. {} nie jest już odczytywany, można go usunąć",
     write_failed: "❌ Nie można zapisać {}",
     save_failed: "❌ Nie udało się zapisać {}: {}",
     themes_invalid: "❌ themes.json jest nieprawidłowy ({}). Wczytano domyślne motywy, kopia zachowana w {}",

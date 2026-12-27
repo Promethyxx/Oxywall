@@ -44,6 +44,7 @@ pub const KO: Lang = Lang {
     dialog_output: "배경화면 저장 폴더 선택",
     dialog_save_env: ".env 파일 저장",
     env_saved: "✅ .env를 {}에 저장했습니다",
+    keys_imported: "🔐 API 키를 시스템 키링으로 옮겼습니다. {}은(는) 더 이상 읽지 않으므로 삭제해도 됩니다",
     write_failed: "❌ {}에 쓸 수 없습니다",
     save_failed: "❌ {} 저장 실패: {}",
     themes_invalid: "❌ themes.json이 올바르지 않습니다 ({}). 기본 테마를 불러왔고 사본은 {}에 보관했습니다",

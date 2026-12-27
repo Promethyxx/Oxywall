@@ -234,6 +234,7 @@ pub struct Lang {
     pub dialog_output: &'static str,
     pub dialog_save_env: &'static str,
     pub env_saved: &'static str,
+    pub keys_imported: &'static str,
     pub write_failed: &'static str,
     pub save_failed: &'static str,
     pub themes_invalid: &'static str,

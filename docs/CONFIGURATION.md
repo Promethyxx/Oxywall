@@ -61,12 +61,11 @@ Keys are entered in the Config tab. The fields are masked.
 
 ### Desktop
 
-Keys are read at startup from, in order:
+Keys are stored in the system keyring (Credential Manager on Windows, Keychain on macOS, Secret Service on Linux) when you leave a key field. At startup, keys in the keyring replace the environment variables above.
 
-1. the environment variables above, if they are set;
-2. the `.env` file whose path is saved in the settings. Values from the file replace the ones from the environment.
+**Browse…** imports a `.env` file into the keyring. A `.env` file selected with an earlier version is imported at the next start. The file is left in place and no longer read, so you can delete it. **Save .env…** exports the keys to a file, keeping its other lines.
 
-Use **Browse…** in the Config tab to pick a `.env` file. Once at least one key is filled in, **Save .env…** (or **Update .env…** when a file is already selected) writes all seven variables to the file you choose and remembers its path. Other variables and comments already in that file are kept. Oxywall does not write keys anywhere else on desktop.
+Without a keyring, keys come from the environment variables, then from the `.env` file whose path is saved in the settings, and **Save .env…** or **Update .env…** writes them there.
 
 The `.env` format is one `NAME=value` per line. Empty lines and lines starting with `#` are ignored, and surrounding quotes are removed:
 
@@ -76,7 +75,7 @@ UNSPLASH_API_KEY="your_key_here"
 WALLHAVEN_API_KEY=
 ```
 
-Unknown variables are ignored. Keys are stored in plain text, so keep the file private.
+Unknown variables are ignored. A `.env` file holds the keys in plain text, so keep it private.
 
 ### Android
 

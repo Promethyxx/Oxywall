@@ -44,6 +44,7 @@ pub const ID: Lang = Lang {
     dialog_output: "Pilih folder wallpaper",
     dialog_save_env: "Simpan berkas .env",
     env_saved: "✅ .env disimpan ke {}",
+    keys_imported: "🔐 Kunci API dipindahkan ke keyring sistem. {} tidak dibaca lagi, Anda bisa menghapusnya",
     write_failed: "❌ Gagal menulis {}",
     save_failed: "❌ Gagal menyimpan {}: {}",
     themes_invalid: "❌ themes.json tidak valid ({}). Tema bawaan dimuat, salinannya disimpan di {}",

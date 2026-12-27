@@ -44,6 +44,7 @@ pub const HA: Lang = Lang {
     dialog_output: "Zaɓi babban fayil ɗin ajiye bango",
     dialog_save_env: "Ajiye fayil ɗin .env",
     env_saved: "✅ An ajiye .env a {}",
+    keys_imported: "🔐 An mayar da maɓallan API zuwa ma'ajin maɓallai na tsarin. Ba a sake karanta {}, za ka iya goge shi",
     write_failed: "❌ An kasa rubuta {}",
     save_failed: "❌ An kasa ajiye {}: {}",
     themes_invalid: "❌ themes.json ba inganci ba ({}). An ɗora tsoffin saloli, kwafin yana {}",

@@ -44,6 +44,7 @@ pub const PT: Lang = Lang {
     dialog_output: "Escolher a pasta dos papéis de parede",
     dialog_save_env: "Salvar arquivo .env",
     env_saved: "✅ .env salvo em {}",
+    keys_imported: "🔐 Chaves de API movidas para o chaveiro do sistema. {} não é mais lido, você pode apagá-lo",
     write_failed: "❌ Não foi possível gravar {}",
     save_failed: "❌ Falha ao salvar {}: {}",
     themes_invalid: "❌ themes.json é inválido ({}). Temas padrão carregados, cópia mantida em {}",

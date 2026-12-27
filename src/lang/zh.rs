@@ -44,6 +44,7 @@ pub const ZH: Lang = Lang {
     dialog_output: "选择壁纸保存文件夹",
     dialog_save_env: "保存 .env 文件",
     env_saved: "✅ .env 已保存到 {}",
+    keys_imported: "🔐 API 密钥已存入系统钥匙串。不再读取 {}，可以删除",
     write_failed: "❌ 无法写入 {}",
     save_failed: "❌ 保存 {} 失败：{}",
     themes_invalid: "❌ themes.json 无效（{}）。已加载默认主题，副本保存在 {}",

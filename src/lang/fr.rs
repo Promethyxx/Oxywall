@@ -44,6 +44,7 @@ pub const FR: Lang = Lang {
     dialog_output: "Choisir le dossier des fonds d'écran",
     dialog_save_env: "Enregistrer le fichier .env",
     env_saved: "✅ .env enregistré dans {}",
+    keys_imported: "🔐 Clés API placées dans le trousseau du système. {} n'est plus lu, tu peux le supprimer",
     write_failed: "❌ Impossible d'écrire {}",
     save_failed: "❌ Échec de l'enregistrement de {} : {}",
     themes_invalid: "❌ themes.json est invalide ({}). Thèmes par défaut chargés, copie conservée dans {}",

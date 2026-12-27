@@ -88,7 +88,7 @@ impl OxywallApp {
         };
         match kind {
             DialogKind::EnvFile => {
-                self.load_env_file(&path);
+                self.import_env_file(&path);
                 self.persist_config();
             }
             DialogKind::OutputDir => {

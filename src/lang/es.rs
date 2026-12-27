@@ -44,6 +44,7 @@ pub const ES: Lang = Lang {
     dialog_output: "Elegir la carpeta de fondos de pantalla",
     dialog_save_env: "Guardar archivo .env",
     env_saved: "✅ .env guardado en {}",
+    keys_imported: "🔐 Claves API guardadas en el llavero del sistema. {} ya no se lee, puedes borrarlo",
     write_failed: "❌ No se pudo escribir {}",
     save_failed: "❌ No se pudo guardar {}: {}",
     themes_invalid: "❌ themes.json no es válido ({}). Temas predeterminados cargados, copia conservada en {}",

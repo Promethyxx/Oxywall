@@ -44,6 +44,7 @@ pub const NL: Lang = Lang {
     dialog_output: "Kies de map voor achtergronden",
     dialog_save_env: ".env-bestand opslaan",
     env_saved: "✅ .env opgeslagen in {}",
+    keys_imported: "🔐 API-sleutels in de sleutelhanger van het systeem gezet. {} wordt niet meer gelezen, je kunt het verwijderen",
     write_failed: "❌ Kan {} niet schrijven",
     save_failed: "❌ Opslaan van {} mislukt: {}",
     themes_invalid: "❌ themes.json is ongeldig ({}). Standaardthema's geladen, kopie bewaard in {}",

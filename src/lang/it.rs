@@ -44,6 +44,7 @@ pub const IT: Lang = Lang {
     dialog_output: "Scegli la cartella degli sfondi",
     dialog_save_env: "Salva file .env",
     env_saved: "✅ .env salvato in {}",
+    keys_imported: "🔐 Chiavi API spostate nel portachiavi di sistema. {} non viene più letto, puoi eliminarlo",
     write_failed: "❌ Impossibile scrivere {}",
     save_failed: "❌ Impossibile salvare {}: {}",
     themes_invalid: "❌ themes.json non è valido ({}). Temi predefiniti caricati, copia conservata in {}",

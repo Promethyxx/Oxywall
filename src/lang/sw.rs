@@ -44,6 +44,7 @@ pub const SW: Lang = Lang {
     dialog_output: "Chagua folda ya kuweka mandhari",
     dialog_save_env: "Hifadhi faili ya .env",
     env_saved: "✅ .env imehifadhiwa kwenye {}",
+    keys_imported: "🔐 Funguo za API zimehamishiwa kwenye hifadhi ya funguo ya mfumo. {} haisomwi tena, unaweza kuifuta",
     write_failed: "❌ Imeshindwa kuandika {}",
     save_failed: "❌ Imeshindwa kuhifadhi {}: {}",
     themes_invalid: "❌ themes.json si sahihi ({}). Mandhari chaguomsingi imewekwa, nakala imehifadhiwa {}",

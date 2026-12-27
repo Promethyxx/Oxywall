@@ -44,6 +44,7 @@ pub const PCM: Lang = Lang {
     dialog_output: "Choose di folder for di wallpaper dem",
     dialog_save_env: "Save di .env file",
     env_saved: "✅ Dem don save di .env for {}",
+    keys_imported: "🔐 API keys don move enter system keyring. Dem no dey read {} again, you fit delete am",
     write_failed: "❌ Dem no fit write {}",
     save_failed: "❌ Dem no fit save {}: {}",
     themes_invalid: "❌ Di themes.json no correct ({}). Dem load di default themes, di copy dey {}",

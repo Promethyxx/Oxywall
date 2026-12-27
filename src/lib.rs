@@ -3,6 +3,8 @@ mod android;
 mod config;
 mod download;
 mod envfile;
+#[cfg(not(target_os = "android"))]
+mod keys;
 mod lang;
 mod limits;
 #[cfg(not(target_os = "android"))]

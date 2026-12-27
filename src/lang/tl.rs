@@ -44,6 +44,7 @@ pub const TL: Lang = Lang {
     dialog_output: "Pumili ng folder ng mga wallpaper",
     dialog_save_env: "I-save ang .env file",
     env_saved: "✅ Nai-save ang .env sa {}",
+    keys_imported: "🔐 Inilipat sa keyring ng system ang mga API key. Hindi na binabasa ang {}, puwede mo na itong burahin",
     write_failed: "❌ Nabigong isulat ang {}",
     save_failed: "❌ Nabigong i-save ang {}: {}",
     themes_invalid: "❌ Di-wasto ang themes.json ({}). Nai-load ang mga default na tema, nakaimbak ang kopya sa {}",

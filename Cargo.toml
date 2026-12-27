@@ -32,6 +32,7 @@ tokio = { version = "1.54", features = ["full"] }
 dirs = "7"
 eframe = { version = "0.38", features = ["persistence"] }
 jiff = "1.1"
+keyring = "4.2"
 reqwest = { version = "0.13", features = ["json", "stream"] }
 rfd = "0.18"
 

@@ -111,6 +111,7 @@ jobs:
           - --socket=x11
           - --socket=wayland
           - --device=dri
+          - --talk-name=org.freedesktop.secrets
           - --filesystem=home
         modules:
           - name: Oxywall

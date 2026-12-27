@@ -44,6 +44,7 @@ pub const TR: Lang = Lang {
     dialog_output: "Duvar kâğıdı klasörünü seç",
     dialog_save_env: ".env dosyasını kaydet",
     env_saved: "✅ .env kaydedildi: {}",
+    keys_imported: "🔐 API anahtarları sistem anahtarlığına taşındı. {} artık okunmuyor, silebilirsiniz",
     write_failed: "❌ {} yazılamadı",
     save_failed: "❌ {} kaydedilemedi: {}",
     themes_invalid: "❌ themes.json geçersiz ({}). Varsayılan temalar yüklendi, kopyası şurada tutuldu: {}",

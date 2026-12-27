@@ -44,6 +44,7 @@ pub const JA: Lang = Lang {
     dialog_output: "壁紙の保存先フォルダーを選択",
     dialog_save_env: ".env ファイルを保存",
     env_saved: "✅ .env を {} に保存しました",
+    keys_imported: "🔐 API キーをシステムのキーリングに移しました。{} は今後読み込まれないので削除できます",
     write_failed: "❌ {} に書き込めませんでした",
     save_failed: "❌ {} の保存に失敗しました: {}",
     themes_invalid: "❌ themes.json が無効です（{}）。既定のテーマを読み込み、コピーを {} に残しました",
