@@ -27,7 +27,7 @@
 </p>
 
 <details>
-<summary><b>Languages</b> (20)</summary>
+<summary><b>Languages</b> (21)</summary>
 <br>
 <table align="center">
   <tr>
@@ -58,6 +58,9 @@
     <td align="center">Kiswahili</td>
     <td align="center">Naijá</td>
   </tr>
+  <tr>
+    <td align="center">Slovenščina</td>
+  </tr>
 </table>
 </details>
 
@@ -86,7 +89,7 @@ Docs: [Usage](docs/USAGE.md) · [Configuration](docs/CONFIGURATION.md) · [Sourc
 - Set downloaded images as wallpaper, one per screen (Windows, macOS, KDE, GNOME)
 - Wallpaper rotation every few minutes, hours or days, from the downloads or any folder (a live wallpaper on Android)
 - Light and dark themes
-- 20 languages, with an automatic option that follows the system language
+- 21 languages, with an automatic option that follows the system language
 
 ## Quick Start
 

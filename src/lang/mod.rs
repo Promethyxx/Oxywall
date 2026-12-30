@@ -12,6 +12,7 @@ mod pcm;
 mod pl;
 mod pt;
 mod ru;
+mod sl;
 mod sw;
 mod tl;
 mod tr;
@@ -45,10 +46,11 @@ pub enum Language {
     Sw,
     Ha,
     Pcm,
+    Sl,
 }
 
 impl Language {
-    pub const ALL: [Language; 20] = [
+    pub const ALL: [Language; 21] = [
         Language::Zh,
         Language::Nl,
         Language::En,
@@ -63,6 +65,7 @@ impl Language {
         Language::Pl,
         Language::Pt,
         Language::Ru,
+        Language::Sl,
         Language::Es,
         Language::Sw,
         Language::Tl,
@@ -93,6 +96,7 @@ impl Language {
             Language::Sw => "Kiswahili",
             Language::Ha => "Hausa",
             Language::Pcm => "Naijá",
+            Language::Sl => "Slovenščina",
         }
     }
 
@@ -118,6 +122,7 @@ impl Language {
             Language::Sw => "Swahili",
             Language::Ha => "Hausa",
             Language::Pcm => "Nigerian Pidgin",
+            Language::Sl => "Slovenian",
         }
     }
 
@@ -152,6 +157,7 @@ impl Language {
             Language::Sw => "sw",
             Language::Ha => "ha",
             Language::Pcm => "pcm",
+            Language::Sl => "sl",
         }
     }
 
@@ -177,6 +183,7 @@ impl Language {
             Language::Sw => &sw::SW,
             Language::Ha => &ha::HA,
             Language::Pcm => &pcm::PCM,
+            Language::Sl => &sl::SL,
         }
     }
 
@@ -299,6 +306,7 @@ pub fn detect() -> Language {
         "pl" => Language::Pl,
         "pt" => Language::Pt,
         "ru" => Language::Ru,
+        "sl" => Language::Sl,
         "es" => Language::Es,
         "sw" => Language::Sw,
         "fil" | "tl" => Language::Tl,
