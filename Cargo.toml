@@ -97,6 +97,11 @@ resource = "@xml/rotation_wallpaper"
 [[package.metadata.android.application.service.intent_filter]]
 actions = ["android.service.wallpaper.WallpaperService"]
 
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+
 [profile.release]
 strip = true
 
