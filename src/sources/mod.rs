@@ -1,13 +1,29 @@
+mod alphacoders;
+mod apod;
+mod bing;
+mod cleveland;
+mod flex;
+mod flickr;
 mod http;
-mod parse;
-mod request;
-mod responses;
+mod nasa;
+mod openverse;
+mod pexels;
+mod pixabay;
 #[cfg(test)]
 mod tests;
+mod unsplash;
+mod wallhaven;
+mod wikimedia;
 
 pub use http::{MAX_JSON_BYTES, blocks_source, http_error, read_body};
 
+use crate::config::SizeFilter;
 use crate::credits::Credit;
+use anyhow::Result;
+use reqwest::{Client, RequestBuilder};
+
+const MINUTE: u64 = 60;
+const HOUR: u64 = 3600;
 
 pub struct Image {
     pub id: String,
@@ -42,6 +58,35 @@ pub enum KeyKind {
     None,
 }
 
+/// What never changes about a source.
+struct Spec {
+    id: &'static str,
+    name: &'static str,
+    key: KeyKind,
+    window: u64,
+    default_limit: u32,
+    enabled_by_default: bool,
+    /// Daily pictures ignore the search words and are fetched once per run.
+    daily: bool,
+}
+
+struct Search<'a> {
+    query: &'a str,
+    page: u32,
+    key: &'a str,
+    filter: &'a SizeFilter,
+}
+
+/// The pictures of a page, the number of results read and whether another page follows.
+type Parsed = (Vec<Image>, usize, bool);
+
+/// What each source implements.
+trait Api {
+    fn spec(&self) -> Spec;
+    fn request(&self, client: &Client, search: &Search) -> Result<RequestBuilder>;
+    fn parse(&self, body: &[u8], filter: &SizeFilter, page: u32) -> Result<Parsed>;
+}
+
 impl Source {
     pub const ALL: [Source; 13] = [
         Source::Pexels,
@@ -59,58 +104,34 @@ impl Source {
         Source::Potd,
     ];
 
-    pub fn name(self) -> &'static str {
+    fn api(self) -> &'static dyn Api {
         match self {
-            Source::Pexels => "Pexels",
-            Source::Unsplash => "Unsplash",
-            Source::Pixabay => "Pixabay",
-            Source::Wallhaven => "Wallhaven",
-            Source::AlphaCoders => "Alpha Coders",
-            Source::Flickr => "Flickr",
-            Source::Openverse => "Openverse",
-            Source::Wikimedia => "Wikimedia Commons",
-            Source::Nasa => "NASA",
-            Source::Cleveland => "Cleveland Museum of Art",
-            Source::Bing => "Bing daily",
-            Source::Apod => "NASA APOD",
-            Source::Potd => "Wikimedia picture of the day",
+            Source::Pexels => &pexels::Pexels,
+            Source::Unsplash => &unsplash::Unsplash,
+            Source::Pixabay => &pixabay::Pixabay,
+            Source::Wallhaven => &wallhaven::Wallhaven,
+            Source::AlphaCoders => &alphacoders::AlphaCoders,
+            Source::Flickr => &flickr::Flickr,
+            Source::Openverse => &openverse::Openverse,
+            Source::Wikimedia => &wikimedia::Wikimedia,
+            Source::Nasa => &nasa::Nasa,
+            Source::Cleveland => &cleveland::Cleveland,
+            Source::Bing => &bing::Bing,
+            Source::Apod => &apod::Apod,
+            Source::Potd => &wikimedia::Potd,
         }
+    }
+
+    pub fn name(self) -> &'static str {
+        self.api().spec().name
     }
 
     pub fn id(self) -> &'static str {
-        match self {
-            Source::Pexels => "pexels",
-            Source::Unsplash => "unsplash",
-            Source::Pixabay => "pixabay",
-            Source::Wallhaven => "wallhaven",
-            Source::AlphaCoders => "alphacoders",
-            Source::Flickr => "flickr",
-            Source::Openverse => "openverse",
-            Source::Wikimedia => "wikimedia",
-            Source::Nasa => "nasa",
-            Source::Cleveland => "cleveland",
-            Source::Bing => "bing",
-            Source::Apod => "apod",
-            Source::Potd => "potd",
-        }
+        self.api().spec().id
     }
 
     pub fn key(self) -> KeyKind {
-        match self {
-            Source::Pexels => KeyKind::Required("PEXELS_API_KEY"),
-            Source::Unsplash => KeyKind::Required("UNSPLASH_API_KEY"),
-            Source::Pixabay => KeyKind::Required("PIXABAY_API_KEY"),
-            Source::Wallhaven => KeyKind::Optional("WALLHAVEN_API_KEY"),
-            Source::AlphaCoders => KeyKind::Required("ALPHACODERS_API_KEY"),
-            Source::Flickr => KeyKind::Required("FLICKR_API_KEY"),
-            Source::Apod => KeyKind::Optional("NASA_API_KEY"),
-            Source::Openverse
-            | Source::Wikimedia
-            | Source::Nasa
-            | Source::Cleveland
-            | Source::Bing
-            | Source::Potd => KeyKind::None,
-        }
+        self.api().spec().key
     }
 
     pub fn env_var(self) -> Option<&'static str> {
@@ -125,34 +146,109 @@ impl Source {
     }
 
     pub fn enabled_by_default(self) -> bool {
-        matches!(self, Source::Pexels | Source::Unsplash | Source::Pixabay)
+        self.api().spec().enabled_by_default
     }
 
-    /// Daily pictures ignore the search words and are fetched once per run.
     pub fn is_daily(self) -> bool {
-        matches!(self, Source::Bing | Source::Apod | Source::Potd)
+        self.api().spec().daily
     }
 
     pub fn window(self) -> u64 {
-        match self {
-            Source::Pixabay | Source::Wallhaven | Source::AlphaCoders => 60,
-            _ => 3600,
-        }
+        self.api().spec().window
     }
 
     pub fn default_limit(self) -> u32 {
-        match self {
-            Source::Pexels => 200,
-            Source::Unsplash => 50,
-            Source::Pixabay => 100,
-            Source::Wallhaven => 45,
-            Source::AlphaCoders => 30,
-            Source::Flickr => 1000,
-            Source::Openverse => 60,
-            Source::Apod => 30,
-            Source::Wikimedia | Source::Nasa | Source::Cleveland | Source::Bing | Source::Potd => {
-                500
-            }
-        }
+        self.api().spec().default_limit
     }
+
+    pub fn request(
+        self,
+        client: &Client,
+        query: &str,
+        page: u32,
+        key: &str,
+        filter: &SizeFilter,
+    ) -> Result<RequestBuilder> {
+        let search = Search {
+            query,
+            page,
+            key,
+            filter,
+        };
+        self.api().request(client, &search)
+    }
+
+    pub fn parse(self, body: &[u8], filter: &SizeFilter, page: u32) -> Result<Parsed> {
+        self.api().parse(body, filter, page)
+    }
+}
+
+fn picture(
+    source: &dyn Api,
+    prefix: &str,
+    id: &str,
+    url: String,
+    (width, height): (u32, u32),
+    credit: Credit,
+) -> Image {
+    Image {
+        id: format!("{}_{}", prefix, file_safe(id)),
+        url: secure(url),
+        width,
+        height,
+        credit: Credit {
+            source: source.spec().name.to_string(),
+            ..credit
+        },
+        ping: None,
+    }
+}
+
+fn secure(url: String) -> String {
+    match url.strip_prefix("http://") {
+        Some(rest) => format!("https://{rest}"),
+        None => url,
+    }
+}
+
+/// Identifiers end up in file names and in the download history.
+fn file_safe(id: &str) -> String {
+    id.chars()
+        .map(|c| {
+            if c.is_control() || "<>:\"/\\|?*".contains(c) {
+                '_'
+            } else {
+                c
+            }
+        })
+        .collect()
+}
+
+fn is_picture_url(url: &str) -> bool {
+    let path = url
+        .split(['?', '#'])
+        .next()
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    [".jpg", ".jpeg", ".png", ".jxl"]
+        .iter()
+        .any(|ext| path.ends_with(ext))
+}
+
+fn utc_date(seconds: u64) -> String {
+    let days = seconds / 86_400 + 719_468;
+    let era = days / 146_097;
+    let day_of_era = days % 146_097;
+    let year_of_era =
+        (day_of_era - day_of_era / 1460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
+    let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
+    let shifted_month = (5 * day_of_year + 2) / 153;
+    let day = day_of_year - (153 * shifted_month + 2) / 5 + 1;
+    let month = if shifted_month < 10 {
+        shifted_month + 3
+    } else {
+        shifted_month - 9
+    };
+    let year = year_of_era + era * 400 + u64::from(month <= 2);
+    format!("{year:04}-{month:02}-{day:02}")
 }
