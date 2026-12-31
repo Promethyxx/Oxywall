@@ -131,7 +131,7 @@ impl OxywallApp {
         ui.group(|ui| {
             ui.set_width(ui.available_width());
             ui.label(egui::RichText::new(lang.sources_title).strong());
-            let field_width = (ui.available_width() - 460.0).clamp(100.0, 280.0);
+            let field_width = (ui.available_width() - 460.0).clamp(170.0, 280.0);
             egui::Grid::new("sources_grid")
                 .num_columns(5)
                 .spacing([8.0, 6.0])
