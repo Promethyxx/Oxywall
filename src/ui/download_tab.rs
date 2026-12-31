@@ -59,6 +59,7 @@ impl OxywallApp {
                 Err(mpsc::TryRecvError::Empty) => break,
                 Err(mpsc::TryRecvError::Disconnected) => {
                     self.download.running = false;
+                    self.gallery.outdate();
                     self.download.rx = None;
                     break;
                 }

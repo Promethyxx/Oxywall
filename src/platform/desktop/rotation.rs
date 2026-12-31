@@ -1,4 +1,5 @@
 use crate::config::{Rotation, config_dir, write_json};
+use crate::library;
 use crate::limits;
 use crate::platform::wallpaper;
 use anyhow::{Result, bail};
@@ -9,7 +10,6 @@ use serde::{Deserialize, Serialize};
 use std::hash::{BuildHasher, RandomState};
 use std::path::{Path, PathBuf};
 
-const MAX_DEPTH: u32 = 4;
 /// Ratios this close are considered the same shape.
 const RATIO_TOLERANCE: f64 = 0.05;
 
@@ -18,14 +18,6 @@ const RATIO_TOLERANCE: f64 = 0.05;
 struct State {
     changed_at: u64,
     shown: Vec<PathBuf>,
-}
-
-fn is_picture(path: &Path) -> bool {
-    path.extension().is_some_and(|e| {
-        ["jpg", "jpeg", "png", "jxl"]
-            .iter()
-            .any(|wanted| e.eq_ignore_ascii_case(wanted))
-    })
 }
 
 /// JPEG XL cannot be decoded here, so its size comes from a `_1920x1080` file name.
@@ -41,22 +33,6 @@ fn size_of_picture(path: &Path) -> Option<(u32, u32)> {
         Some((width.parse().ok()?, height.parse().ok()?))
     });
     Some(named.unwrap_or((1, 1)))
-}
-
-fn collect(folder: &Path, depth: u32, found: &mut Vec<PathBuf>) {
-    let Ok(entries) = std::fs::read_dir(folder) else {
-        return;
-    };
-    for entry in entries.flatten() {
-        let path = entry.path();
-        if path.is_dir() {
-            if depth < MAX_DEPTH {
-                collect(&path, depth + 1, found);
-            }
-        } else if is_picture(&path) {
-            found.push(path);
-        }
-    }
 }
 
 fn ratio((width, height): (u32, u32)) -> f64 {
@@ -153,7 +129,7 @@ pub fn rotate(rotation: &Rotation, downloads: &Path, now: bool) -> Result<()> {
     };
     let folder = std::path::absolute(folder)?;
     let mut pictures = Vec::new();
-    collect(&folder, 0, &mut pictures);
+    pictures.extend(library::pictures(&folder));
     if pictures.is_empty() {
         bail!("no JPEG, PNG or JPEG XL image in {}", folder.display());
     }
@@ -266,7 +242,7 @@ mod tests {
         std::fs::write(root.join("sub").join("b.png"), "")?;
         std::fs::write(root.join("c.txt"), "")?;
         let mut found = Vec::new();
-        collect(&root, 0, &mut found);
+        found.extend(library::pictures(&root));
         std::fs::remove_dir_all(root).ok();
         assert_eq!(found.len(), 2);
         Ok(())

@@ -3,6 +3,7 @@ mod credits;
 mod download;
 mod envfile;
 mod lang;
+mod library;
 mod limits;
 mod picture;
 mod platform;

@@ -6,6 +6,7 @@ import android.app.WallpaperManager
 import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
+import java.io.File
 
 private const val PICK_FOLDER = 1
 private const val PICK_IMAGE = 2
@@ -24,6 +25,10 @@ class MainActivity : NativeActivity() {
             .addCategory(Intent.CATEGORY_OPENABLE)
             .setType("image/*")
         runOnUiThread { startActivityForResult(intent, PICK_IMAGE) }
+    }
+
+    fun applyWallpaper(path: String) {
+        Thread { setWallpaper(Uri.fromFile(File(path))) }.start()
     }
 
     fun openLiveWallpaper(): String {

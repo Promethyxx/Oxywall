@@ -202,3 +202,20 @@ fn themes_can_be_searched() {
     assert!(harness.query_by_label("nebula stars").is_some());
     assert!(harness.query_by_label("solar system").is_none());
 }
+
+#[test]
+fn gallery_deletes_after_a_second_click() -> Outcome {
+    let (_guard, mut harness) = app();
+    let folder = config_dir().join("wallpapers");
+    std::fs::create_dir_all(&folder)?;
+    let picture = folder.join("a.jpg");
+    std::fs::write(&picture, b"not an image")?;
+    let lang = Language::En.text();
+    click(&mut harness, lang.tab_gallery);
+    click(&mut harness, lang.delete);
+    assert!(picture.exists());
+    click(&mut harness, lang.confirm_delete);
+    assert!(!picture.exists());
+    assert!(harness.query_by_label(lang.gallery_empty).is_some());
+    Ok(())
+}

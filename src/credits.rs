@@ -47,6 +47,15 @@ pub fn record(folder: &Path, file_name: &str, credit: &Credit) -> anyhow::Result
     Ok(())
 }
 
+pub fn forget(folder: &Path, file_name: &str) -> anyhow::Result<()> {
+    let path = folder.join("credits.json");
+    let mut all: BTreeMap<String, Credit> = serde_json::from_str(&std::fs::read_to_string(&path)?)?;
+    if all.remove(file_name).is_some() {
+        write_atomic(&path, serde_json::to_string_pretty(&all)?.as_bytes())?;
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

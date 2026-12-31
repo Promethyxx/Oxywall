@@ -95,6 +95,19 @@ pub fn pick_wallpaper() {
     call(jni_str!("pickWallpaper"));
 }
 
+pub fn apply_wallpaper(picture: &std::path::Path) {
+    with_activity(|env, activity| {
+        let path = env.new_string(picture.to_string_lossy())?;
+        env.call_method(
+            activity,
+            jni_str!("applyWallpaper"),
+            jni_sig!("(Ljava/lang/String;)V"),
+            &[JValue::Object(path.as_ref())],
+        )
+        .map(drop)
+    });
+}
+
 pub fn open_live_wallpaper() -> Option<String> {
     ask(jni_str!("openLiveWallpaper")).filter(|e| !e.is_empty())
 }

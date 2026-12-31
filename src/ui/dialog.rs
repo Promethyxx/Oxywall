@@ -110,7 +110,7 @@ impl OxywallApp {
 }
 
 impl OxywallApp {
-    fn apply_wallpaper(&mut self, images: Vec<PathBuf>, ctx: &egui::Context) {
+    pub(super) fn apply_wallpaper(&mut self, images: Vec<PathBuf>, ctx: &egui::Context) {
         if images.is_empty() {
             return;
         }

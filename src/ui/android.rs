@@ -4,6 +4,7 @@ use crate::lang::fill;
 use crate::platform::android;
 use crate::sources::Source;
 use eframe::egui;
+use std::path::PathBuf;
 
 /// The folder is fixed on Android.
 pub(super) fn initial_output_dir(_saved: Option<String>) -> String {
@@ -82,6 +83,18 @@ impl OxywallApp {
         if !edited.is_empty() {
             self.save_keys();
         }
+    }
+
+    pub(super) fn can_set_wallpaper(&self) -> bool {
+        true
+    }
+
+    pub(super) fn set_picture(&mut self, picture: PathBuf, _ctx: &egui::Context) {
+        android::apply_wallpaper(&picture);
+    }
+
+    pub(super) fn wallpaper_status(&self) -> &str {
+        &self.platform.status
     }
 
     pub(super) fn wallpaper_button(&mut self, _ui: &mut egui::Ui) {}

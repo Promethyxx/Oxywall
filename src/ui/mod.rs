@@ -6,6 +6,7 @@ mod desktop;
 #[cfg(not(target_os = "android"))]
 mod dialog;
 mod download_tab;
+mod gallery_tab;
 #[cfg(feature = "screenshots")]
 mod shots;
 mod state;
@@ -23,6 +24,7 @@ use android::{Platform, initial_output_dir};
 #[cfg(not(target_os = "android"))]
 use desktop::{Platform, initial_output_dir};
 use eframe::egui;
+use gallery_tab::Gallery;
 use state::{Download, Settings};
 use std::collections::HashMap;
 use std::env;
@@ -63,6 +65,7 @@ const NOTO_SCRIPTS: [(&str, &[u8]); 6] = [
 #[derive(Clone, Copy, PartialEq)]
 enum Tab {
     Download,
+    Gallery,
     Themes,
     Config,
 }
@@ -79,6 +82,7 @@ pub(crate) struct OxywallApp {
     themes: Vec<Theme>,
     new_theme: String,
     theme_search: String,
+    gallery: Gallery,
     new_subs: HashMap<String, String>,
 
     #[cfg(feature = "screenshots")]
@@ -132,6 +136,7 @@ impl OxywallApp {
             themes,
             new_theme: String::new(),
             theme_search: String::new(),
+            gallery: Gallery::default(),
             new_subs: HashMap::new(),
             #[cfg(feature = "screenshots")]
             shots: shots::Shots::new(),
@@ -254,14 +259,20 @@ impl eframe::App for OxywallApp {
             });
             ui.horizontal(|ui| {
                 ui.selectable_value(&mut self.tab, Tab::Download, lang.tab_download);
+                ui.selectable_value(&mut self.tab, Tab::Gallery, lang.tab_gallery);
                 ui.selectable_value(&mut self.tab, Tab::Themes, lang.tab_themes);
                 ui.selectable_value(&mut self.tab, Tab::Config, lang.tab_config);
             });
             ui.add_space(4.0);
         });
 
+        // Listed again on the next visit, as downloads or other programs may change it.
+        if self.tab != Tab::Gallery {
+            self.gallery.outdate();
+        }
         egui::CentralPanel::default().show(ui, |ui| match self.tab {
             Tab::Download => self.download_panel(ui),
+            Tab::Gallery => self.gallery_tab(ui),
             Tab::Themes => self.themes_tab(ui),
             Tab::Config => self.config_tab(ui),
         });
@@ -334,6 +345,7 @@ mod tests {
                 language.name(),
                 lang.tab_download,
                 lang.tab_config,
+                lang.tab_gallery,
                 lang.need_source,
                 lang.need_sub,
                 lang.themes_invalid,

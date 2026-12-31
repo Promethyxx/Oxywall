@@ -6,6 +6,7 @@ use crate::platform::{keys, scheduler, wallpaper};
 use crate::sources::Source;
 use eframe::egui;
 use std::path::Path;
+use std::path::PathBuf;
 use std::sync::mpsc;
 
 pub(super) fn initial_output_dir(saved: Option<String>) -> String {
@@ -108,6 +109,18 @@ impl OxywallApp {
                 self.store_key(source);
             }
         }
+    }
+
+    pub(super) fn can_set_wallpaper(&self) -> bool {
+        wallpaper::supported() && self.platform.applying.is_none()
+    }
+
+    pub(super) fn set_picture(&mut self, picture: PathBuf, ctx: &egui::Context) {
+        self.apply_wallpaper(vec![picture], ctx);
+    }
+
+    pub(super) fn wallpaper_status(&self) -> &str {
+        &self.platform.rotation_status
     }
 
     pub(super) fn wallpaper_button(&mut self, ui: &mut egui::Ui) {
