@@ -80,10 +80,13 @@ Docs: [Usage](docs/USAGE.md) · [Configuration](docs/CONFIGURATION.md) · [Sourc
 ## Screenshots
 
 <p align="center">
-  <img src="assets/screenshots/oxywall_1.png" alt="Download tab, dark theme" width="49%">
+  <img src="assets/screenshots/Oxywall_en_1.png" alt="Download tab, dark theme" width="49%">
 </p>
 <p align="center">
-  <img src="assets/screenshots/oxywall_2.png" alt="Themes tab, light theme" width="49%">
+  <img src="assets/screenshots/Oxywall_en_2.png" alt="Themes tab, light theme" width="49%">
+</p>
+<p align="center">
+  <img src="assets/screenshots/Oxywall_en_3.png" alt="Config tab, dark theme" width="49%">
 </p>
 
 ## Features
