@@ -9,7 +9,7 @@ mod credits;
 mod lang;
 #[path = "../../src/limits.rs"]
 mod limits;
-#[path = "../../src/sources.rs"]
+#[path = "../../src/sources/mod.rs"]
 mod sources;
 
 use libfuzzer_sys::fuzz_target;

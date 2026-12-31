@@ -11,7 +11,7 @@ mod envfile;
 mod lang;
 #[path = "../../src/limits.rs"]
 mod limits;
-#[path = "../../src/sources.rs"]
+#[path = "../../src/sources/mod.rs"]
 mod sources;
 #[path = "../../src/themes.rs"]
 mod themes;
