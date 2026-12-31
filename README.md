@@ -98,7 +98,9 @@ Docs: [Usage](docs/USAGE.md) · [Configuration](docs/CONFIGURATION.md) · [Sourc
 - Sizes: 15 presets across 16/9, 16/10, 21/9, 32/9 and 3/2, or a custom size. Only pictures of exactly a selected size are downloaded, saved untouched as JPEG, PNG or JPEG XL
 - Adjustable request limits per source
 - Images already downloaded are skipped
-- Set downloaded images as wallpaper, one per screen (Windows, macOS, KDE, GNOME)
+- Set downloaded images as wallpaper, one per screen (Windows, macOS, KDE, GNOME), or one through the desktop portal with Flatpak
+- Gallery of the downloaded pictures, to delete them or set one as wallpaper
+- Optional storage limit that removes the oldest downloads
 - Wallpaper rotation every few minutes, hours or days, from the downloads or any folder (a live wallpaper on Android)
 - Light and dark themes
 - 28 languages, with an automatic option that follows the system language
