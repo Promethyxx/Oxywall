@@ -108,8 +108,8 @@ mod platform {
     }
 
     pub fn set(images: &[PathBuf]) -> Result<()> {
-        if !supported() {
-            bail!("the Flatpak sandbox does not allow changing the wallpaper");
+        if sandboxed() {
+            return set_through_portal(images);
         }
         let desktop = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default();
         let desktop = desktop.to_ascii_uppercase();
@@ -121,6 +121,34 @@ mod platform {
         } else {
             bail!("unsupported desktop: {desktop}")
         }
+    }
+
+    /// Asks the desktop, which shows a preview to accept. It takes a single picture.
+    #[cfg(target_os = "linux")]
+    fn set_through_portal(images: &[PathBuf]) -> Result<()> {
+        use ashpd::desktop::wallpaper::{SetOn, WallpaperRequest};
+
+        let Some(image) = images.first() else {
+            return Ok(());
+        };
+        let file = std::fs::File::open(image)?;
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()?;
+        runtime.block_on(async {
+            WallpaperRequest::default()
+                .set_on(SetOn::Both)
+                .show_preview(true)
+                .build_file(&file)
+                .await?
+                .response()
+        })?;
+        Ok(())
+    }
+
+    #[cfg(not(target_os = "linux"))]
+    fn set_through_portal(_images: &[PathBuf]) -> Result<()> {
+        bail!("changing the wallpaper is not supported in this sandbox")
     }
 
     /// GNOME has a single wallpaper for all screens.
@@ -226,9 +254,13 @@ fn parse_size(text: &str) -> Option<(u32, u32)> {
     Some((width.trim().parse().ok()?, height.trim().parse().ok()?))
 }
 
-/// Whether this installation can change the wallpaper, which the Flatpak sandbox cannot.
-pub fn supported() -> bool {
-    std::env::var_os("FLATPAK_ID").is_none()
+fn sandboxed() -> bool {
+    std::env::var_os("FLATPAK_ID").is_some()
+}
+
+/// Whether the wallpaper can be changed without asking, which the Flatpak sandbox forbids.
+pub fn can_rotate() -> bool {
+    !sandboxed()
 }
 
 /// The pixel size of each attached screen.

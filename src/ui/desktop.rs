@@ -66,7 +66,7 @@ impl OxywallApp {
     pub(super) fn config_saved(&mut self) {}
 
     pub(super) fn rotation_supported(&self) -> bool {
-        wallpaper::supported()
+        wallpaper::can_rotate()
     }
 
     /// Returns the key to use instead, which only pasting provides.
@@ -112,7 +112,7 @@ impl OxywallApp {
     }
 
     pub(super) fn can_set_wallpaper(&self) -> bool {
-        wallpaper::supported() && self.platform.applying.is_none()
+        self.platform.applying.is_none()
     }
 
     pub(super) fn set_picture(&mut self, picture: PathBuf, ctx: &egui::Context) {
@@ -124,9 +124,6 @@ impl OxywallApp {
     }
 
     pub(super) fn wallpaper_button(&mut self, ui: &mut egui::Ui) {
-        if !wallpaper::supported() {
-            return;
-        }
         let idle = self.platform.dialog.is_none() && self.platform.applying.is_none();
         let button = egui::Button::new(self.settings.language.text().set_wallpaper);
         if ui.add_enabled(idle, button).clicked() {
