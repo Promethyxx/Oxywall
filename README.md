@@ -95,6 +95,8 @@ Docs: [Usage](docs/USAGE.md) · [Configuration](docs/CONFIGURATION.md) · [Sourc
 
 1. Download the latest release from [Releases](https://github.com/Promethyxx/Oxywall/releases)
 
+   On Windows, Oxywall is also on the Microsoft Store: `winget install Oxywall --source msstore`
+
    On Windows, Oxywall can also be installed with [Scoop](https://scoop.sh):
 
    ```powershell
