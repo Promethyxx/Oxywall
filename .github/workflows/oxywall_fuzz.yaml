@@ -20,7 +20,7 @@ jobs:
       with:
         toolchain: nightly
     - name: Install cargo-fuzz
-      run: cargo install cargo-fuzz --locked
+      run: cargo install cargo-fuzz --version 0.13.2 --locked
     - name: Restore the corpus
       uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
       with:

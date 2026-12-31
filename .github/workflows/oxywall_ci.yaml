@@ -213,7 +213,7 @@ jobs:
     - name: Locate Kotlin
       run: echo "KOTLIN_HOME=$(dirname "$(dirname "$(readlink -f "$(command -v kotlinc)")")")" >> "$GITHUB_ENV"
     - name: Install cargo-apk2
-      run: cargo install cargo-apk2 --locked
+      run: cargo install cargo-apk2 --version 1.7.0 --locked
     - name: Setup keystore
       env:
         KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE }}

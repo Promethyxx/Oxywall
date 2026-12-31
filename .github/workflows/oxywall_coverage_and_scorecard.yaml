@@ -31,7 +31,7 @@ jobs:
         sudo apt-get update
         sudo apt-get install -y gcc g++ cmake pkg-config libfontconfig1-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libwayland-dev libxkbcommon-dev libssl-dev
     - name: Install cargo-llvm-cov
-      run: cargo install cargo-llvm-cov --locked
+      run: cargo install cargo-llvm-cov --version 0.9.4 --locked
     - name: Coverage
       id: coverage
       run: |

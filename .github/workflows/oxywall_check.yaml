@@ -33,7 +33,7 @@ jobs:
     - run: cargo clippy --all-targets --locked -- -D warnings
     - run: cargo test --locked
     - name: Install cargo-llvm-cov
-      run: cargo install cargo-llvm-cov --locked
+      run: cargo install cargo-llvm-cov --version 0.9.4 --locked
     - name: Coverage
       run: |
         {
