@@ -159,7 +159,8 @@ impl OxywallApp {
                                     egui::TextEdit::singleline(key)
                                         .hint_text(hint)
                                         .password(true)
-                                        .desired_width(field_width),
+                                        .desired_width(field_width)
+                                        .min_size(egui::vec2(field_width, 0.0)),
                                 );
                                 let field = match source.env_var() {
                                     Some(var) => field.on_hover_text(var),
