@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 const SETTLE_FRAMES: u32 = 8;
+const TABS: [Tab; 3] = [Tab::Download, Tab::Themes, Tab::Config];
 
 pub(super) struct Shots {
     step: usize,
@@ -33,18 +34,18 @@ impl OxywallApp {
     pub(super) fn drive_screenshots(&mut self, ctx: &egui::Context) {
         ctx.request_repaint();
         let step = self.shots.step;
-        if step >= Language::ALL.len() * 2 {
+        if step >= Language::ALL.len() * TABS.len() {
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             return;
         }
-        let language = Language::ALL[step / 2];
-        let second = step % 2 == 1;
+        let language = Language::ALL[step / TABS.len()];
+        let index = step % TABS.len();
 
         if self.shots.frames == 0 {
             self.language = language;
             self.lang_auto = false;
-            self.dark_mode = !second;
-            self.tab = if second { Tab::Themes } else { Tab::Download };
+            self.dark_mode = index.is_multiple_of(2);
+            self.tab = TABS[index];
             apply_fonts(ctx, language);
             ctx.set_visuals(if self.dark_mode {
                 egui::Visuals::dark()
@@ -66,7 +67,7 @@ impl OxywallApp {
 
         let taken = self.shots.pending.lock().ok().and_then(|mut s| s.take());
         if let Some(image) = taken {
-            let name = format!("Oxywall_{}_{}.png", language.code(), u8::from(second) + 1);
+            let name = format!("Oxywall_{}_{}.png", language.code(), index + 1);
             let raw: Vec<u8> = image.pixels().iter().flat_map(|p| p.to_array()).collect();
             let [w, h] = image.resolution();
             let saved = image::save_buffer(
