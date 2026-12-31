@@ -63,6 +63,7 @@ impl Api for Pixabay {
     fn spec(&self) -> Spec {
         Spec {
             id: "pixabay",
+            key_url: Some("https://pixabay.com/api/docs/"),
             name: "Pixabay",
             key: KeyKind::Required("PIXABAY_API_KEY"),
             window: MINUTE,

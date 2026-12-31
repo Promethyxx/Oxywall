@@ -59,6 +59,8 @@ pub const ID: Lang = Lang {
     folder_done: "  {} wallpaper baru di '{}'",
     done: "🎉 Selesai! Total {} wallpaper baru — {}",
     wrong_size: "sumber berukuran {}x{}",
+    get_key: "Dapatkan kunci",
+    api_key: "Kunci API",
     limits_hint: "Hanya permintaan pencarian yang dihitung, unduhan gambar tidak",
     per_hour: "/jam",
     per_minute: "/mnt",

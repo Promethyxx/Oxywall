@@ -59,6 +59,8 @@ pub const BN: Lang = Lang {
     folder_done: "  {}টি নতুন ওয়ালপেপার, ফোল্ডার '{}'",
     done: "🎉 শেষ! মোট {}টি নতুন ওয়ালপেপার — {}",
     wrong_size: "উৎসের আকার {}x{}",
+    get_key: "কী নিন",
+    api_key: "API কী",
     limits_hint: "শুধু অনুসন্ধান অনুরোধ গোনা হয়, ছবি ডাউনলোড নয়",
     per_hour: "/ঘণ্টা",
     per_minute: "/মিনিট",

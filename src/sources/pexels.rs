@@ -36,6 +36,7 @@ impl Api for Pexels {
     fn spec(&self) -> Spec {
         Spec {
             id: "pexels",
+            key_url: Some("https://www.pexels.com/api/"),
             name: "Pexels",
             key: KeyKind::Required("PEXELS_API_KEY"),
             window: HOUR,

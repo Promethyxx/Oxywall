@@ -59,6 +59,8 @@ pub const SL: Lang = Lang {
     folder_done: "  Nova ozadja: {} v '{}'",
     done: "🎉 Končano! Skupaj novih ozadij: {} — {}",
     wrong_size: "izvirnik meri {}x{}",
+    get_key: "Pridobi ključ",
+    api_key: "Ključ API",
     limits_hint: "Štejejo samo iskalne zahteve, prenosi slik ne",
     per_hour: "/h",
     per_minute: "/min",

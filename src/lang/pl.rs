@@ -59,6 +59,8 @@ pub const PL: Lang = Lang {
     folder_done: "  Nowe tapety: {} w '{}'",
     done: "🎉 Gotowe! Nowe tapety łącznie: {} — {}",
     wrong_size: "źródło ma {}x{}",
+    get_key: "Uzyskaj klucz",
+    api_key: "Klucz API",
     limits_hint: "Liczą się tylko wyszukiwania, nie pobieranie obrazów",
     per_hour: "/h",
     per_minute: "/min",

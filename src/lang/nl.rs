@@ -59,6 +59,8 @@ pub const NL: Lang = Lang {
     folder_done: "  {} nieuwe achtergronden in '{}'",
     done: "🎉 Klaar! {} nieuwe achtergronden in totaal — {}",
     wrong_size: "de bron is {}x{}",
+    get_key: "Sleutel ophalen",
+    api_key: "API-sleutel",
     limits_hint: "Alleen zoekopdrachten tellen, het downloaden van afbeeldingen niet",
     per_hour: "/u",
     per_minute: "/min",

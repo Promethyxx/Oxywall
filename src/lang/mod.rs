@@ -305,6 +305,8 @@ pub struct Lang {
     pub folder_done: &'static str,
     pub done: &'static str,
     pub wrong_size: &'static str,
+    pub get_key: &'static str,
+    pub api_key: &'static str,
     pub limits_hint: &'static str,
     pub per_hour: &'static str,
     pub per_minute: &'static str,

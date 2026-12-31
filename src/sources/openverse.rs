@@ -39,6 +39,7 @@ impl Api for Openverse {
     fn spec(&self) -> Spec {
         Spec {
             id: "openverse",
+            key_url: None,
             name: "Openverse",
             key: KeyKind::None,
             window: HOUR,

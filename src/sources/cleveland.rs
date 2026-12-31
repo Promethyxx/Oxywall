@@ -49,6 +49,7 @@ impl Api for Cleveland {
     fn spec(&self) -> Spec {
         Spec {
             id: "cleveland",
+            key_url: None,
             name: "Cleveland Museum of Art",
             key: KeyKind::None,
             window: HOUR,

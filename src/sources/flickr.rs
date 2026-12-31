@@ -68,6 +68,7 @@ impl Api for Flickr {
     fn spec(&self) -> Spec {
         Spec {
             id: "flickr",
+            key_url: Some("https://www.flickr.com/services/apps/create/"),
             name: "Flickr",
             key: KeyKind::Required("FLICKR_API_KEY"),
             window: HOUR,

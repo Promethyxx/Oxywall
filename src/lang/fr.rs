@@ -59,6 +59,8 @@ pub const FR: Lang = Lang {
     folder_done: "  {} nouveaux fonds d'écran dans '{}'",
     done: "🎉 Terminé ! {} nouveaux fonds d'écran au total — {}",
     wrong_size: "la source fait {}x{}",
+    get_key: "Obtenir une clé",
+    api_key: "Clé API",
     limits_hint: "Seules les recherches comptent, pas le téléchargement des images",
     per_hour: "/h",
     per_minute: "/min",

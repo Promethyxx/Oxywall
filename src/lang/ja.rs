@@ -59,6 +59,8 @@ pub const JA: Lang = Lang {
     folder_done: "  新しい壁紙 {} 件を「{}」に保存",
     done: "🎉 完了！新しい壁紙は合計 {} 件 — {}",
     wrong_size: "元画像は {}x{} です",
+    get_key: "キーを取得",
+    api_key: "APIキー",
     limits_hint: "数えるのは検索リクエストのみで、画像のダウンロードは含みません",
     per_hour: "/時",
     per_minute: "/分",

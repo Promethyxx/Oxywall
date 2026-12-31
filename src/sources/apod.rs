@@ -23,6 +23,7 @@ impl Api for Apod {
     fn spec(&self) -> Spec {
         Spec {
             id: "apod",
+            key_url: Some("https://api.nasa.gov/"),
             name: "NASA APOD",
             key: KeyKind::Optional("NASA_API_KEY"),
             window: HOUR,

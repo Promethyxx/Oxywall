@@ -59,6 +59,8 @@ pub const DE: Lang = Lang {
     folder_done: "  {} neue Hintergrundbilder in '{}'",
     done: "🎉 Fertig! Insgesamt {} neue Hintergrundbilder — {}",
     wrong_size: "die Quelle ist {}x{} groß",
+    get_key: "Schlüssel holen",
+    api_key: "API-Schlüssel",
     limits_hint: "Nur Suchanfragen zählen, nicht das Herunterladen der Bilder",
     per_hour: "/h",
     per_minute: "/min",

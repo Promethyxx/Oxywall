@@ -59,6 +59,8 @@ pub const KO: Lang = Lang {
     folder_done: "  새 배경화면 {}개를 '{}'에 저장",
     done: "🎉 완료! 새 배경화면 총 {}개 — {}",
     wrong_size: "원본 크기가 {}x{}입니다",
+    get_key: "키 받기",
+    api_key: "API 키",
     limits_hint: "검색 요청만 계산하며 이미지 다운로드는 포함하지 않습니다",
     per_hour: "/시간",
     per_minute: "/분",

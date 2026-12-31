@@ -59,6 +59,8 @@ pub const TR: Lang = Lang {
     folder_done: "  {} yeni duvar kâğıdı: '{}'",
     done: "🎉 Bitti! Toplam {} yeni duvar kâğıdı — {}",
     wrong_size: "kaynak {}x{}",
+    get_key: "Anahtar al",
+    api_key: "API anahtarı",
     limits_hint: "Yalnızca aramalar sayılır, görsel indirmeleri sayılmaz",
     per_hour: "/sa",
     per_minute: "/dk",

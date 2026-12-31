@@ -59,6 +59,8 @@ pub const ZH: Lang = Lang {
     folder_done: "  {} 张新壁纸已保存到“{}”",
     done: "🎉 完成！共 {} 张新壁纸 — {}",
     wrong_size: "来源图片为 {}x{}",
+    get_key: "获取密钥",
+    api_key: "API 密钥",
     limits_hint: "仅统计搜索请求，不统计图片下载",
     per_hour: "/小时",
     per_minute: "/分钟",

@@ -59,6 +59,8 @@ pub const HI: Lang = Lang {
     folder_done: "  {} नए वॉलपेपर, फ़ोल्डर '{}'",
     done: "🎉 पूरा! कुल {} नए वॉलपेपर — {}",
     wrong_size: "स्रोत का आकार {}x{} है",
+    get_key: "कुंजी पाएँ",
+    api_key: "API कुंजी",
     limits_hint: "सिर्फ़ खोज अनुरोध गिने जाते हैं, चित्र डाउनलोड नहीं",
     per_hour: "/घंटा",
     per_minute: "/मिनट",

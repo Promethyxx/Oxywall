@@ -59,6 +59,8 @@ pub const PCM: Lang = Lang {
     folder_done: "  {} new wallpaper inside '{}'",
     done: "🎉 Finish! {} new wallpaper all togeda — {}",
     wrong_size: "di source na {}x{}",
+    get_key: "Get key",
+    api_key: "API key",
     limits_hint: "Na search request dem dey count, no be image download",
     per_hour: "/hour",
     per_minute: "/min",

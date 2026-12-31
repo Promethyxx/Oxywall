@@ -59,6 +59,8 @@ pub const HA: Lang = Lang {
     folder_done: "  {} sababban bango a cikin '{}'",
     done: "🎉 An kammala! Jimillar {} sababban bango — {}",
     wrong_size: "tushe {}x{} ne",
+    get_key: "Samo maɓalli",
+    api_key: "Maɓallin API",
     limits_hint: "Ana ƙidaya buƙatun bincike kawai, zazzage hoto ba a ƙidaya ba",
     per_hour: "/awa",
     per_minute: "/mint",

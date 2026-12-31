@@ -59,6 +59,8 @@ pub const AM: Lang = Lang {
     folder_done: "  {} አዲስ የግድግዳ ምስሎች በ'{}'",
     done: "🎉 ተጠናቋል! በጠቅላላ {} አዲስ የግድግዳ ምስሎች — {}",
     wrong_size: "የምንጩ መጠን {}x{} ነው",
+    get_key: "ቁልፍ ያግኙ",
+    api_key: "የAPI ቁልፍ",
     limits_hint: "የፍለጋ ጥያቄዎች ብቻ ይቆጠራሉ፣ የምስል ማውረዶች አይቆጠሩም",
     per_hour: "/ሰዓት",
     per_minute: "/ደቂቃ",

@@ -63,6 +63,8 @@ struct Spec {
     id: &'static str,
     name: &'static str,
     key: KeyKind,
+    /// Page where a key can be requested.
+    key_url: Option<&'static str>,
     window: u64,
     default_limit: u32,
     enabled_by_default: bool,
@@ -132,6 +134,11 @@ impl Source {
 
     pub fn key(self) -> KeyKind {
         self.api().spec().key
+    }
+
+    #[cfg(not(target_os = "android"))]
+    pub fn key_url(self) -> Option<&'static str> {
+        self.api().spec().key_url
     }
 
     pub fn env_var(self) -> Option<&'static str> {

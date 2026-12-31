@@ -54,6 +54,7 @@ impl Api for Wikimedia {
     fn spec(&self) -> Spec {
         Spec {
             id: "wikimedia",
+            key_url: None,
             name: "Wikimedia Commons",
             key: KeyKind::None,
             window: HOUR,
@@ -103,6 +104,7 @@ impl Api for Potd {
     fn spec(&self) -> Spec {
         Spec {
             id: "potd",
+            key_url: None,
             name: "Wikimedia picture of the day",
             key: KeyKind::None,
             window: HOUR,

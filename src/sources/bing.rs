@@ -28,6 +28,7 @@ impl Api for Bing {
     fn spec(&self) -> Spec {
         Spec {
             id: "bing",
+            key_url: None,
             name: "Bing daily",
             key: KeyKind::None,
             window: HOUR,

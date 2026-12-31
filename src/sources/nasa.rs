@@ -54,6 +54,7 @@ impl Api for Nasa {
     fn spec(&self) -> Spec {
         Spec {
             id: "nasa",
+            key_url: None,
             name: "NASA",
             key: KeyKind::None,
             window: HOUR,

@@ -51,6 +51,7 @@ impl Api for Unsplash {
     fn spec(&self) -> Spec {
         Spec {
             id: "unsplash",
+            key_url: Some("https://unsplash.com/oauth/applications"),
             name: "Unsplash",
             key: KeyKind::Required("UNSPLASH_API_KEY"),
             window: HOUR,

@@ -59,6 +59,8 @@ pub const IT: Lang = Lang {
     folder_done: "  {} nuovi sfondi in '{}'",
     done: "🎉 Fatto! {} nuovi sfondi in totale — {}",
     wrong_size: "la fonte misura {}x{}",
+    get_key: "Ottieni chiave",
+    api_key: "Chiave API",
     limits_hint: "Contano solo le ricerche, non lo scaricamento delle immagini",
     per_hour: "/h",
     per_minute: "/min",

@@ -110,9 +110,9 @@ impl OxywallApp {
         ui.group(|ui| {
             ui.set_width(ui.available_width());
             ui.label(egui::RichText::new(lang.sources_title).strong());
-            let field_width = (ui.available_width() - 360.0).clamp(100.0, 280.0);
+            let field_width = (ui.available_width() - 460.0).clamp(100.0, 280.0);
             egui::Grid::new("sources_grid")
-                .num_columns(4)
+                .num_columns(5)
                 .spacing([8.0, 6.0])
                 .show(ui, |ui| {
                     for source in Source::ALL {
@@ -124,8 +124,10 @@ impl OxywallApp {
                             changed = true;
                         }
                         let hint = match source.key() {
-                            KeyKind::Required(var) => Some(var.to_string()),
-                            KeyKind::Optional(var) => Some(format!("{} ({})", var, lang.optional)),
+                            KeyKind::Required(_) => Some(lang.api_key.to_string()),
+                            KeyKind::Optional(_) => {
+                                Some(format!("{} ({})", lang.api_key, lang.optional))
+                            }
                             KeyKind::None => None,
                         };
                         match hint {
@@ -138,6 +140,10 @@ impl OxywallApp {
                                         .password(true)
                                         .desired_width(field_width),
                                 );
+                                let field = match source.env_var() {
+                                    Some(var) => field.on_hover_text(var),
+                                    None => field,
+                                };
                                 if field.lost_focus() {
                                     edited.push(source);
                                 }
@@ -167,6 +173,7 @@ impl OxywallApp {
                                 egui::DragValue::new(limit).range(1..=100_000).suffix(unit),
                             )
                             .changed();
+                        self.key_link(ui, source);
                         ui.end_row();
                     }
                 });

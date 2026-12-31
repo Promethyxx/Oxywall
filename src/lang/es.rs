@@ -59,6 +59,8 @@ pub const ES: Lang = Lang {
     folder_done: "  {} fondos nuevos en '{}'",
     done: "🎉 ¡Listo! {} fondos nuevos en total — {}",
     wrong_size: "la fuente mide {}x{}",
+    get_key: "Obtener clave",
+    api_key: "Clave API",
     limits_hint: "Solo cuentan las búsquedas, no la descarga de imágenes",
     per_hour: "/h",
     per_minute: "/min",

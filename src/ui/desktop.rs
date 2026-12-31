@@ -77,6 +77,12 @@ impl OxywallApp {
         None
     }
 
+    pub(super) fn key_link(&self, ui: &mut egui::Ui, source: Source) {
+        if let Some(url) = source.key_url() {
+            ui.hyperlink_to(self.settings.language.text().get_key, url);
+        }
+    }
+
     pub(super) fn keys_footer(&mut self, ui: &mut egui::Ui) {
         if !self.has_keys() {
             return;

@@ -59,6 +59,8 @@ pub const VI: Lang = Lang {
     folder_done: "  {} hình nền mới trong '{}'",
     done: "🎉 Xong! Tổng cộng {} hình nền mới — {}",
     wrong_size: "nguồn có kích thước {}x{}",
+    get_key: "Lấy khóa",
+    api_key: "Khóa API",
     limits_hint: "Chỉ yêu cầu tìm kiếm được tính, tải ảnh thì không",
     per_hour: "/giờ",
     per_minute: "/phút",

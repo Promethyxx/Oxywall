@@ -59,6 +59,8 @@ pub const EN: Lang = Lang {
     folder_done: "  {} new wallpapers in '{}'",
     done: "🎉 Done! {} new wallpapers total — {}",
     wrong_size: "source is {}x{}",
+    get_key: "Get a key",
+    api_key: "API key",
     limits_hint: "Search requests only, image downloads are not counted",
     per_hour: "/h",
     per_minute: "/min",

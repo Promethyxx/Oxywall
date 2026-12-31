@@ -59,6 +59,8 @@ pub const SW: Lang = Lang {
     folder_done: "  mandhari mpya {} katika '{}'",
     done: "🎉 Imekamilika! Jumla ya mandhari mpya {} — {}",
     wrong_size: "chanzo ni {}x{}",
+    get_key: "Pata ufunguo",
+    api_key: "Ufunguo wa API",
     limits_hint: "Maombi ya utafutaji pekee huhesabiwa, kupakua picha hauhesabiwi",
     per_hour: "/saa",
     per_minute: "/dak",

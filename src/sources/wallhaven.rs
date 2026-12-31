@@ -38,6 +38,7 @@ impl Api for Wallhaven {
     fn spec(&self) -> Spec {
         Spec {
             id: "wallhaven",
+            key_url: Some("https://wallhaven.cc/settings/account"),
             name: "Wallhaven",
             key: KeyKind::Optional("WALLHAVEN_API_KEY"),
             window: MINUTE,

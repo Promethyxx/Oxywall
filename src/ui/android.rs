@@ -74,6 +74,8 @@ impl OxywallApp {
         None
     }
 
+    pub(super) fn key_link(&self, _ui: &mut egui::Ui, _source: Source) {}
+
     pub(super) fn keys_footer(&mut self, _ui: &mut egui::Ui) {}
 
     pub(super) fn keys_edited(&mut self, edited: Vec<Source>) {

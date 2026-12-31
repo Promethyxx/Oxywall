@@ -59,6 +59,8 @@ pub const PT: Lang = Lang {
     folder_done: "  {} novos papéis de parede em '{}'",
     done: "🎉 Pronto! {} novos papéis de parede no total — {}",
     wrong_size: "a fonte tem {}x{}",
+    get_key: "Obter chave",
+    api_key: "Chave de API",
     limits_hint: "Só as buscas contam, não baixar as imagens",
     per_hour: "/h",
     per_minute: "/min",

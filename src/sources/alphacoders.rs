@@ -37,6 +37,7 @@ impl Api for AlphaCoders {
     fn spec(&self) -> Spec {
         Spec {
             id: "alphacoders",
+            key_url: Some("https://api.alphacoders.com/api/instructions"),
             name: "Alpha Coders",
             key: KeyKind::Required("ALPHACODERS_API_KEY"),
             window: MINUTE,
