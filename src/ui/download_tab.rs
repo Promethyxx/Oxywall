@@ -26,26 +26,30 @@ impl OxywallApp {
             },
             output_dir: PathBuf::from(&self.output_dir),
             cancel: self.cancel.clone(),
-            lang: self.language.text(),
             limits: self.limits.clone(),
             waits: self.waits.clone(),
         };
 
-        let (tx, rx) = mpsc::channel::<String>();
+        let (tx, rx) = mpsc::channel();
         self.log_rx = Some(rx);
         self.is_running = true;
         self.log_lines.clear();
         self.push_log(fill(self.language.text().output_dir, &[&self.output_dir]));
 
         let ctx = ctx.clone();
-        std::thread::spawn(move || run_download(tx, job, ctx));
+        std::thread::spawn(move || {
+            run_download(job, |event| {
+                let _ = tx.send(event);
+                ctx.request_repaint();
+            });
+        });
     }
 
     pub(super) fn drain_log(&mut self) {
         loop {
             let Some(rx) = &self.log_rx else { return };
             match rx.try_recv() {
-                Ok(msg) => self.push_log(msg),
+                Ok(event) => self.push_log(event.text(self.language.text())),
                 Err(mpsc::TryRecvError::Empty) => break,
                 Err(mpsc::TryRecvError::Disconnected) => {
                     self.is_running = false;

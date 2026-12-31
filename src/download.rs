@@ -1,16 +1,18 @@
+mod event;
+
+pub(crate) use event::Event;
+
 use crate::config::{SizeFilter, config_dir, write_atomic};
 use crate::credits;
-use crate::lang::{Lang, fill};
-use crate::limits::{self, Limits, Usage, Waits, format_wait};
+use crate::limits::{self, Limits, Usage, Waits};
 use crate::picture::inspect;
 use crate::sources::{Image, MAX_JSON_BYTES, Source, blocks_source, http_error, read_body};
 use anyhow::Result;
-use eframe::egui;
 use reqwest::{Client, RequestBuilder, Response, StatusCode, header};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, mpsc};
 use tokio::fs::{OpenOptions, create_dir_all};
 use tokio::io::AsyncWriteExt;
 use tokio::time::{Duration, sleep};
@@ -91,12 +93,12 @@ async fn save_rejected(path: &Path, id: &str, (width, height): (u32, u32)) -> Re
 #[derive(Debug)]
 struct WrongSize {
     size: (u32, u32),
-    message: String,
 }
 
 impl std::fmt::Display for WrongSize {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.message)
+        let (width, height) = self.size;
+        write!(f, "wrong size: {width}x{height}")
     }
 }
 
@@ -129,7 +131,7 @@ fn is_transient(status: StatusCode) -> bool {
 }
 
 struct Retry<'a> {
-    log: &'a dyn Fn(String),
+    emit: &'a dyn Fn(Event),
     cancel: &'a AtomicBool,
 }
 
@@ -164,12 +166,11 @@ impl Retry<'_> {
             {
                 return Ok(result.map_err(reqwest::Error::without_url)?);
             }
-            (self.log)(format!(
-                "  ⏳ [{}] {} — {}",
-                name,
+            (self.emit)(Event::Retrying {
+                name: name.to_string(),
                 reason,
-                format_wait(wait)
-            ));
+                wait,
+            });
             sleep(Duration::from_secs(wait)).await;
             attempt += 1;
         }
@@ -265,7 +266,6 @@ async fn download_image(
     img: &Image,
     folder: &Path,
     filter: &SizeFilter,
-    lang: &Lang,
     retry: &Retry<'_>,
 ) -> Result<(u32, u32)> {
     let resp = retry.send(client.get(&img.url), &img.id, || true).await?;
@@ -274,15 +274,12 @@ async fn download_image(
     }
     let bytes = read_body(resp, MAX_IMAGE_BYTES).await?;
     let (extension, (w, h)) = inspect(&bytes, (img.width, img.height))?;
-    let (width, height) = filter.pick(w, h).ok_or_else(|| WrongSize {
-        size: (w, h),
-        message: fill(lang.wrong_size, &[&w, &h]),
-    })?;
+    let (width, height) = filter.pick(w, h).ok_or(WrongSize { size: (w, h) })?;
     let path = folder.join(format!("{}_{}x{}.{}", img.id, width, height, extension));
     write_atomic(&path, &bytes)?;
     let file_name = path.file_name().unwrap_or_default().to_string_lossy();
     if let Err(e) = credits::record(folder, &file_name, &img.credit) {
-        (retry.log)(format!("  ⚠️ credits.json: {e}"));
+        (retry.emit)(Event::CreditsFailed(e.to_string()));
     }
     Ok((width, height))
 }
@@ -293,13 +290,11 @@ pub(crate) struct Job {
     pub(crate) filter: SizeFilter,
     pub(crate) output_dir: PathBuf,
     pub(crate) cancel: Arc<AtomicBool>,
-    pub(crate) lang: &'static Lang,
     pub(crate) limits: Limits,
     pub(crate) waits: Waits,
 }
 
-async fn download_job(client: &Client, job: Job, log: &dyn Fn(String)) -> Result<()> {
-    let lang = job.lang;
+async fn download_job(client: &Client, job: Job, emit: &dyn Fn(Event)) -> Result<()> {
     create_dir_all(&job.output_dir).await?;
     let log_file = log_path(&job.output_dir);
     let mut already = load_log(&log_file).await?;
@@ -317,7 +312,7 @@ async fn download_job(client: &Client, job: Job, log: &dyn Fn(String)) -> Result
     };
     let mut announced = HashSet::new();
     let retry = Retry {
-        log,
+        emit,
         cancel: &job.cancel,
     };
 
@@ -338,11 +333,11 @@ async fn download_job(client: &Client, job: Job, log: &dyn Fn(String)) -> Result
 
     for (index, &task) in tasks.iter().enumerate() {
         if job.cancel.load(Ordering::Relaxed) {
-            log(lang.stopped.to_string());
+            emit(Event::Stopped);
             break;
         }
         if keys.is_empty() {
-            log(lang.no_source.to_string());
+            emit(Event::NoSource);
             break;
         }
         let active: Vec<&(Source, String)> = keys
@@ -353,8 +348,12 @@ async fn download_job(client: &Client, job: Job, log: &dyn Fn(String)) -> Result
             continue;
         }
         let query = task.map_or("", String::as_str);
-        let label = task.map_or(daily_label.as_str(), |q| lang.theme_name(q));
-        log(fill(lang.searching, &[&(index + 1), &tasks.len(), &label]));
+        emit(Event::Searching {
+            index: index + 1,
+            total: tasks.len(),
+            query: task.cloned(),
+            daily: daily_label.clone(),
+        });
 
         let mut images = Vec::new();
         let mut blocked = Vec::new();
@@ -365,35 +364,30 @@ async fn download_job(client: &Client, job: Job, log: &dyn Fn(String)) -> Result
                 Ok(Search::Limited(wait)) => {
                     waits.push(wait);
                     if announced.insert(source.name()) {
-                        let unit = if source.window() == 60 {
-                            lang.per_minute
-                        } else {
-                            lang.per_hour
-                        };
-                        let limit = format!(
-                            "{}{}",
-                            quota.limits.get(source.id(), source.default_limit()),
-                            unit
-                        );
-                        log(fill(
-                            lang.limit_reached,
-                            &[&source.name(), &limit, &format_wait(wait)],
-                        ));
+                        emit(Event::LimitReached {
+                            source: *source,
+                            limit: quota.limits.get(source.id(), source.default_limit()),
+                            wait,
+                        });
                     }
                 }
                 Ok(Search::Found(found, scanned)) => {
                     announced.remove(source.name());
                     set_wait(&quota.waits, *source, None);
-                    log(fill(
-                        lang.results,
-                        &[&source.name(), &found.len(), &scanned],
-                    ));
+                    emit(Event::Results {
+                        source: *source,
+                        valid: found.len(),
+                        scanned,
+                    });
                     images.extend(found);
                 }
                 Err(e) => {
-                    log(format!("  ❌ [{}] {}", source.name(), e));
+                    emit(Event::SourceFailed {
+                        source: *source,
+                        error: e.to_string(),
+                    });
                     if blocks_source(&e) {
-                        log(fill(lang.disabled, &[&source.name()]));
+                        emit(Event::SourceDisabled(*source));
                         blocked.push(*source);
                     }
                 }
@@ -401,7 +395,7 @@ async fn download_job(client: &Client, job: Job, log: &dyn Fn(String)) -> Result
         }
         if waits.len() == active.len() && task.is_some() {
             let wait = waits.iter().copied().min().unwrap_or_default();
-            log(fill(lang.all_limited, &[&format_wait(wait)]));
+            emit(Event::AllLimited(wait));
             break;
         }
         keys.retain(|(source, _)| !blocked.contains(source));
@@ -414,7 +408,7 @@ async fn download_job(client: &Client, job: Job, log: &dyn Fn(String)) -> Result
                     .is_none_or(|&(w, h)| job.filter.pick(w, h).is_some())
                 && seen.insert(img.id.clone())
         });
-        log(fill(lang.new_images, &[&images.len()]));
+        emit(Event::NewImages(images.len()));
         if images.is_empty() {
             continue;
         }
@@ -423,7 +417,10 @@ async fn download_job(client: &Client, job: Job, log: &dyn Fn(String)) -> Result
             .output_dir
             .join(folder_name(task.map_or("daily", String::as_str)));
         if let Err(e) = create_dir_all(&folder).await {
-            log(format!("  ❌ {}: {}", folder.display(), e));
+            emit(Event::FileFailed {
+                path: folder,
+                error: e.to_string(),
+            });
             continue;
         }
         let mut downloaded = 0;
@@ -431,7 +428,7 @@ async fn download_job(client: &Client, job: Job, log: &dyn Fn(String)) -> Result
             if job.cancel.load(Ordering::Relaxed) {
                 break;
             }
-            match download_image(client, img, &folder, &job.filter, lang, &retry).await {
+            match download_image(client, img, &folder, &job.filter, &retry).await {
                 Ok((width, height)) => {
                     let unsplash = keys.iter().find(|(source, _)| *source == Source::Unsplash);
                     if let Some(((_, key), url)) = unsplash.zip(img.ping.as_deref()) {
@@ -441,29 +438,47 @@ async fn download_job(client: &Client, job: Job, log: &dyn Fn(String)) -> Result
                             .get(url)
                             .header(header::AUTHORIZATION, format!("Client-ID {key}"));
                         if let Err(e) = retry.send(request, "Unsplash", || false).await {
-                            log(format!("  ⚠️ Unsplash — {e}"));
+                            emit(Event::PingFailed(e.to_string()));
                         }
                     }
-                    let size = format!("{}x{}", width, height);
                     if let Err(e) = save_log(&log_file, &img.id).await {
-                        log(format!("  ⚠️ {}: {}", log_file.display(), e));
+                        emit(Event::FileFailed {
+                            path: log_file.clone(),
+                            error: e.to_string(),
+                        });
                     }
                     already.insert(img.id.clone());
                     downloaded += 1;
-                    log(format!(
-                        "  ✅ [{}/{}] {} — {}",
-                        downloaded,
-                        images.len(),
-                        size,
-                        img.id
-                    ));
+                    emit(Event::Saved {
+                        index: downloaded,
+                        total: images.len(),
+                        width,
+                        height,
+                        id: img.id.clone(),
+                    });
                 }
                 Err(e) => {
-                    log(format!("  ⚠️ {} — {}", img.id, e));
-                    if let Some(wrong) = e.downcast_ref::<WrongSize>() {
+                    let wrong = e.downcast_ref::<WrongSize>();
+                    emit(match wrong {
+                        Some(&WrongSize {
+                            size: (width, height),
+                        }) => Event::WrongSize {
+                            id: img.id.clone(),
+                            width,
+                            height,
+                        },
+                        None => Event::ImageFailed {
+                            id: img.id.clone(),
+                            error: e.to_string(),
+                        },
+                    });
+                    if let Some(wrong) = wrong {
                         rejected.insert(img.id.clone(), wrong.size);
                         if let Err(e) = save_rejected(&rejected_file, &img.id, wrong.size).await {
-                            log(format!("  ⚠️ {}: {}", rejected_file.display(), e));
+                            emit(Event::FileFailed {
+                                path: rejected_file.clone(),
+                                error: e.to_string(),
+                            });
                         }
                     }
                 }
@@ -471,10 +486,16 @@ async fn download_job(client: &Client, job: Job, log: &dyn Fn(String)) -> Result
             sleep(Duration::from_millis(100)).await;
         }
         total += downloaded;
-        log(fill(lang.folder_done, &[&downloaded, &folder.display()]));
+        emit(Event::FolderDone {
+            count: downloaded,
+            folder,
+        });
     }
 
-    log(fill(lang.done, &[&total, &job.output_dir.display()]));
+    emit(Event::Done {
+        total,
+        folder: job.output_dir,
+    });
     Ok(())
 }
 
@@ -492,11 +513,7 @@ fn http_client() -> Result<Client> {
     Ok(builder.build()?)
 }
 
-pub(crate) fn run_download(log_tx: mpsc::Sender<String>, job: Job, ctx: egui::Context) {
-    let log = move |msg: String| {
-        let _ = log_tx.send(msg);
-        ctx.request_repaint();
-    };
+pub(crate) fn run_download(job: Job, emit: impl Fn(Event)) {
     let result = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -504,18 +521,17 @@ pub(crate) fn run_download(log_tx: mpsc::Sender<String>, job: Job, ctx: egui::Co
         .and_then(|rt| {
             rt.block_on(async {
                 let client = http_client()?;
-                download_job(&client, job, &log).await
+                download_job(&client, job, &emit).await
             })
         });
     if let Err(e) = result {
-        log(format!("❌ {}", e));
+        emit(Event::Failed(e.to_string()));
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::lang::Language;
 
     fn temp_dir(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!("oxywall_{}_{}", name, std::process::id()));
@@ -645,11 +661,9 @@ mod tests {
         let bytes = encode(64, 36, image::ImageFormat::Png)?;
         let url = serve("200 OK", bytes.clone())?;
         let client = http_client()?;
-        let lang = Language::En.text();
-
         let cancel = AtomicBool::new(false);
         let retry = Retry {
-            log: &|_| {},
+            emit: &|_| {},
             cancel: &cancel,
         };
 
@@ -657,7 +671,7 @@ mod tests {
             targets: vec![(64, 36)],
         };
         let saved = dir.join("test_1_64x36.png");
-        download_image(&client, &picture(url.clone()), &dir, &filter, lang, &retry).await?;
+        download_image(&client, &picture(url.clone()), &dir, &filter, &retry).await?;
         assert_eq!(std::fs::read(&saved)?, bytes);
         std::fs::remove_file(&saved)?;
         assert!(dir.join("credits.json").exists());
@@ -666,14 +680,14 @@ mod tests {
             targets: vec![(32, 18)],
         };
         assert!(
-            download_image(&client, &picture(url), &dir, &other, lang, &retry)
+            download_image(&client, &picture(url), &dir, &other, &retry)
                 .await
                 .is_err()
         );
 
         let gone = serve("404 Not Found", Vec::new())?;
         assert!(
-            download_image(&client, &picture(gone), &dir, &filter, lang, &retry)
+            download_image(&client, &picture(gone), &dir, &filter, &retry)
                 .await
                 .is_err()
         );
@@ -685,14 +699,14 @@ mod tests {
     async fn retried(status: &'static str) -> Result<(u16, usize, u32)> {
         let url = serve(status, Vec::new())?;
         let lines = std::sync::Mutex::new(Vec::new());
-        let log = |line: String| {
+        let emit = |event: Event| {
             if let Ok(mut lines) = lines.lock() {
-                lines.push(line);
+                lines.push(event);
             }
         };
         let cancel = AtomicBool::new(false);
         let retry = Retry {
-            log: &log,
+            emit: &emit,
             cancel: &cancel,
         };
         let mut asked = 0;
@@ -720,7 +734,7 @@ mod tests {
         Ok(())
     }
 
-    async fn messages(queries: &[&str], cancel: bool) -> Result<Vec<String>> {
+    async fn events(queries: &[&str], cancel: bool) -> Result<Vec<Event>> {
         let dir = temp_dir(if cancel { "job_cancel" } else { "job_empty" });
         let job = Job {
             queries: queries.iter().map(|q| q.to_string()).collect(),
@@ -730,14 +744,13 @@ mod tests {
             },
             output_dir: dir.clone(),
             cancel: Arc::new(AtomicBool::new(cancel)),
-            lang: Language::En.text(),
             limits: Limits::default(),
             waits: Waits::default(),
         };
         let lines = std::sync::Mutex::new(Vec::new());
-        download_job(&http_client()?, job, &|line| {
+        download_job(&http_client()?, job, &|event| {
             if let Ok(mut lines) = lines.lock() {
-                lines.push(line);
+                lines.push(event);
             }
         })
         .await?;
@@ -755,11 +768,10 @@ mod tests {
 
     #[tokio::test]
     async fn a_job_stops_without_sources_or_when_cancelled() -> Result<()> {
-        let lang = Language::En.text();
-        let lines = messages(&["nature"], false).await?;
-        assert!(lines.iter().any(|l| l == lang.no_source));
-        let lines = messages(&["nature"], true).await?;
-        assert!(lines.iter().any(|l| l == lang.stopped));
+        let lines = events(&["nature"], false).await?;
+        assert!(lines.contains(&Event::NoSource));
+        let lines = events(&["nature"], true).await?;
+        assert!(lines.contains(&Event::Stopped));
         Ok(())
     }
 }

@@ -11,6 +11,7 @@ mod ui_tests;
 #[cfg(not(target_os = "android"))]
 use crate::config::default_output_dir;
 use crate::config::{AppConfig, Rotation, Sizes, config_dir, read_config, write_json};
+use crate::download::Event;
 use crate::envfile;
 use crate::lang::{self, Language, fill};
 use crate::limits::{Limits, Waits};
@@ -107,7 +108,7 @@ pub(crate) struct OxywallApp {
     is_running: bool,
     cancel: Arc<AtomicBool>,
     log_lines: Vec<String>,
-    log_rx: Option<mpsc::Receiver<String>>,
+    log_rx: Option<mpsc::Receiver<Event>>,
     waits: Waits,
 
     #[cfg(feature = "screenshots")]
