@@ -1,3 +1,17 @@
+## [2.1.1] - 2026-12-31
+
+### 🐛 Bug Fixes
+
+- *(fuzz)* Point the targets at the sources module
+
+### 🚜 Refactor
+
+- *(download)* Report typed events instead of text
+- *(download)* Split the module by responsibility
+- *(sources)* Give each source its own file
+- *(platform)* Group the code specific to each system
+- *(ui)* Split the state of the app
+
 ## [2.1.0] - 2026-12-27
 
 ### 🚀 Features
