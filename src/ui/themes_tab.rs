@@ -50,46 +50,35 @@ impl OxywallApp {
             }
         });
 
-        ui.separator();
+        ui.add(
+            egui::TextEdit::singleline(&mut self.theme_search)
+                .hint_text(lang.search_themes)
+                .char_limit(MAX_QUERY_LEN),
+        );
+        let needle = self.theme_search.trim().to_lowercase();
+        let matches = |name: &str| {
+            name.to_lowercase().contains(&needle)
+                || lang.theme_name(name).to_lowercase().contains(&needle)
+        };
 
-        let total: usize = self.themes.iter().map(|t| t.subs.len()).sum();
-        let checked_total: usize = self
-            .themes
-            .iter()
-            .flat_map(|t| &t.subs)
-            .filter(|s| s.enabled)
-            .count();
-        let mut all_checked = total > 0 && checked_total == total;
-        let partial = checked_total > 0 && checked_total < total;
-        let indent = ui.spacing().indent;
-        let master_changed = ui
-            .horizontal(|ui| {
-                let spacing = ui.spacing().item_spacing.x;
-                ui.spacing_mut().item_spacing.x = 0.0;
-                ui.add_space(indent);
-                ui.spacing_mut().item_spacing.x = spacing;
-                ui.add(egui::Checkbox::new(&mut all_checked, lang.check_all).indeterminate(partial))
-                    .changed()
-            })
-            .inner;
-        if master_changed {
-            self.themes
-                .iter_mut()
-                .flat_map(|t| &mut t.subs)
-                .for_each(|s| s.enabled = all_checked);
-            changed = true;
-        }
+        ui.separator();
 
         let mut delete_theme = None;
         egui::ScrollArea::vertical()
             .auto_shrink([false; 2])
             .show(ui, |ui| {
                 for (index, theme) in self.themes.iter_mut().enumerate() {
-                    let id = ui.make_persistent_id(("theme", theme.name.as_str()));
+                    let whole = matches(&theme.name);
+                    if !whole && !theme.subs.iter().any(|sub| matches(&sub.name)) {
+                        continue;
+                    }
+                    // Results are unfolded, without touching what was folded before.
+                    let searching = !needle.is_empty();
+                    let id = ui.make_persistent_id(("theme", theme.name.as_str(), searching));
                     egui::collapsing_header::CollapsingState::load_with_default_open(
                         ui.ctx(),
                         id,
-                        false,
+                        searching,
                     )
                     .show_header(ui, |ui| {
                         let checked = theme.subs.iter().filter(|s| s.enabled).count();
@@ -110,6 +99,9 @@ impl OxywallApp {
                     .body(|ui| {
                         let mut delete_sub = None;
                         for (sub_index, sub) in theme.subs.iter_mut().enumerate() {
+                            if !whole && !matches(&sub.name) {
+                                continue;
+                            }
                             ui.horizontal(|ui| {
                                 if ui
                                     .small_button("✖")

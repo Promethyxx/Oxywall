@@ -61,6 +61,7 @@ pub const HA: Lang = Lang {
     wrong_size: "tushe {}x{} ne",
     get_key: "Samo maɓalli",
     api_key: "Maɓallin API",
+    search_themes: "Nemo jigogi…",
     limits_hint: "Ana ƙidaya buƙatun bincike kawai, zazzage hoto ba a ƙidaya ba",
     per_hour: "/awa",
     per_minute: "/mint",

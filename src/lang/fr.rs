@@ -61,6 +61,7 @@ pub const FR: Lang = Lang {
     wrong_size: "la source fait {}x{}",
     get_key: "Obtenir une clé",
     api_key: "Clé API",
+    search_themes: "Chercher un thème…",
     limits_hint: "Seules les recherches comptent, pas le téléchargement des images",
     per_hour: "/h",
     per_minute: "/min",

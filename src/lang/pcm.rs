@@ -61,6 +61,7 @@ pub const PCM: Lang = Lang {
     wrong_size: "di source na {}x{}",
     get_key: "Get key",
     api_key: "API key",
+    search_themes: "Find themes…",
     limits_hint: "Na search request dem dey count, no be image download",
     per_hour: "/hour",
     per_minute: "/min",

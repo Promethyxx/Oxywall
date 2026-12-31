@@ -61,6 +61,7 @@ pub const TE: Lang = Lang {
     wrong_size: "మూల పరిమాణం {}x{}",
     get_key: "కీ పొందండి",
     api_key: "API కీ",
+    search_themes: "థీమ్‌లను వెతకండి…",
     limits_hint: "శోధన అభ్యర్థనలు మాత్రమే లెక్కించబడతాయి, చిత్ర డౌన్‌లోడ్‌లు కాదు",
     per_hour: "/గం",
     per_minute: "/ని",

@@ -61,6 +61,7 @@ pub const BN: Lang = Lang {
     wrong_size: "উৎসের আকার {}x{}",
     get_key: "কী নিন",
     api_key: "API কী",
+    search_themes: "থিম খুঁজুন…",
     limits_hint: "শুধু অনুসন্ধান অনুরোধ গোনা হয়, ছবি ডাউনলোড নয়",
     per_hour: "/ঘণ্টা",
     per_minute: "/মিনিট",

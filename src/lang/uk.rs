@@ -61,6 +61,7 @@ pub const UK: Lang = Lang {
     wrong_size: "розмір джерела {}x{}",
     get_key: "Отримати ключ",
     api_key: "Ключ API",
+    search_themes: "Пошук тем…",
     limits_hint: "Враховуються лише пошукові запити, не завантаження зображень",
     per_hour: "/год",
     per_minute: "/хв",

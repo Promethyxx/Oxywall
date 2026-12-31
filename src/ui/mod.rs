@@ -78,6 +78,7 @@ pub(crate) struct OxywallApp {
     keys: HashMap<Source, String>,
     themes: Vec<Theme>,
     new_theme: String,
+    theme_search: String,
     new_subs: HashMap<String, String>,
 
     #[cfg(feature = "screenshots")]
@@ -130,6 +131,7 @@ impl OxywallApp {
                 .collect(),
             themes,
             new_theme: String::new(),
+            theme_search: String::new(),
             new_subs: HashMap::new(),
             #[cfg(feature = "screenshots")]
             shots: shots::Shots::new(),

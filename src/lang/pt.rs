@@ -61,6 +61,7 @@ pub const PT: Lang = Lang {
     wrong_size: "a fonte tem {}x{}",
     get_key: "Obter chave",
     api_key: "Chave de API",
+    search_themes: "Procurar temas…",
     limits_hint: "Só as buscas contam, não baixar as imagens",
     per_hour: "/h",
     per_minute: "/min",

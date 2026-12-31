@@ -307,6 +307,7 @@ pub struct Lang {
     pub wrong_size: &'static str,
     pub get_key: &'static str,
     pub api_key: &'static str,
+    pub search_themes: &'static str,
     pub limits_hint: &'static str,
     pub per_hour: &'static str,
     pub per_minute: &'static str,

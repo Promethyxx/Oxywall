@@ -61,6 +61,7 @@ pub const TL: Lang = Lang {
     wrong_size: "{}x{} ang pinagkunan",
     get_key: "Kumuha ng key",
     api_key: "API key",
+    search_themes: "Maghanap ng tema…",
     limits_hint: "Mga search request lang ang binibilang, hindi ang pag-download ng imahe",
     per_hour: "/oras",
     per_minute: "/min",

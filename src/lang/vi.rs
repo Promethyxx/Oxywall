@@ -61,6 +61,7 @@ pub const VI: Lang = Lang {
     wrong_size: "nguồn có kích thước {}x{}",
     get_key: "Lấy khóa",
     api_key: "Khóa API",
+    search_themes: "Tìm chủ đề…",
     limits_hint: "Chỉ yêu cầu tìm kiếm được tính, tải ảnh thì không",
     per_hour: "/giờ",
     per_minute: "/phút",

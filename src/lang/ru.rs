@@ -61,6 +61,7 @@ pub const RU: Lang = Lang {
     wrong_size: "размер источника {}x{}",
     get_key: "Получить ключ",
     api_key: "Ключ API",
+    search_themes: "Поиск тем…",
     limits_hint: "Учитываются только поисковые запросы, не загрузка изображений",
     per_hour: "/ч",
     per_minute: "/мин",

@@ -61,6 +61,7 @@ pub const PL: Lang = Lang {
     wrong_size: "źródło ma {}x{}",
     get_key: "Uzyskaj klucz",
     api_key: "Klucz API",
+    search_themes: "Szukaj motywów…",
     limits_hint: "Liczą się tylko wyszukiwania, nie pobieranie obrazów",
     per_hour: "/h",
     per_minute: "/min",

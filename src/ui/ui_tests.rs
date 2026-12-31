@@ -1,6 +1,5 @@
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use eframe::egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable;
 
@@ -66,10 +65,7 @@ fn themes_are_checked_added_and_restored() {
     click(&mut harness, lang.tab_themes);
     click(&mut harness, lang.uncheck_all);
     assert!(selected_queries(&harness.state().themes).is_empty());
-    harness
-        .get_by_role_and_label(Role::Button, lang.check_all)
-        .click();
-    harness.run_steps(4);
+    click(&mut harness, lang.check_all);
     assert!(!selected_queries(&harness.state().themes).is_empty());
     harness.state_mut().new_theme = "my theme".to_string();
     let count = harness.state().themes.len();
@@ -195,4 +191,14 @@ fn progress_follows_searches_and_files() {
     });
     assert_eq!(progress.fraction(), 0.375);
     assert_eq!(progress.label(), "2/4");
+}
+
+#[test]
+fn themes_can_be_searched() {
+    let (_guard, mut harness) = app();
+    click(&mut harness, Language::En.text().tab_themes);
+    harness.state_mut().theme_search = "nebula".to_string();
+    harness.run_steps(4);
+    assert!(harness.query_by_label("nebula stars").is_some());
+    assert!(harness.query_by_label("solar system").is_none());
 }

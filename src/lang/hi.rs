@@ -61,6 +61,7 @@ pub const HI: Lang = Lang {
     wrong_size: "स्रोत का आकार {}x{} है",
     get_key: "कुंजी पाएँ",
     api_key: "API कुंजी",
+    search_themes: "थीम खोजें…",
     limits_hint: "सिर्फ़ खोज अनुरोध गिने जाते हैं, चित्र डाउनलोड नहीं",
     per_hour: "/घंटा",
     per_minute: "/मिनट",

@@ -61,6 +61,7 @@ pub const TH: Lang = Lang {
     wrong_size: "ต้นฉบับมีขนาด {}x{}",
     get_key: "ขอคีย์",
     api_key: "คีย์ API",
+    search_themes: "ค้นหาธีม…",
     limits_hint: "นับเฉพาะคำขอค้นหา ไม่นับการดาวน์โหลดภาพ",
     per_hour: "/ชม.",
     per_minute: "/นาที",

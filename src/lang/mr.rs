@@ -61,6 +61,7 @@ pub const MR: Lang = Lang {
     wrong_size: "स्रोताचा आकार {}x{} आहे",
     get_key: "की मिळवा",
     api_key: "API की",
+    search_themes: "थीम शोधा…",
     limits_hint: "फक्त शोध विनंत्या मोजल्या जातात, प्रतिमा डाउनलोड नाही",
     per_hour: "/तास",
     per_minute: "/मिनिट",

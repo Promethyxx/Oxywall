@@ -61,6 +61,7 @@ pub const DE: Lang = Lang {
     wrong_size: "die Quelle ist {}x{} groß",
     get_key: "Schlüssel holen",
     api_key: "API-Schlüssel",
+    search_themes: "Themen suchen…",
     limits_hint: "Nur Suchanfragen zählen, nicht das Herunterladen der Bilder",
     per_hour: "/h",
     per_minute: "/min",

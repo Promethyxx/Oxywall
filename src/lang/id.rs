@@ -61,6 +61,7 @@ pub const ID: Lang = Lang {
     wrong_size: "sumber berukuran {}x{}",
     get_key: "Dapatkan kunci",
     api_key: "Kunci API",
+    search_themes: "Cari tema…",
     limits_hint: "Hanya permintaan pencarian yang dihitung, unduhan gambar tidak",
     per_hour: "/jam",
     per_minute: "/mnt",

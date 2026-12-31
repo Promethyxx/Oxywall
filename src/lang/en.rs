@@ -61,6 +61,7 @@ pub const EN: Lang = Lang {
     wrong_size: "source is {}x{}",
     get_key: "Get a key",
     api_key: "API key",
+    search_themes: "Search themes…",
     limits_hint: "Search requests only, image downloads are not counted",
     per_hour: "/h",
     per_minute: "/min",

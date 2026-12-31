@@ -61,6 +61,7 @@ pub const TR: Lang = Lang {
     wrong_size: "kaynak {}x{}",
     get_key: "Anahtar al",
     api_key: "API anahtarı",
+    search_themes: "Tema ara…",
     limits_hint: "Yalnızca aramalar sayılır, görsel indirmeleri sayılmaz",
     per_hour: "/sa",
     per_minute: "/dk",

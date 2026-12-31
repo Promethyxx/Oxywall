@@ -61,6 +61,7 @@ pub const JA: Lang = Lang {
     wrong_size: "元画像は {}x{} です",
     get_key: "キーを取得",
     api_key: "APIキー",
+    search_themes: "テーマを検索…",
     limits_hint: "数えるのは検索リクエストのみで、画像のダウンロードは含みません",
     per_hour: "/時",
     per_minute: "/分",

@@ -61,6 +61,7 @@ pub const SW: Lang = Lang {
     wrong_size: "chanzo ni {}x{}",
     get_key: "Pata ufunguo",
     api_key: "Ufunguo wa API",
+    search_themes: "Tafuta mandhari…",
     limits_hint: "Maombi ya utafutaji pekee huhesabiwa, kupakua picha hauhesabiwi",
     per_hour: "/saa",
     per_minute: "/dak",

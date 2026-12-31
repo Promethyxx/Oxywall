@@ -61,6 +61,7 @@ pub const TA: Lang = Lang {
     wrong_size: "மூலத்தின் அளவு {}x{}",
     get_key: "விசை பெறுக",
     api_key: "API விசை",
+    search_themes: "தீம்களைத் தேடு…",
     limits_hint: "தேடல் கோரிக்கைகள் மட்டுமே எண்ணப்படும், படப் பதிவிறக்கங்கள் அல்ல",
     per_hour: "/மணி",
     per_minute: "/நிமிடம்",

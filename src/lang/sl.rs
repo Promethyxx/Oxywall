@@ -61,6 +61,7 @@ pub const SL: Lang = Lang {
     wrong_size: "izvirnik meri {}x{}",
     get_key: "Pridobi ključ",
     api_key: "Ključ API",
+    search_themes: "Iskanje tem…",
     limits_hint: "Štejejo samo iskalne zahteve, prenosi slik ne",
     per_hour: "/h",
     per_minute: "/min",
