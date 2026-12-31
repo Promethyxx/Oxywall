@@ -29,6 +29,32 @@ const LOGO_DARK: &[u8] = include_bytes!("../../assets/Oxywall_dark.png");
 const LOGO_LIGHT: &[u8] = include_bytes!("../../assets/Oxywall_light.png");
 const NOTO_CJK: &[u8] = include_bytes!("../../assets/fonts/NotoSansCJK-Regular.ttc");
 const NOTO_SANS: &[u8] = include_bytes!("../../assets/fonts/NotoSans-Regular.ttf");
+const NOTO_SCRIPTS: [(&str, &[u8]); 6] = [
+    (
+        "noto_bengali",
+        include_bytes!("../../assets/fonts/NotoSansBengali.ttf"),
+    ),
+    (
+        "noto_devanagari",
+        include_bytes!("../../assets/fonts/NotoSansDevanagari.ttf"),
+    ),
+    (
+        "noto_ethiopic",
+        include_bytes!("../../assets/fonts/NotoSansEthiopic.ttf"),
+    ),
+    (
+        "noto_tamil",
+        include_bytes!("../../assets/fonts/NotoSansTamil.ttf"),
+    ),
+    (
+        "noto_telugu",
+        include_bytes!("../../assets/fonts/NotoSansTelugu.ttf"),
+    ),
+    (
+        "noto_thai",
+        include_bytes!("../../assets/fonts/NotoSansThai.ttf"),
+    ),
+];
 
 #[derive(Clone, Copy, PartialEq)]
 enum Tab {
@@ -511,10 +537,21 @@ fn apply_fonts(ctx: &egui::Context, language: Language) {
         "noto_sans".to_owned(),
         Arc::new(egui::FontData::from_static(NOTO_SANS)),
     );
+    for (name, data) in NOTO_SCRIPTS {
+        let tweak = egui::FontTweak {
+            coords: egui::epaint::text::VariationCoords::new([(b"wght", 400.0)]),
+            ..Default::default()
+        };
+        fonts.font_data.insert(
+            name.to_owned(),
+            Arc::new(egui::FontData::from_static(data).tweak(tweak)),
+        );
+    }
     for family in [egui::FontFamily::Proportional, egui::FontFamily::Monospace] {
         let faces = fonts.families.entry(family).or_default();
         faces.push("noto_cjk".to_owned());
         faces.push("noto_sans".to_owned());
+        faces.extend(NOTO_SCRIPTS.map(|(name, _)| name.to_owned()));
     }
     ctx.set_fonts(fonts);
 }

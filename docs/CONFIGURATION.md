@@ -124,7 +124,7 @@ The default selection is 1920×1080 and 3840×2160. **Custom** adds one more siz
 
 ## Language
 
-The Config tab offers 21 languages and an **Automatic** option, which follows the system language at each start and falls back to English when the system language is not supported.
+The Config tab offers 28 languages and an **Automatic** option, which follows the system language at each start and falls back to English when the system language is not supported.
 
 ## `config.json`
 

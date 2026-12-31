@@ -13,5 +13,5 @@
 ### ci:
 - Automate WinGet updates through CI
 ### chore:
-- Add languages: Amharic, Arabic, Bengali, Egyptian Arabic, Hindi, Iranian Persian, Marathi, Tamil, Telugu, Thai, Urdu
+- Add languages: Arabic, Egyptian Arabic, Iranian Persian, Urdu
 ---

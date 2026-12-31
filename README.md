@@ -27,7 +27,7 @@
 </p>
 
 <details>
-<summary><b>Languages</b> (21)</summary>
+<summary><b>Languages</b> (28)</summary>
 <br>
 <table align="center">
   <tr>
@@ -60,6 +60,15 @@
   </tr>
   <tr>
     <td align="center">Slovenščina</td>
+    <td align="center">አማርኛ</td>
+    <td align="center">বাংলা</td>
+    <td align="center">हिन्दी</td>
+    <td align="center">मराठी</td>
+  </tr>
+  <tr>
+    <td align="center">தமிழ்</td>
+    <td align="center">తెలుగు</td>
+    <td align="center">ไทย</td>
   </tr>
 </table>
 </details>
@@ -89,7 +98,7 @@ Docs: [Usage](docs/USAGE.md) · [Configuration](docs/CONFIGURATION.md) · [Sourc
 - Set downloaded images as wallpaper, one per screen (Windows, macOS, KDE, GNOME)
 - Wallpaper rotation every few minutes, hours or days, from the downloads or any folder (a live wallpaper on Android)
 - Light and dark themes
-- 21 languages, with an automatic option that follows the system language
+- 28 languages, with an automatic option that follows the system language
 
 ## Quick Start
 

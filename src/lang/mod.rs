@@ -1,12 +1,16 @@
+mod am;
+mod bn;
 mod de;
 mod en;
 mod es;
 mod fr;
 mod ha;
+mod hi;
 mod id;
 mod it;
 mod ja;
 mod ko;
+mod mr;
 mod nl;
 mod pcm;
 mod pl;
@@ -14,6 +18,9 @@ mod pt;
 mod ru;
 mod sl;
 mod sw;
+mod ta;
+mod te;
+mod th;
 mod tl;
 mod tr;
 mod uk;
@@ -47,20 +54,31 @@ pub enum Language {
     Ha,
     Pcm,
     Sl,
+    Am,
+    Bn,
+    Hi,
+    Mr,
+    Ta,
+    Te,
+    Th,
 }
 
 impl Language {
-    pub const ALL: [Language; 21] = [
+    pub const ALL: [Language; 28] = [
+        Language::Am,
+        Language::Bn,
         Language::Zh,
         Language::Nl,
         Language::En,
         Language::Fr,
         Language::De,
         Language::Ha,
+        Language::Hi,
         Language::Id,
         Language::It,
         Language::Ja,
         Language::Ko,
+        Language::Mr,
         Language::Pcm,
         Language::Pl,
         Language::Pt,
@@ -69,6 +87,9 @@ impl Language {
         Language::Es,
         Language::Sw,
         Language::Tl,
+        Language::Ta,
+        Language::Te,
+        Language::Th,
         Language::Tr,
         Language::Uk,
         Language::Vi,
@@ -97,6 +118,13 @@ impl Language {
             Language::Ha => "Hausa",
             Language::Pcm => "Naijá",
             Language::Sl => "Slovenščina",
+            Language::Am => "አማርኛ",
+            Language::Bn => "বাংলা",
+            Language::Hi => "हिन्दी",
+            Language::Mr => "मराठी",
+            Language::Ta => "தமிழ்",
+            Language::Te => "తెలుగు",
+            Language::Th => "ไทย",
         }
     }
 
@@ -123,6 +151,13 @@ impl Language {
             Language::Ha => "Hausa",
             Language::Pcm => "Nigerian Pidgin",
             Language::Sl => "Slovenian",
+            Language::Am => "Amharic",
+            Language::Bn => "Bengali",
+            Language::Hi => "Hindi",
+            Language::Mr => "Marathi",
+            Language::Ta => "Tamil",
+            Language::Te => "Telugu",
+            Language::Th => "Thai",
         }
     }
 
@@ -158,6 +193,13 @@ impl Language {
             Language::Ha => "ha",
             Language::Pcm => "pcm",
             Language::Sl => "sl",
+            Language::Am => "am",
+            Language::Bn => "bn",
+            Language::Hi => "hi",
+            Language::Mr => "mr",
+            Language::Ta => "ta",
+            Language::Te => "te",
+            Language::Th => "th",
         }
     }
 
@@ -184,6 +226,13 @@ impl Language {
             Language::Ha => &ha::HA,
             Language::Pcm => &pcm::PCM,
             Language::Sl => &sl::SL,
+            Language::Am => &am::AM,
+            Language::Bn => &bn::BN,
+            Language::Hi => &hi::HI,
+            Language::Mr => &mr::MR,
+            Language::Ta => &ta::TA,
+            Language::Te => &te::TE,
+            Language::Th => &th::TH,
         }
     }
 
@@ -307,6 +356,13 @@ pub fn detect() -> Language {
         "pt" => Language::Pt,
         "ru" => Language::Ru,
         "sl" => Language::Sl,
+        "am" => Language::Am,
+        "bn" => Language::Bn,
+        "hi" => Language::Hi,
+        "mr" => Language::Mr,
+        "ta" => Language::Ta,
+        "te" => Language::Te,
+        "th" => Language::Th,
         "es" => Language::Es,
         "sw" => Language::Sw,
         "fil" | "tl" => Language::Tl,
