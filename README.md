@@ -94,6 +94,14 @@ Docs: [Usage](docs/USAGE.md) · [Configuration](docs/CONFIGURATION.md) · [Sourc
 ## Quick Start
 
 1. Download the latest release from [Releases](https://github.com/Promethyxx/Oxywall/releases)
+
+   On Windows, Oxywall can also be installed with [Scoop](https://scoop.sh):
+
+   ```powershell
+   scoop bucket add promethyxx https://github.com/Promethyxx/scoop-bucket
+   scoop install promethyxx/oxywall
+   ```
+
 2. Run the app
 3. In the Config tab, enable the sources you want and enter their API keys, or load a .env file (desktop):
 - PEXELS_API_KEY
