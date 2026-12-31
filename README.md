@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/Oxywall_dark.png">
-    <img src="assets/Oxywall_light.png" alt="Oxywall" width="320">
+    <img src="assets/Oxywall_light.png" alt="Oxywall" width="420">
   </picture>
 </p>
 

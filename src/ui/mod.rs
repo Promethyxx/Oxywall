@@ -240,11 +240,7 @@ impl eframe::App for OxywallApp {
                     egui::Image::new(tex).fit_to_exact_size(egui::vec2(logo_h * aspect, logo_h)),
                 );
                 ui.add_space(12.0);
-                ui.label(
-                    egui::RichText::new(format!("Oxywall {}", crate::APP_VERSION))
-                        .size(22.0)
-                        .strong(),
-                );
+                ui.label(egui::RichText::new(crate::APP_VERSION).size(22.0).strong());
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     let icon = if self.settings.dark_mode {
                         lang.theme_light
