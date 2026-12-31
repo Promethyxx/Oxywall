@@ -25,10 +25,10 @@ fn app() -> (MutexGuard<'static, ()>, Harness<'static, OxywallApp>) {
         .allow_missing_glyphs()
         .build_eframe(|cc| {
             let mut app = OxywallApp::new(cc);
-            app.language = Language::En;
-            app.lang_auto = false;
+            app.settings.language = Language::En;
+            app.settings.lang_auto = false;
             app.keys.clear();
-            app.output_dir = config_dir().join("wallpapers").display().to_string();
+            app.settings.output_dir = config_dir().join("wallpapers").display().to_string();
             app
         });
     harness.step();
@@ -44,7 +44,14 @@ fn click(harness: &mut Harness<'static, OxywallApp>, label: &str) {
 fn sizes_are_ticked_and_remembered() {
     let (_guard, mut harness) = app();
     click(&mut harness, "2560×1440");
-    assert!(harness.state().sizes.selected.contains(&(2560, 1440)));
+    assert!(
+        harness
+            .state()
+            .settings
+            .sizes
+            .selected
+            .contains(&(2560, 1440))
+    );
     assert!(load_config().sizes.selected.contains(&(2560, 1440)));
     click(&mut harness, Language::En.text().custom);
     let saved = load_config().sizes;
@@ -76,14 +83,14 @@ fn settings_tab_changes_the_theme_and_shows_every_language() {
     let (_guard, mut harness) = app();
     let lang = Language::En.text();
     click(&mut harness, lang.theme_light);
-    assert!(!harness.state().dark_mode);
+    assert!(!harness.state().settings.dark_mode);
     assert!(load_config().light_theme);
     click(&mut harness, lang.tab_config);
     let before = harness.state().is_enabled(Source::Wallhaven);
     click(&mut harness, Source::Wallhaven.name());
     assert_ne!(harness.state().is_enabled(Source::Wallhaven), before);
     for language in Language::ALL {
-        harness.state_mut().language = language;
+        harness.state_mut().settings.language = language;
         for tab in [Tab::Download, Tab::Themes, Tab::Config] {
             harness.state_mut().tab = tab;
             harness.step();
@@ -108,26 +115,28 @@ fn a_download_over_the_limit_reports_the_wait() -> Outcome {
             sub.enabled = true;
         }
         for other in Source::ALL {
-            app.enabled.insert(other.id().to_string(), other == source);
+            app.settings
+                .enabled
+                .insert(other.id().to_string(), other == source);
         }
-        *app.limits.get_mut(source.id(), 1) = 1;
+        *app.settings.limits.get_mut(source.id(), 1) = 1;
     }
     harness.step();
     harness.get_by_label(lang.get).click();
     for _ in 0..200 {
         harness.step();
-        if !harness.state().is_running && harness.state().log_lines.len() > 1 {
+        if !harness.state().download.running && harness.state().download.log.len() > 1 {
             break;
         }
         std::thread::sleep(std::time::Duration::from_millis(20));
     }
-    let log = harness.state().log_lines.join("\n");
+    let log = harness.state().download.log.join("\n");
     assert!(
         log.contains(source.name()),
         "log: {log:?} running: {}",
-        harness.state().is_running
+        harness.state().download.running
     );
-    assert!(!harness.state().is_running);
+    assert!(!harness.state().download.running);
     Ok(())
 }
 
@@ -148,7 +157,7 @@ fn keys_are_written_to_and_read_from_an_env_file() {
     assert!(app.has_keys());
     assert_eq!(load_config().env_path.as_deref(), path.to_str());
     app.write_env_file(&config_dir().join("missing/keys.env"));
-    assert!(app.log_lines.len() >= 2);
+    assert!(app.download.log.len() >= 2);
 }
 
 #[test]
@@ -156,11 +165,11 @@ fn a_failed_schedule_unticks_the_rotation() {
     let (_guard, mut harness) = app();
     let app = harness.state_mut();
     let (tx, rx) = std::sync::mpsc::channel();
-    app.rotation.enabled = true;
-    app.scheduling = Some(true);
-    app.applying = Some(rx);
+    app.settings.rotation.enabled = true;
+    app.platform.scheduling = Some(true);
+    app.platform.applying = Some(rx);
     assert!(tx.send(Err("no scheduler".to_string())).is_ok());
     app.poll_wallpaper();
-    assert!(!app.rotation.enabled);
+    assert!(!app.settings.rotation.enabled);
     assert!(!load_config().rotation.enabled);
 }

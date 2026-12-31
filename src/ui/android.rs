@@ -13,10 +13,27 @@ pub(super) fn initial_output_dir(_saved: Option<String>) -> String {
         .into_owned()
 }
 
+/// What only the Android interface keeps track of.
+pub(super) struct Platform {
+    /// Sizes of the system bars, and when they were last read.
+    pub(super) insets: ([i32; 4], f64),
+    pub(super) status: String,
+}
+
+impl Platform {
+    pub(super) fn new() -> Self {
+        Self {
+            insets: ([0; 4], 0.0),
+            status: String::new(),
+        }
+    }
+}
+
 impl OxywallApp {
     pub(super) fn start_platform(&mut self, _ctx: &egui::Context, _env_path: Option<String>) {
         let _ = self.load_env_file(&config_dir().join(".env"));
         if self
+            .settings
             .sizes
             .add_screens(&Vec::from_iter(android::screen_size()))
         {
@@ -48,7 +65,7 @@ impl OxywallApp {
         enabled: bool,
         _key: &str,
     ) -> Option<String> {
-        let button = egui::Button::new(self.language.text().paste);
+        let button = egui::Button::new(self.settings.language.text().paste);
         if ui.add_enabled(enabled, button).clicked()
             && let Some(text) = android::clipboard_text()
         {
@@ -82,52 +99,58 @@ impl OxywallApp {
         let path = dir.join(".env");
         let saved = std::fs::create_dir_all(&dir).and_then(|()| self.save_env(&path));
         if saved.is_err() {
-            self.push_log(fill(self.language.text().write_failed, &[&path.display()]));
+            self.push_log(fill(
+                self.settings.language.text().write_failed,
+                &[&path.display()],
+            ));
         }
     }
 
     /// What the live wallpaper reads.
     pub(super) fn write_live_settings(&mut self) {
-        let folder = match self.rotation.folder.as_str() {
-            "" => &self.output_dir,
+        let folder = match self.settings.rotation.folder.as_str() {
+            "" => &self.settings.output_dir,
             folder => folder,
         };
         let settings = serde_json::json!({
-            "seconds": self.rotation.seconds(),
-            "at": self.rotation.time_of_day(),
+            "seconds": self.settings.rotation.seconds(),
+            "at": self.settings.rotation.time_of_day(),
             "folder": folder,
         });
         if let Err(e) = write_json("live.json", &settings) {
-            self.push_log(fill(self.language.text().save_failed, &[&"live.json", &e]));
+            self.push_log(fill(
+                self.settings.language.text().save_failed,
+                &[&"live.json", &e],
+            ));
         }
     }
 
     pub(super) fn poll_android(&mut self, ctx: &egui::Context) {
         if let Some(folder) = android::take_folder() {
-            self.rotation.folder = folder;
+            self.settings.rotation.folder = folder;
             self.persist_config();
         }
         if let Some(result) = android::take_result() {
-            let lang = self.language.text();
-            self.android_status = if result == "ok" {
+            let lang = self.settings.language.text();
+            self.platform.status = if result == "ok" {
                 lang.wallpaper_set.to_string()
             } else {
                 fill(lang.wallpaper_failed, &[&result])
             };
-            self.push_log(self.android_status.clone());
+            self.push_log(self.platform.status.clone());
         }
         ctx.request_repaint_after(std::time::Duration::from_millis(500));
     }
 
     fn system_bars(&mut self, ui: &mut egui::Ui) {
         let time = ui.input(|i| i.time);
-        if (self.insets.1 == 0.0 || time - self.insets.1 > 0.5)
+        if (self.platform.insets.1 == 0.0 || time - self.platform.insets.1 > 0.5)
             && let Some(insets) = android::system_insets()
         {
-            self.insets = (insets, time);
+            self.platform.insets = (insets, time);
         }
         let scale = ui.ctx().pixels_per_point();
-        let [left, top, right, bottom] = self.insets.0.map(|v| v as f32 / scale);
+        let [left, top, right, bottom] = self.platform.insets.0.map(|v| v as f32 / scale);
         let frame = egui::Frame::new().fill(ui.visuals().panel_fill);
         for (panel, size) in [
             (egui::Panel::top("inset_top"), top),
@@ -145,7 +168,7 @@ impl OxywallApp {
     }
 
     pub(super) fn rotation_group(&mut self, ui: &mut egui::Ui) {
-        let lang = self.language.text();
+        let lang = self.settings.language.text();
 
         ui.group(|ui| {
             ui.set_width(ui.available_width());
@@ -164,11 +187,17 @@ impl OxywallApp {
                 if ui.button(lang.browse).clicked() {
                     android::pick_folder();
                 }
-                if !self.rotation.folder.is_empty() {
-                    let name = self.rotation.folder.rsplit('/').next().unwrap_or_default();
+                if !self.settings.rotation.folder.is_empty() {
+                    let name = self
+                        .settings
+                        .rotation
+                        .folder
+                        .rsplit('/')
+                        .next()
+                        .unwrap_or_default();
                     ui.label(name.replace("%3A", ":").replace("%2F", "/"));
                     if ui.button("✖").clicked() {
-                        self.rotation.folder.clear();
+                        self.settings.rotation.folder.clear();
                         self.persist_config();
                     }
                 }
@@ -176,23 +205,23 @@ impl OxywallApp {
             if ui.button(lang.live_wallpaper).clicked() {
                 self.persist_config();
                 if let Some(e) = android::open_live_wallpaper() {
-                    self.android_status = fill(lang.wallpaper_failed, &[&e]);
+                    self.platform.status = fill(lang.wallpaper_failed, &[&e]);
                 }
             }
             if ui.button(lang.set_wallpaper).clicked() {
                 android::pick_wallpaper();
             }
-            ui.label(&self.android_status);
+            ui.label(&self.platform.status);
         });
     }
 
     pub(super) fn output_group(&mut self, ui: &mut egui::Ui) {
-        let lang = self.language.text();
+        let lang = self.settings.language.text();
 
         ui.group(|ui| {
             ui.set_width(ui.available_width());
             ui.label(egui::RichText::new(lang.output_title).strong());
-            ui.label(&self.output_dir);
+            ui.label(&self.settings.output_dir);
         });
     }
 }

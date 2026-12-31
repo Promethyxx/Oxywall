@@ -7,7 +7,7 @@ const MAX_QUERY_LEN: usize = 100;
 
 impl OxywallApp {
     pub(super) fn themes_tab(&mut self, ui: &mut egui::Ui) {
-        let lang = self.language.text();
+        let lang = self.settings.language.text();
         let mut changed = false;
 
         ui.horizontal_wrapped(|ui| {

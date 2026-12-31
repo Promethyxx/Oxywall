@@ -32,8 +32,8 @@ impl OxywallApp {
         let result = Arc::new(Mutex::new(None));
         let result_clone = result.clone();
         let ctx = ctx.clone();
-        let lang = self.language.text();
-        let output_dir = self.output_dir.clone();
+        let lang = self.settings.language.text();
+        let output_dir = self.settings.output_dir.clone();
         std::thread::spawn(move || {
             let dialog = rfd::FileDialog::new();
             let picked: Vec<PathBuf> = match kind {
@@ -69,18 +69,20 @@ impl OxywallApp {
             *result_clone.lock().unwrap_or_else(PoisonError::into_inner) = Some(picked);
             ctx.request_repaint();
         });
-        self.dialog = Some(Dialog { kind, result });
+        self.platform.dialog = Some(Dialog { kind, result });
     }
 
     pub(super) fn poll_dialog(&mut self, ctx: &egui::Context) {
-        let Some(dialog) = &self.dialog else { return };
+        let Some(dialog) = &self.platform.dialog else {
+            return;
+        };
         let result = dialog.result.lock().unwrap_or_else(PoisonError::into_inner);
         let Some(picked) = result.clone() else {
             return;
         };
         drop(result);
         let kind = dialog.kind;
-        self.dialog = None;
+        self.platform.dialog = None;
         if matches!(kind, DialogKind::Wallpaper) {
             self.apply_wallpaper(picked, ctx);
             return;
@@ -94,13 +96,13 @@ impl OxywallApp {
                 self.persist_config();
             }
             DialogKind::OutputDir => {
-                self.output_dir = path.to_string_lossy().into_owned();
+                self.settings.output_dir = path.to_string_lossy().into_owned();
                 self.persist_config();
             }
             DialogKind::SaveEnv => self.write_env_file(&path),
             DialogKind::Wallpaper => {}
             DialogKind::RotationFolder => {
-                self.rotation.folder = path.to_string_lossy().into_owned();
+                self.settings.rotation.folder = path.to_string_lossy().into_owned();
                 self.persist_config();
             }
         }
@@ -119,8 +121,8 @@ impl OxywallApp {
 
     pub(super) fn schedule_rotation(&mut self, ctx: &egui::Context) {
         self.persist_config();
-        let rotation = self.rotation.clone();
-        self.scheduling = Some(rotation.enabled);
+        let rotation = self.settings.rotation.clone();
+        self.platform.scheduling = Some(rotation.enabled);
         self.in_background(ctx, move || {
             scheduler::apply(&rotation).map(|()| {
                 if rotation.enabled {
@@ -134,8 +136,8 @@ impl OxywallApp {
 
     pub(super) fn rotate_now(&mut self, ctx: &egui::Context) {
         self.persist_config();
-        let settings = self.rotation.clone();
-        let downloads = PathBuf::from(&self.output_dir);
+        let settings = self.settings.rotation.clone();
+        let downloads = PathBuf::from(&self.settings.output_dir);
         self.in_background(ctx, move || {
             rotation::rotate(&settings, &downloads, true).map(|()| Done::Wallpaper)
         });
@@ -147,7 +149,7 @@ impl OxywallApp {
         task: impl FnOnce() -> anyhow::Result<Done> + Send + 'static,
     ) {
         let (tx, rx) = mpsc::channel();
-        self.applying = Some(rx);
+        self.platform.applying = Some(rx);
         let ctx = ctx.clone();
         std::thread::spawn(move || {
             let _ = tx.send(task().map_err(|e| format!("{e:#}")));
@@ -156,27 +158,29 @@ impl OxywallApp {
     }
 
     pub(super) fn poll_wallpaper(&mut self) {
-        let Some(rx) = &self.applying else { return };
+        let Some(rx) = &self.platform.applying else {
+            return;
+        };
         let result = match rx.try_recv() {
             Err(mpsc::TryRecvError::Empty) => return,
             Ok(result) => result,
             Err(e) => Err(e.to_string()),
         };
-        self.applying = None;
-        if let Some(enabled) = self.scheduling.take()
+        self.platform.applying = None;
+        if let Some(enabled) = self.platform.scheduling.take()
             && result.is_err()
         {
-            self.rotation.enabled = !enabled;
+            self.settings.rotation.enabled = !enabled;
             self.persist_config();
         }
-        let lang = self.language.text();
+        let lang = self.settings.language.text();
         let message = match result {
             Ok(Done::Wallpaper) => lang.wallpaper_set.to_string(),
             Ok(Done::Scheduled) => lang.rotation_on.to_string(),
             Ok(Done::Unscheduled) => lang.rotation_off.to_string(),
             Err(e) => fill(lang.wallpaper_failed, &[&e]),
         };
-        self.rotation_status.clone_from(&message);
+        self.platform.rotation_status.clone_from(&message);
         self.push_log(message);
     }
 }

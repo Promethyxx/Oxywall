@@ -1,5 +1,5 @@
 use super::OxywallApp;
-use super::dialog::{DialogKind, path_row};
+use super::dialog::{Dialog, DialogKind, Done, path_row};
 use crate::config::default_output_dir;
 use crate::lang::fill;
 use crate::platform::{keys, scheduler, wallpaper};
@@ -12,9 +12,34 @@ pub(super) fn initial_output_dir(saved: Option<String>) -> String {
     saved.unwrap_or_else(|| default_output_dir().to_string_lossy().into_owned())
 }
 
+/// What only the desktop interface keeps track of.
+pub(super) struct Platform {
+    /// Whether the keys live in the system keyring rather than in a `.env` file.
+    pub(super) keyring: bool,
+    pub(super) dialog: Option<Dialog>,
+    pub(super) applying: Option<mpsc::Receiver<Result<Done, String>>>,
+    /// The state of the rotation being scheduled, to undo it when that fails.
+    pub(super) scheduling: Option<bool>,
+    pub(super) rotation_status: String,
+    pub(super) detecting: Option<mpsc::Receiver<Vec<(u32, u32)>>>,
+}
+
+impl Platform {
+    pub(super) fn new() -> Self {
+        Self {
+            keyring: keys::available(),
+            dialog: None,
+            applying: None,
+            scheduling: None,
+            rotation_status: String::new(),
+            detecting: None,
+        }
+    }
+}
+
 impl OxywallApp {
     pub(super) fn start_platform(&mut self, ctx: &egui::Context, env_path: Option<String>) {
-        if self.keyring {
+        if self.platform.keyring {
             for source in Source::ALL {
                 if let Some(key) = source.env_var().and_then(keys::load) {
                     self.keys.insert(source, key);
@@ -25,7 +50,7 @@ impl OxywallApp {
             self.import_env_file(Path::new(&path));
         }
         self.detect_screens(ctx);
-        if self.rotation.enabled && scheduler::packaged() {
+        if self.settings.rotation.enabled && scheduler::packaged() {
             self.schedule_rotation(ctx);
         }
     }
@@ -45,7 +70,7 @@ impl OxywallApp {
 
     /// Returns the key to use instead, which only pasting provides.
     pub(super) fn key_button(&self, ui: &mut egui::Ui, enabled: bool, key: &str) -> Option<String> {
-        let button = egui::Button::new(self.language.text().copy);
+        let button = egui::Button::new(self.settings.language.text().copy);
         if ui.add_enabled(enabled, button).clicked() {
             ui.ctx().copy_text(key.to_string());
         }
@@ -56,14 +81,14 @@ impl OxywallApp {
         if !self.has_keys() {
             return;
         }
-        let lang = self.language.text();
-        let label = if self.env_path.is_empty() {
+        let lang = self.settings.language.text();
+        let label = if self.settings.env_path.is_empty() {
             lang.env_save
         } else {
             lang.env_update
         };
         if ui
-            .add_enabled(self.dialog.is_none(), egui::Button::new(label))
+            .add_enabled(self.platform.dialog.is_none(), egui::Button::new(label))
             .clicked()
         {
             let ctx = ui.ctx().clone();
@@ -72,7 +97,7 @@ impl OxywallApp {
     }
 
     pub(super) fn keys_edited(&mut self, edited: Vec<Source>) {
-        if self.keyring {
+        if self.platform.keyring {
             for source in edited {
                 self.store_key(source);
             }
@@ -83,8 +108,8 @@ impl OxywallApp {
         if !wallpaper::supported() {
             return;
         }
-        let idle = self.dialog.is_none() && self.applying.is_none();
-        let button = egui::Button::new(self.language.text().set_wallpaper);
+        let idle = self.platform.dialog.is_none() && self.platform.applying.is_none();
+        let button = egui::Button::new(self.settings.language.text().set_wallpaper);
         if ui.add_enabled(idle, button).clicked() {
             let ctx = ui.ctx().clone();
             self.open_dialog(DialogKind::Wallpaper, &ctx);
@@ -105,7 +130,7 @@ impl OxywallApp {
             return;
         }
         let (tx, rx) = mpsc::channel();
-        self.detecting = Some(rx);
+        self.platform.detecting = Some(rx);
         let ctx = ctx.clone();
         std::thread::spawn(move || {
             let _ = tx.send(wallpaper::screens().unwrap_or_default());
@@ -114,13 +139,15 @@ impl OxywallApp {
     }
 
     pub(super) fn poll_screens(&mut self) {
-        let Some(rx) = &self.detecting else { return };
+        let Some(rx) = &self.platform.detecting else {
+            return;
+        };
         let detected = match rx.try_recv() {
             Err(mpsc::TryRecvError::Empty) => return,
             result => result.unwrap_or_default(),
         };
-        self.detecting = None;
-        if self.sizes.add_screens(&detected) {
+        self.platform.detecting = None;
+        if self.settings.sizes.add_screens(&detected) {
             self.persist_config();
         }
     }
@@ -128,14 +155,17 @@ impl OxywallApp {
     /// Reads a `.env` file, and moves its keys to the keyring when there is one.
     pub(super) fn import_env_file(&mut self, path: &Path) {
         let found = self.load_env_file(path);
-        if !self.keyring || found.is_empty() {
+        if !self.platform.keyring || found.is_empty() {
             return;
         }
         let failed = found.into_iter().filter(|&s| !self.store_key(s)).count();
         if failed == 0 {
-            self.env_path.clear();
+            self.settings.env_path.clear();
             self.persist_config();
-            self.push_log(fill(self.language.text().keys_imported, &[&path.display()]));
+            self.push_log(fill(
+                self.settings.language.text().keys_imported,
+                &[&path.display()],
+            ));
         }
     }
 
@@ -147,7 +177,10 @@ impl OxywallApp {
         match keys::store(name, value) {
             Ok(()) => true,
             Err(e) => {
-                self.push_log(fill(self.language.text().save_failed, &[&name, &e]));
+                self.push_log(fill(
+                    self.settings.language.text().save_failed,
+                    &[&name, &e],
+                ));
                 false
             }
         }
@@ -155,13 +188,19 @@ impl OxywallApp {
 
     pub(super) fn write_env_file(&mut self, path: &Path) {
         if self.save_env(path).is_ok() {
-            if !self.keyring {
-                self.env_path = path.to_string_lossy().into_owned();
+            if !self.platform.keyring {
+                self.settings.env_path = path.to_string_lossy().into_owned();
             }
             self.persist_config();
-            self.push_log(fill(self.language.text().env_saved, &[&path.display()]));
+            self.push_log(fill(
+                self.settings.language.text().env_saved,
+                &[&path.display()],
+            ));
         } else {
-            self.push_log(fill(self.language.text().write_failed, &[&path.display()]));
+            self.push_log(fill(
+                self.settings.language.text().write_failed,
+                &[&path.display()],
+            ));
         }
     }
 
@@ -171,12 +210,18 @@ impl OxywallApp {
 
     pub(super) fn env_group(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
-        let idle = self.dialog.is_none();
-        let lang = self.language.text();
+        let idle = self.platform.dialog.is_none();
+        let lang = self.settings.language.text();
 
         ui.group(|ui| {
             ui.label(egui::RichText::new(lang.env_title).strong());
-            let (_, browse) = path_row(ui, &mut self.env_path, lang.env_hint, lang.browse, idle);
+            let (_, browse) = path_row(
+                ui,
+                &mut self.settings.env_path,
+                lang.env_hint,
+                lang.browse,
+                idle,
+            );
             if browse {
                 self.open_dialog(DialogKind::EnvFile, &ctx);
             }
@@ -185,8 +230,8 @@ impl OxywallApp {
 
     pub(super) fn rotation_group(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
-        let idle = self.dialog.is_none() && self.applying.is_none();
-        let lang = self.language.text();
+        let idle = self.platform.dialog.is_none() && self.platform.applying.is_none();
+        let lang = self.settings.language.text();
 
         ui.group(|ui| {
             ui.set_width(ui.available_width());
@@ -195,10 +240,10 @@ impl OxywallApp {
             ui.add_enabled_ui(idle, |ui| {
                 ui.horizontal_wrapped(|ui| {
                     reschedule |= ui
-                        .checkbox(&mut self.rotation.enabled, lang.rotation_enable)
+                        .checkbox(&mut self.settings.rotation.enabled, lang.rotation_enable)
                         .changed();
                     let edited = self.interval(ui);
-                    reschedule |= edited && self.rotation.enabled;
+                    reschedule |= edited && self.settings.rotation.enabled;
                 });
             });
             if reschedule {
@@ -208,8 +253,8 @@ impl OxywallApp {
             ui.label(lang.rotation_folder);
             let (edit, browse) = path_row(
                 ui,
-                &mut self.rotation.folder,
-                &self.output_dir,
+                &mut self.settings.rotation.folder,
+                &self.settings.output_dir,
                 lang.browse,
                 idle,
             );
@@ -226,21 +271,21 @@ impl OxywallApp {
                 {
                     self.rotate_now(&ctx);
                 }
-                ui.label(&self.rotation_status);
+                ui.label(&self.platform.rotation_status);
             });
         });
     }
 
     pub(super) fn output_group(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
-        let idle = self.dialog.is_none();
-        let lang = self.language.text();
+        let idle = self.platform.dialog.is_none();
+        let lang = self.settings.language.text();
 
         ui.group(|ui| {
             ui.label(egui::RichText::new(lang.output_title).strong());
             let (edit, browse) = path_row(
                 ui,
-                &mut self.output_dir,
+                &mut self.settings.output_dir,
                 lang.output_hint,
                 lang.browse,
                 idle,

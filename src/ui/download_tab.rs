@@ -15,24 +15,27 @@ const MAX_LOG_LINES: usize = 500;
 impl OxywallApp {
     fn start_download(&mut self, ctx: &egui::Context) {
         self.persist_config();
-        self.cancel = Arc::new(AtomicBool::new(false));
+        self.download.cancel = Arc::new(AtomicBool::new(false));
         let job = Job {
             queries: selected_queries(&self.themes),
             keys: self.keys(),
             filter: SizeFilter {
-                targets: self.sizes.targets(),
+                targets: self.settings.sizes.targets(),
             },
-            output_dir: PathBuf::from(&self.output_dir),
-            cancel: self.cancel.clone(),
-            limits: self.limits.clone(),
-            waits: self.waits.clone(),
+            output_dir: PathBuf::from(&self.settings.output_dir),
+            cancel: self.download.cancel.clone(),
+            limits: self.settings.limits.clone(),
+            waits: self.download.waits.clone(),
         };
 
         let (tx, rx) = mpsc::channel();
-        self.log_rx = Some(rx);
-        self.is_running = true;
-        self.log_lines.clear();
-        self.push_log(fill(self.language.text().output_dir, &[&self.output_dir]));
+        self.download.rx = Some(rx);
+        self.download.running = true;
+        self.download.log.clear();
+        self.push_log(fill(
+            self.settings.language.text().output_dir,
+            &[&self.settings.output_dir],
+        ));
 
         let ctx = ctx.clone();
         std::thread::spawn(move || {
@@ -45,13 +48,13 @@ impl OxywallApp {
 
     pub(super) fn drain_log(&mut self) {
         loop {
-            let Some(rx) = &self.log_rx else { return };
+            let Some(rx) = &self.download.rx else { return };
             match rx.try_recv() {
-                Ok(event) => self.push_log(event.text(self.language.text())),
+                Ok(event) => self.push_log(event.text(self.settings.language.text())),
                 Err(mpsc::TryRecvError::Empty) => break,
                 Err(mpsc::TryRecvError::Disconnected) => {
-                    self.is_running = false;
-                    self.log_rx = None;
+                    self.download.running = false;
+                    self.download.rx = None;
                     break;
                 }
             }
@@ -59,13 +62,15 @@ impl OxywallApp {
     }
 
     pub(super) fn push_log(&mut self, line: String) {
-        self.log_lines.push(line);
-        let excess = self.log_lines.len().saturating_sub(MAX_LOG_LINES);
-        self.log_lines.drain(..excess);
+        self.download.log.push(line);
+        let excess = self.download.log.len().saturating_sub(MAX_LOG_LINES);
+        self.download.log.drain(..excess);
     }
 
     fn limited_sources(&self, ui: &mut egui::Ui) {
-        let Ok(waits) = self.waits.lock() else { return };
+        let Ok(waits) = self.download.waits.lock() else {
+            return;
+        };
         let now = limits::now();
         let pending: Vec<String> = waits
             .iter()
@@ -85,7 +90,7 @@ impl OxywallApp {
 
     pub(super) fn download_tab(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
-        let lang = self.language.text();
+        let lang = self.settings.language.text();
 
         self.output_group(ui);
 
@@ -97,42 +102,50 @@ impl OxywallApp {
                 ui.horizontal_wrapped(|ui| {
                     ui.add_sized([48.0, 20.0], egui::Label::new(ratio));
                     for size in sizes {
-                        let mut on = self.sizes.selected.contains(&size);
+                        let mut on = self.settings.sizes.selected.contains(&size);
                         if ui
                             .checkbox(&mut on, format!("{}×{}", size.0, size.1))
                             .changed()
                         {
-                            self.sizes.toggle(size, on);
+                            self.settings.sizes.toggle(size, on);
                             changed = true;
                         }
                     }
                 });
             }
-            let others = self.sizes.other_sizes();
+            let others = self.settings.sizes.other_sizes();
             if !others.is_empty() {
                 ui.horizontal_wrapped(|ui| {
                     ui.add_sized([48.0, 20.0], egui::Label::new("🖥"));
                     for size in others {
-                        let mut on = self.sizes.selected.contains(&size);
+                        let mut on = self.settings.sizes.selected.contains(&size);
                         if ui
                             .checkbox(&mut on, format!("{}×{}", size.0, size.1))
                             .changed()
                         {
-                            self.sizes.toggle(size, on);
+                            self.settings.sizes.toggle(size, on);
                             changed = true;
                         }
                     }
                 });
             }
             ui.horizontal(|ui| {
-                changed |= ui.checkbox(&mut self.sizes.custom, lang.custom).changed();
-                ui.add_enabled_ui(self.sizes.custom, |ui| {
+                changed |= ui
+                    .checkbox(&mut self.settings.sizes.custom, lang.custom)
+                    .changed();
+                ui.add_enabled_ui(self.settings.sizes.custom, |ui| {
                     changed |= ui
-                        .add(egui::DragValue::new(&mut self.sizes.custom_width).range(320..=15360))
+                        .add(
+                            egui::DragValue::new(&mut self.settings.sizes.custom_width)
+                                .range(320..=15360),
+                        )
                         .changed();
                     ui.label("×");
                     changed |= ui
-                        .add(egui::DragValue::new(&mut self.sizes.custom_height).range(320..=15360))
+                        .add(
+                            egui::DragValue::new(&mut self.settings.sizes.custom_height)
+                                .range(320..=15360),
+                        )
                         .changed();
                 });
             });
@@ -145,7 +158,7 @@ impl OxywallApp {
         let daily = self.keys().iter().any(|(source, _)| source.is_daily());
         let problem = if selected == 0 && !daily {
             Some(lang.need_sub)
-        } else if self.sizes.targets().is_empty() {
+        } else if self.settings.sizes.targets().is_empty() {
             Some(lang.need_size)
         } else if self.keys().is_empty() {
             Some(lang.need_source)
@@ -154,22 +167,22 @@ impl OxywallApp {
         };
 
         ui.horizontal_wrapped(|ui| {
-            let label = if self.is_running {
+            let label = if self.download.running {
                 lang.running
             } else {
                 lang.get
             };
             let button = egui::Button::new(egui::RichText::new(label).size(16.0));
             if ui
-                .add_enabled(!self.is_running && problem.is_none(), button)
+                .add_enabled(!self.download.running && problem.is_none(), button)
                 .clicked()
             {
                 self.start_download(&ctx);
             }
             self.wallpaper_button(ui);
-            if self.is_running {
+            if self.download.running {
                 if ui.button(lang.stop).clicked() {
-                    self.cancel.store(true, Ordering::Relaxed);
+                    self.download.cancel.store(true, Ordering::Relaxed);
                 }
                 ui.spinner();
             }
@@ -191,7 +204,7 @@ impl OxywallApp {
             .auto_shrink([false; 2])
             .stick_to_bottom(true);
         Self::limit_log(scroll).show(ui, |ui| {
-            let text = self.log_lines.join("\n");
+            let text = self.download.log.join("\n");
             ui.add(
                 egui::TextEdit::multiline(&mut text.as_str())
                     .font(egui::FontId::monospace(12.0))

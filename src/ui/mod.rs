@@ -8,29 +8,26 @@ mod dialog;
 mod download_tab;
 #[cfg(feature = "screenshots")]
 mod shots;
+mod state;
 mod themes_tab;
 #[cfg(all(test, not(target_os = "android")))]
 mod ui_tests;
 
-use crate::config::{AppConfig, Rotation, Sizes, config_dir, read_config, write_json};
-use crate::download::Event;
+use crate::config::{config_dir, read_config, write_json};
 use crate::envfile;
 use crate::lang::{self, Language, fill};
-use crate::limits::{Limits, Waits};
 use crate::sources::Source;
 use crate::themes::{Theme, load_themes};
 #[cfg(target_os = "android")]
-use android::initial_output_dir;
+use android::{Platform, initial_output_dir};
 #[cfg(not(target_os = "android"))]
-use desktop::initial_output_dir;
-#[cfg(not(target_os = "android"))]
-use dialog::{Dialog, Done};
+use desktop::{Platform, initial_output_dir};
 use eframe::egui;
-use std::collections::{BTreeMap, HashMap};
+use state::{Download, Settings};
+use std::collections::HashMap;
 use std::env;
 use std::path::Path;
-use std::sync::atomic::AtomicBool;
-use std::sync::{Arc, mpsc};
+use std::sync::Arc;
 
 const LOGO_DARK: &[u8] = include_bytes!("../../assets/Oxywall_dark.png");
 const LOGO_LIGHT: &[u8] = include_bytes!("../../assets/Oxywall_light.png");
@@ -71,51 +68,17 @@ enum Tab {
 }
 
 pub(crate) struct OxywallApp {
-    dark_mode: bool,
+    settings: Settings,
+    download: Download,
+    platform: Platform,
+
     tex_dark: egui::TextureHandle,
     tex_light: egui::TextureHandle,
     tab: Tab,
-    language: Language,
-    lang_auto: bool,
-
     keys: HashMap<Source, String>,
-    /// Whether the keys live in the system keyring rather than in a `.env` file.
-    #[cfg(not(target_os = "android"))]
-    keyring: bool,
-    enabled: BTreeMap<String, bool>,
-
-    env_path: String,
-    output_dir: String,
-    sizes: Sizes,
-
     themes: Vec<Theme>,
     new_theme: String,
     new_subs: HashMap<String, String>,
-
-    limits: Limits,
-
-    #[cfg(not(target_os = "android"))]
-    dialog: Option<Dialog>,
-    #[cfg(not(target_os = "android"))]
-    applying: Option<mpsc::Receiver<Result<Done, String>>>,
-    rotation: Rotation,
-    /// The state of the rotation being scheduled, to undo it when that fails.
-    #[cfg(not(target_os = "android"))]
-    scheduling: Option<bool>,
-    #[cfg(not(target_os = "android"))]
-    rotation_status: String,
-    #[cfg(not(target_os = "android"))]
-    detecting: Option<mpsc::Receiver<Vec<(u32, u32)>>>,
-    #[cfg(target_os = "android")]
-    insets: ([i32; 4], f64),
-    #[cfg(target_os = "android")]
-    android_status: String,
-
-    is_running: bool,
-    cancel: Arc<AtomicBool>,
-    log_lines: Vec<String>,
-    log_rx: Option<mpsc::Receiver<Event>>,
-    waits: Waits,
 
     #[cfg(feature = "screenshots")]
     shots: shots::Shots,
@@ -135,51 +98,39 @@ impl OxywallApp {
         let (themes, themes_error) = load_themes(language.text());
         let cfg_env_path = cfg.env_path;
 
-        let mut app = Self {
-            dark_mode: !cfg.light_theme,
-            tex_dark: load_texture(ctx, "logo_dark", LOGO_DARK),
-            tex_light: load_texture(ctx, "logo_light", LOGO_LIGHT),
-            tab: Tab::Download,
-            language,
-            lang_auto: cfg.lang_auto,
-            keys: Source::ALL
-                .into_iter()
-                .filter_map(|s| Some((s, env::var(s.env_var()?).ok()?)))
-                .collect(),
-            #[cfg(not(target_os = "android"))]
-            keyring: crate::platform::keys::available(),
-            enabled: cfg.sources,
-            env_path: String::new(),
-            output_dir: initial_output_dir(cfg.output_dir),
-            sizes: cfg.sizes.migrated(),
-            themes,
-            new_theme: String::new(),
-            new_subs: HashMap::new(),
-            limits: cfg.limits,
-            #[cfg(not(target_os = "android"))]
-            dialog: None,
-            #[cfg(not(target_os = "android"))]
-            applying: None,
-            rotation: cfg.rotation,
-            #[cfg(not(target_os = "android"))]
-            scheduling: None,
-            #[cfg(not(target_os = "android"))]
-            rotation_status: String::new(),
-            #[cfg(not(target_os = "android"))]
-            detecting: None,
-            #[cfg(target_os = "android")]
-            insets: ([0; 4], 0.0),
-            #[cfg(target_os = "android")]
-            android_status: String::new(),
-            is_running: false,
-            cancel: Arc::new(AtomicBool::new(false)),
-            log_lines: config_error
+        let download = Download::with_log(
+            config_error
                 .map(|(e, copy)| fill(language.text().config_invalid, &[&e, &copy.display()]))
                 .into_iter()
                 .chain(themes_error)
                 .collect(),
-            log_rx: None,
-            waits: Waits::default(),
+        );
+        let settings = Settings {
+            dark_mode: !cfg.light_theme,
+            language,
+            lang_auto: cfg.lang_auto,
+            env_path: String::new(),
+            output_dir: initial_output_dir(cfg.output_dir),
+            sizes: cfg.sizes.migrated(),
+            enabled: cfg.sources,
+            limits: cfg.limits,
+            rotation: cfg.rotation,
+        };
+
+        let mut app = Self {
+            settings,
+            download,
+            platform: Platform::new(),
+            tex_dark: load_texture(ctx, "logo_dark", LOGO_DARK),
+            tex_light: load_texture(ctx, "logo_light", LOGO_LIGHT),
+            tab: Tab::Download,
+            keys: Source::ALL
+                .into_iter()
+                .filter_map(|s| Some((s, env::var(s.env_var()?).ok()?)))
+                .collect(),
+            themes,
+            new_theme: String::new(),
+            new_subs: HashMap::new(),
             #[cfg(feature = "screenshots")]
             shots: shots::Shots::new(),
         };
@@ -190,7 +141,7 @@ impl OxywallApp {
 
     /// Returns the sources whose key the file holds.
     fn load_env_file(&mut self, path: &Path) -> Vec<Source> {
-        self.env_path = path.to_string_lossy().into_owned();
+        self.settings.env_path = path.to_string_lossy().into_owned();
         let mut found = Vec::new();
         let Ok(content) = std::fs::read_to_string(path) else {
             return found;
@@ -221,20 +172,10 @@ impl OxywallApp {
     }
 
     fn persist_config(&mut self) {
-        let config = AppConfig {
-            output_dir: Some(self.output_dir.clone()),
-            env_path: (!self.env_path.is_empty()).then(|| self.env_path.clone()),
-            sizes: self.sizes.clone(),
-            language: self.language,
-            lang_auto: self.lang_auto,
-            limits: self.limits.clone(),
-            sources: self.enabled.clone(),
-            rotation: self.rotation.clone(),
-            light_theme: !self.dark_mode,
-        };
+        let config = self.settings.to_config();
         if let Err(e) = write_json("config.json", &config) {
             self.push_log(fill(
-                self.language.text().save_failed,
+                self.settings.language.text().save_failed,
                 &[&"config.json", &e],
             ));
         }
@@ -244,14 +185,15 @@ impl OxywallApp {
     fn persist_themes(&mut self) {
         if let Err(e) = write_json("themes.json", &self.themes) {
             self.push_log(fill(
-                self.language.text().save_failed,
+                self.settings.language.text().save_failed,
                 &[&"themes.json", &e],
             ));
         }
     }
 
     fn is_enabled(&self, source: Source) -> bool {
-        self.enabled
+        self.settings
+            .enabled
             .get(source.id())
             .copied()
             .unwrap_or_else(|| source.enabled_by_default())
@@ -274,12 +216,12 @@ impl eframe::App for OxywallApp {
         self.drain_log();
         #[cfg(feature = "screenshots")]
         self.drive_screenshots(&ctx);
-        let lang = self.language.text();
+        let lang = self.settings.language.text();
 
         egui::Panel::top("header").min_size(72.0).show(ui, |ui| {
             ui.add_space(8.0);
             ui.horizontal(|ui| {
-                let tex = if self.dark_mode {
+                let tex = if self.settings.dark_mode {
                     &self.tex_dark
                 } else {
                     &self.tex_light
@@ -296,14 +238,14 @@ impl eframe::App for OxywallApp {
                         .strong(),
                 );
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    let icon = if self.dark_mode {
+                    let icon = if self.settings.dark_mode {
                         lang.theme_light
                     } else {
                         lang.theme_dark
                     };
                     if ui.button(icon).clicked() {
-                        self.dark_mode = !self.dark_mode;
-                        ctx.set_visuals(visuals(self.dark_mode));
+                        self.settings.dark_mode = !self.settings.dark_mode;
+                        ctx.set_visuals(visuals(self.settings.dark_mode));
                         self.persist_config();
                     }
                 });

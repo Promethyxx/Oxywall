@@ -20,50 +20,50 @@ impl OxywallApp {
     }
 
     fn language_group(&mut self, ui: &mut egui::Ui) {
-        let lang = self.language.text();
-        let previous = self.language;
-        let previous_auto = self.lang_auto;
+        let lang = self.settings.language.text();
+        let previous = self.settings.language;
+        let previous_auto = self.settings.lang_auto;
         ui.group(|ui| {
             ui.set_width(ui.available_width());
             ui.label(egui::RichText::new(lang.language).strong());
             egui::ComboBox::from_id_salt("language")
-                .selected_text(if self.lang_auto {
+                .selected_text(if self.settings.lang_auto {
                     lang.lang_auto.to_string()
                 } else {
-                    self.language.label()
+                    self.settings.language.label()
                 })
                 .show_ui(ui, |ui| {
                     if ui
-                        .selectable_label(self.lang_auto, lang.lang_auto)
+                        .selectable_label(self.settings.lang_auto, lang.lang_auto)
                         .clicked()
                     {
-                        self.lang_auto = true;
-                        self.language = lang::detect();
+                        self.settings.lang_auto = true;
+                        self.settings.language = lang::detect();
                     }
                     for language in Language::ALL {
                         if ui
                             .selectable_label(
-                                !self.lang_auto && self.language == language,
+                                !self.settings.lang_auto && self.settings.language == language,
                                 language.label(),
                             )
                             .clicked()
                         {
-                            self.language = language;
-                            self.lang_auto = false;
+                            self.settings.language = language;
+                            self.settings.lang_auto = false;
                         }
                     }
                 });
         });
-        if self.language != previous || self.lang_auto != previous_auto {
-            apply_fonts(ui.ctx(), self.language);
+        if self.settings.language != previous || self.settings.lang_auto != previous_auto {
+            apply_fonts(ui.ctx(), self.settings.language);
             self.persist_config();
         }
     }
 
     /// The interval picker. Returns whether it was edited.
     pub(super) fn interval(&mut self, ui: &mut egui::Ui) -> bool {
-        let lang = self.language.text();
-        let rotation = &mut self.rotation;
+        let lang = self.settings.language.text();
+        let rotation = &mut self.settings.rotation;
         let every =
             ui.add(egui::DragValue::new(&mut rotation.every).range(1..=rotation.unit.max()));
         let mut edited = every.drag_stopped() || every.lost_focus();
@@ -103,7 +103,7 @@ impl OxywallApp {
     }
 
     fn sources_group(&mut self, ui: &mut egui::Ui) {
-        let lang = self.language.text();
+        let lang = self.settings.language.text();
         let mut changed = false;
         let mut edited = Vec::new();
 
@@ -118,7 +118,9 @@ impl OxywallApp {
                     for source in Source::ALL {
                         let mut enabled = self.is_enabled(source);
                         if ui.checkbox(&mut enabled, source.name()).changed() {
-                            self.enabled.insert(source.id().to_string(), enabled);
+                            self.settings
+                                .enabled
+                                .insert(source.id().to_string(), enabled);
                             changed = true;
                         }
                         let hint = match source.key() {
@@ -155,7 +157,10 @@ impl OxywallApp {
                         } else {
                             lang.per_hour
                         };
-                        let limit = self.limits.get_mut(source.id(), source.default_limit());
+                        let limit = self
+                            .settings
+                            .limits
+                            .get_mut(source.id(), source.default_limit());
                         changed |= ui
                             .add_enabled(
                                 enabled,

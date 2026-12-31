@@ -42,12 +42,12 @@ impl OxywallApp {
         let index = step % TABS.len();
 
         if self.shots.frames == 0 {
-            self.language = language;
-            self.lang_auto = false;
-            self.dark_mode = index.is_multiple_of(2);
+            self.settings.language = language;
+            self.settings.lang_auto = false;
+            self.settings.dark_mode = index.is_multiple_of(2);
             self.tab = TABS[index];
             apply_fonts(ctx, language);
-            ctx.set_visuals(if self.dark_mode {
+            ctx.set_visuals(if self.settings.dark_mode {
                 egui::Visuals::dark()
             } else {
                 egui::Visuals::light()
