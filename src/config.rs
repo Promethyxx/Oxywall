@@ -294,7 +294,7 @@ pub(crate) fn default_output_dir() -> PathBuf {
 
 #[cfg(target_os = "android")]
 pub(crate) fn config_dir() -> PathBuf {
-    crate::android::data_dir().join("oxywall_config")
+    crate::platform::android::data_dir().join("oxywall_config")
 }
 
 /// Replaces the file in one step, so an interruption never leaves half of it.

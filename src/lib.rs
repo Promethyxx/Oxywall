@@ -1,26 +1,19 @@
-#[cfg(target_os = "android")]
-mod android;
 mod config;
 mod credits;
 mod download;
 mod envfile;
-#[cfg(not(target_os = "android"))]
-mod keys;
 mod lang;
 mod limits;
 mod picture;
-#[cfg(not(target_os = "android"))]
-mod rotation;
-#[cfg(not(target_os = "android"))]
-mod scheduler;
+mod platform;
 mod sources;
 mod themes;
 mod ui;
-#[cfg(not(target_os = "android"))]
-mod wallpaper;
 
 #[cfg(not(target_os = "android"))]
 use eframe::egui;
+#[cfg(not(target_os = "android"))]
+use platform::rotation;
 
 #[cfg(not(target_os = "android"))]
 const LOGO_ICON_PNG: &[u8] = include_bytes!("../assets/Oxywall_icon.png");

@@ -34,7 +34,7 @@ fn cadence_minutes(rotation: &Rotation) -> u64 {
 #[cfg(windows)]
 mod platform {
     use super::*;
-    use crate::wallpaper::{powershell, run};
+    use crate::platform::wallpaper::{powershell, run};
 
     pub fn install(exe: &str, trigger: Trigger) -> Result<()> {
         let script = "$ErrorActionPreference = 'Stop'; \
@@ -71,7 +71,7 @@ mod platform {
 #[cfg(target_os = "macos")]
 mod platform {
     use super::*;
-    use crate::wallpaper::run;
+    use crate::platform::wallpaper::run;
     use anyhow::Context;
     use std::path::PathBuf;
     use std::process::Command;
@@ -142,7 +142,7 @@ mod platform {
 #[cfg(all(unix, not(target_os = "macos")))]
 mod platform {
     use super::*;
-    use crate::wallpaper::run;
+    use crate::platform::wallpaper::run;
     use anyhow::Context;
     use std::path::PathBuf;
     use std::process::Command;

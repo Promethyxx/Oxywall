@@ -1,6 +1,4 @@
 use super::OxywallApp;
-#[cfg(not(target_os = "android"))]
-use super::dialog::{DialogKind, path_row};
 use crate::config::{RATIOS, SizeFilter};
 use crate::download::{Job, MAX_PAGES, run_download};
 use crate::lang::fill;
@@ -83,41 +81,6 @@ impl OxywallApp {
             }
         });
         ui.ctx().request_repaint_after(Duration::from_secs(1));
-    }
-
-    #[cfg(not(target_os = "android"))]
-    fn output_group(&mut self, ui: &mut egui::Ui) {
-        let ctx = ui.ctx().clone();
-        let idle = self.dialog.is_none();
-        let lang = self.language.text();
-
-        ui.group(|ui| {
-            ui.label(egui::RichText::new(lang.output_title).strong());
-            let (edit, browse) = path_row(
-                ui,
-                &mut self.output_dir,
-                lang.output_hint,
-                lang.browse,
-                idle,
-            );
-            if edit.lost_focus() {
-                self.persist_config();
-            }
-            if browse {
-                self.open_dialog(DialogKind::OutputDir, &ctx);
-            }
-        });
-    }
-
-    #[cfg(target_os = "android")]
-    fn output_group(&self, ui: &mut egui::Ui) {
-        let lang = self.language.text();
-
-        ui.group(|ui| {
-            ui.set_width(ui.available_width());
-            ui.label(egui::RichText::new(lang.output_title).strong());
-            ui.label(&self.output_dir);
-        });
     }
 
     pub(super) fn download_tab(&mut self, ui: &mut egui::Ui) {
@@ -203,16 +166,7 @@ impl OxywallApp {
             {
                 self.start_download(&ctx);
             }
-            #[cfg(not(target_os = "android"))]
-            if crate::wallpaper::supported() {
-                let idle = self.dialog.is_none() && self.applying.is_none();
-                if ui
-                    .add_enabled(idle, egui::Button::new(lang.set_wallpaper))
-                    .clicked()
-                {
-                    self.open_dialog(DialogKind::Wallpaper, &ctx);
-                }
-            }
+            self.wallpaper_button(ui);
             if self.is_running {
                 if ui.button(lang.stop).clicked() {
                     self.cancel.store(true, Ordering::Relaxed);
@@ -236,9 +190,7 @@ impl OxywallApp {
             .id_salt("log")
             .auto_shrink([false; 2])
             .stick_to_bottom(true);
-        #[cfg(target_os = "android")]
-        let scroll = scroll.max_height(240.0);
-        scroll.show(ui, |ui| {
+        Self::limit_log(scroll).show(ui, |ui| {
             let text = self.log_lines.join("\n");
             ui.add(
                 egui::TextEdit::multiline(&mut text.as_str())

@@ -27,7 +27,7 @@ fn http_client() -> Result<Client> {
             crate::APP_VERSION
         ));
     #[cfg(target_os = "android")]
-    let builder = builder.tls_backend_preconfigured(crate::android::tls_config()?);
+    let builder = builder.tls_backend_preconfigured(crate::platform::android::tls_config()?);
     Ok(builder.build()?)
 }
 

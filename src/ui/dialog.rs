@@ -1,6 +1,6 @@
 use super::OxywallApp;
 use crate::lang::fill;
-use crate::{rotation, scheduler, wallpaper};
+use crate::platform::{rotation, scheduler, wallpaper};
 use eframe::egui;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError, mpsc};

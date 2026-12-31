@@ -1,4 +1,8 @@
+#[cfg(target_os = "android")]
+mod android;
 mod config_tab;
+#[cfg(not(target_os = "android"))]
+mod desktop;
 #[cfg(not(target_os = "android"))]
 mod dialog;
 mod download_tab;
@@ -8,8 +12,6 @@ mod themes_tab;
 #[cfg(all(test, not(target_os = "android")))]
 mod ui_tests;
 
-#[cfg(not(target_os = "android"))]
-use crate::config::default_output_dir;
 use crate::config::{AppConfig, Rotation, Sizes, config_dir, read_config, write_json};
 use crate::download::Event;
 use crate::envfile;
@@ -17,6 +19,10 @@ use crate::lang::{self, Language, fill};
 use crate::limits::{Limits, Waits};
 use crate::sources::Source;
 use crate::themes::{Theme, load_themes};
+#[cfg(target_os = "android")]
+use android::initial_output_dir;
+#[cfg(not(target_os = "android"))]
+use desktop::initial_output_dir;
 #[cfg(not(target_os = "android"))]
 use dialog::{Dialog, Done};
 use eframe::egui;
@@ -127,6 +133,7 @@ impl OxywallApp {
         apply_fonts(ctx, language);
         ctx.set_visuals(visuals(!cfg.light_theme));
         let (themes, themes_error) = load_themes(language.text());
+        let cfg_env_path = cfg.env_path;
 
         let mut app = Self {
             dark_mode: !cfg.light_theme,
@@ -140,18 +147,10 @@ impl OxywallApp {
                 .filter_map(|s| Some((s, env::var(s.env_var()?).ok()?)))
                 .collect(),
             #[cfg(not(target_os = "android"))]
-            keyring: crate::keys::available(),
+            keyring: crate::platform::keys::available(),
             enabled: cfg.sources,
             env_path: String::new(),
-            #[cfg(not(target_os = "android"))]
-            output_dir: cfg
-                .output_dir
-                .unwrap_or_else(|| default_output_dir().to_string_lossy().into_owned()),
-            #[cfg(target_os = "android")]
-            output_dir: crate::android::pictures_dir()
-                .join("Oxywall")
-                .to_string_lossy()
-                .into_owned(),
+            output_dir: initial_output_dir(cfg.output_dir),
             sizes: cfg.sizes.migrated(),
             themes,
             new_theme: String::new(),
@@ -185,96 +184,8 @@ impl OxywallApp {
             shots: shots::Shots::new(),
         };
 
-        #[cfg(not(target_os = "android"))]
-        {
-            if app.keyring {
-                for source in Source::ALL {
-                    if let Some(key) = source.env_var().and_then(crate::keys::load) {
-                        app.keys.insert(source, key);
-                    }
-                }
-            }
-            if let Some(path) = cfg.env_path {
-                app.import_env_file(Path::new(&path));
-            }
-        }
-        #[cfg(target_os = "android")]
-        let _ = app.load_env_file(&config_dir().join(".env"));
-        #[cfg(not(target_os = "android"))]
-        app.detect_screens(ctx);
-        #[cfg(not(target_os = "android"))]
-        if app.rotation.enabled && crate::scheduler::packaged() {
-            app.schedule_rotation(ctx);
-        }
-        #[cfg(target_os = "android")]
-        {
-            if app
-                .sizes
-                .add_screens(&Vec::from_iter(crate::android::screen_size()))
-            {
-                app.persist_config();
-            }
-            app.write_live_settings();
-        }
+        app.start_platform(ctx, cfg_env_path);
         app
-    }
-
-    /// Asks the system in the background, as it can take a moment.
-    #[cfg(not(target_os = "android"))]
-    fn detect_screens(&mut self, ctx: &egui::Context) {
-        if cfg!(any(test, feature = "screenshots")) {
-            return;
-        }
-        let (tx, rx) = mpsc::channel();
-        self.detecting = Some(rx);
-        let ctx = ctx.clone();
-        std::thread::spawn(move || {
-            let _ = tx.send(crate::wallpaper::screens().unwrap_or_default());
-            ctx.request_repaint();
-        });
-    }
-
-    #[cfg(not(target_os = "android"))]
-    fn poll_screens(&mut self) {
-        let Some(rx) = &self.detecting else { return };
-        let detected = match rx.try_recv() {
-            Err(mpsc::TryRecvError::Empty) => return,
-            result => result.unwrap_or_default(),
-        };
-        self.detecting = None;
-        if self.sizes.add_screens(&detected) {
-            self.persist_config();
-        }
-    }
-
-    /// Reads a `.env` file, and moves its keys to the keyring when there is one.
-    #[cfg(not(target_os = "android"))]
-    fn import_env_file(&mut self, path: &Path) {
-        let found = self.load_env_file(path);
-        if !self.keyring || found.is_empty() {
-            return;
-        }
-        let failed = found.into_iter().filter(|&s| !self.store_key(s)).count();
-        if failed == 0 {
-            self.env_path.clear();
-            self.persist_config();
-            self.push_log(fill(self.language.text().keys_imported, &[&path.display()]));
-        }
-    }
-
-    #[cfg(not(target_os = "android"))]
-    fn store_key(&mut self, source: Source) -> bool {
-        let Some(name) = source.env_var() else {
-            return true;
-        };
-        let value = self.keys.get(&source).map_or("", |k| k.trim());
-        match crate::keys::store(name, value) {
-            Ok(()) => true,
-            Err(e) => {
-                self.push_log(fill(self.language.text().save_failed, &[&name, &e]));
-                false
-            }
-        }
     }
 
     /// Returns the sources whose key the file holds.
@@ -295,16 +206,6 @@ impl OxywallApp {
         found
     }
 
-    #[cfg(target_os = "android")]
-    fn save_keys(&mut self) {
-        let dir = config_dir();
-        let path = dir.join(".env");
-        let saved = std::fs::create_dir_all(&dir).and_then(|()| self.save_env(&path));
-        if saved.is_err() {
-            self.push_log(fill(self.language.text().write_failed, &[&path.display()]));
-        }
-    }
-
     /// Writes the keys into `path`, keeping the lines it does not manage.
     fn save_env(&self, path: &Path) -> std::io::Result<()> {
         let existing = match std::fs::read_to_string(path) {
@@ -317,19 +218,6 @@ impl OxywallApp {
             .filter_map(|s| Some((s.env_var()?, self.keys.get(&s).map_or("", |k| k.trim()))))
             .collect();
         std::fs::write(path, envfile::merge(&existing, &values))
-    }
-
-    #[cfg(not(target_os = "android"))]
-    fn write_env_file(&mut self, path: &Path) {
-        if self.save_env(path).is_ok() {
-            if !self.keyring {
-                self.env_path = path.to_string_lossy().into_owned();
-            }
-            self.persist_config();
-            self.push_log(fill(self.language.text().env_saved, &[&path.display()]));
-        } else {
-            self.push_log(fill(self.language.text().write_failed, &[&path.display()]));
-        }
     }
 
     fn persist_config(&mut self) {
@@ -350,43 +238,7 @@ impl OxywallApp {
                 &[&"config.json", &e],
             ));
         }
-        #[cfg(target_os = "android")]
-        self.write_live_settings();
-    }
-
-    /// What the live wallpaper reads.
-    #[cfg(target_os = "android")]
-    fn write_live_settings(&mut self) {
-        let folder = match self.rotation.folder.as_str() {
-            "" => &self.output_dir,
-            folder => folder,
-        };
-        let settings = serde_json::json!({
-            "seconds": self.rotation.seconds(),
-            "at": self.rotation.time_of_day(),
-            "folder": folder,
-        });
-        if let Err(e) = write_json("live.json", &settings) {
-            self.push_log(fill(self.language.text().save_failed, &[&"live.json", &e]));
-        }
-    }
-
-    #[cfg(target_os = "android")]
-    fn poll_android(&mut self, ctx: &egui::Context) {
-        if let Some(folder) = crate::android::take_folder() {
-            self.rotation.folder = folder;
-            self.persist_config();
-        }
-        if let Some(result) = crate::android::take_result() {
-            let lang = self.language.text();
-            self.android_status = if result == "ok" {
-                lang.wallpaper_set.to_string()
-            } else {
-                fill(lang.wallpaper_failed, &[&result])
-            };
-            self.push_log(self.android_status.clone());
-        }
-        ctx.request_repaint_after(std::time::Duration::from_millis(500));
+        self.config_saved();
     }
 
     fn persist_themes(&mut self) {
@@ -405,11 +257,6 @@ impl OxywallApp {
             .unwrap_or_else(|| source.enabled_by_default())
     }
 
-    #[cfg(not(target_os = "android"))]
-    fn has_keys(&self) -> bool {
-        self.keys.values().any(|k| !k.trim().is_empty())
-    }
-
     fn keys(&self) -> Vec<(Source, String)> {
         Source::ALL
             .into_iter()
@@ -420,50 +267,13 @@ impl OxywallApp {
     }
 }
 
-#[cfg(target_os = "android")]
-impl OxywallApp {
-    fn system_bars(&mut self, ui: &mut egui::Ui) {
-        let time = ui.input(|i| i.time);
-        if (self.insets.1 == 0.0 || time - self.insets.1 > 0.5)
-            && let Some(insets) = crate::android::system_insets()
-        {
-            self.insets = (insets, time);
-        }
-        let scale = ui.ctx().pixels_per_point();
-        let [left, top, right, bottom] = self.insets.0.map(|v| v as f32 / scale);
-        let frame = egui::Frame::new().fill(ui.visuals().panel_fill);
-        for (panel, size) in [
-            (egui::Panel::top("inset_top"), top),
-            (egui::Panel::bottom("inset_bottom"), bottom),
-            (egui::Panel::left("inset_left"), left),
-            (egui::Panel::right("inset_right"), right),
-        ] {
-            panel
-                .frame(frame)
-                .exact_size(size)
-                .resizable(false)
-                .show_separator_line(false)
-                .show(ui, |_| {});
-        }
-    }
-}
-
 impl eframe::App for OxywallApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
-        #[cfg(not(target_os = "android"))]
-        self.poll_dialog(&ctx);
-        #[cfg(not(target_os = "android"))]
-        self.poll_wallpaper();
-        #[cfg(not(target_os = "android"))]
-        self.poll_screens();
+        self.poll_platform(ui);
         self.drain_log();
         #[cfg(feature = "screenshots")]
         self.drive_screenshots(&ctx);
-        #[cfg(target_os = "android")]
-        self.system_bars(ui);
-        #[cfg(target_os = "android")]
-        self.poll_android(&ctx);
         let lang = self.language.text();
 
         egui::Panel::top("header").min_size(72.0).show(ui, |ui| {
@@ -507,14 +317,7 @@ impl eframe::App for OxywallApp {
         });
 
         egui::CentralPanel::default().show(ui, |ui| match self.tab {
-            #[cfg(not(target_os = "android"))]
-            Tab::Download => self.download_tab(ui),
-            #[cfg(target_os = "android")]
-            Tab::Download => {
-                egui::ScrollArea::vertical()
-                    .auto_shrink([false; 2])
-                    .show(ui, |ui| self.download_tab(ui));
-            }
+            Tab::Download => self.download_panel(ui),
             Tab::Themes => self.themes_tab(ui),
             Tab::Config => self.config_tab(ui),
         });

@@ -1,5 +1,6 @@
 use crate::config::{Rotation, config_dir, write_json};
-use crate::{limits, wallpaper};
+use crate::limits;
+use crate::platform::wallpaper;
 use anyhow::{Result, bail};
 use jiff::civil::{DateTime, date};
 use jiff::tz::TimeZone;
