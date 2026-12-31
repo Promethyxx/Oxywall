@@ -2,7 +2,7 @@
 
 use crate::config::write_atomic;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 #[derive(Serialize, Deserialize, Clone, Default, PartialEq, Debug)]
@@ -45,6 +45,15 @@ pub fn record(folder: &Path, file_name: &str, credit: &Credit) -> anyhow::Result
     all.insert(file_name.to_string(), credit.clone());
     write_atomic(&path, serde_json::to_string_pretty(&all)?.as_bytes())?;
     Ok(())
+}
+
+/// The files of `folder` that Oxywall downloaded.
+pub fn downloaded(folder: &Path) -> BTreeSet<String> {
+    std::fs::read_to_string(folder.join("credits.json"))
+        .ok()
+        .and_then(|s| serde_json::from_str::<BTreeMap<String, Credit>>(&s).ok())
+        .map(|all| all.into_keys().collect())
+        .unwrap_or_default()
 }
 
 pub fn forget(folder: &Path, file_name: &str) -> anyhow::Result<()> {

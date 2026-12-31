@@ -18,6 +18,8 @@ The **Get** button stays disabled, with a hint next to it, until at least one su
 - **Sizes**: tick any of the preset resolutions, grouped by aspect ratio (16/9, 16/10, 21/9, 32/9, 3/2), and/or a **Custom** size (width and height between 320 and 15360).
 - On desktop, the resolution of each screen is ticked the first time it is seen (on a new install it replaces the default sizes). A resolution without a preset appears on the 🖥 line. Untick one and it stays unticked. On Linux, a rotated screen is recognised when `xrandr` is installed.
 - **Set as wallpaper** (desktop) applies the images you pick: one per screen, starting over when you pick fewer images than screens. On Windows, macOS and KDE each screen can get its own image; GNOME shows the first one everywhere. Other Linux desktops are not supported. The Flatpak package asks the desktop through its wallpaper portal instead: the desktop shows a preview to accept and takes a single image.
+- **Storage limit** (Config tab, off by default): after each run, the oldest pictures Oxywall downloaded are deleted until the rest fits. Only files listed in a `credits.json` are counted or deleted.
+- **Gallery** shows the pictures of the output folder, newest first, to delete them or set one as wallpaper.
 - **Get** starts the run, **Stop** cancels it after the current image. The log below shows each search, the number of results, and every saved file.
 
 The line next to **Get** shows the number of checked sub-themes and the maximum number of search requests per source for the run (3 pages per sub-theme).

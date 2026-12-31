@@ -5,6 +5,7 @@ use super::quota::{Quota, set_wait};
 use super::retry::Retry;
 use super::search::{Search, search};
 use crate::config::{SizeFilter, config_dir};
+use crate::library;
 use crate::limits::{Limits, Usage, Waits};
 use crate::sources::{Source, blocks_source};
 use anyhow::Result;
@@ -24,6 +25,8 @@ pub(crate) struct Job {
     pub(crate) cancel: Arc<AtomicBool>,
     pub(crate) limits: Limits,
     pub(crate) waits: Waits,
+    /// Bytes the downloaded pictures may take; 0 for no limit.
+    pub(crate) max_bytes: u64,
 }
 
 pub(super) async fn download_job(client: &Client, job: Job, emit: &dyn Fn(Event)) -> Result<()> {
@@ -224,6 +227,12 @@ pub(super) async fn download_job(client: &Client, job: Job, emit: &dyn Fn(Event)
         });
     }
 
+    if job.max_bytes > 0 {
+        let deleted = library::trim(&job.output_dir, job.max_bytes);
+        if deleted > 0 {
+            emit(Event::Trimmed(deleted));
+        }
+    }
     emit(Event::Done {
         total,
         folder: job.output_dir,

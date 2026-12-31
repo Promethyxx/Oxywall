@@ -13,10 +13,31 @@ impl OxywallApp {
                 self.language_group(ui);
                 self.env_group(ui);
                 self.sources_group(ui);
+                self.storage_group(ui);
                 if self.rotation_supported() {
                     self.rotation_group(ui);
                 }
             });
+    }
+
+    fn storage_group(&mut self, ui: &mut egui::Ui) {
+        let lang = self.settings.language.text();
+        let mut changed = false;
+        ui.group(|ui| {
+            ui.set_width(ui.available_width());
+            ui.label(egui::RichText::new(lang.storage).strong());
+            changed = ui
+                .add(
+                    egui::DragValue::new(&mut self.settings.storage_gb)
+                        .range(0..=10_000)
+                        .suffix(" GB"),
+                )
+                .changed();
+            ui.label(egui::RichText::new(lang.storage_hint).weak());
+        });
+        if changed {
+            self.persist_config();
+        }
     }
 
     fn language_group(&mut self, ui: &mut egui::Ui) {

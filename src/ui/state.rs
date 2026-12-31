@@ -17,6 +17,7 @@ pub(super) struct Settings {
     pub(super) enabled: BTreeMap<String, bool>,
     pub(super) limits: Limits,
     pub(super) rotation: Rotation,
+    pub(super) storage_gb: u32,
 }
 
 impl Settings {
@@ -31,6 +32,7 @@ impl Settings {
             sources: self.enabled.clone(),
             rotation: self.rotation.clone(),
             light_theme: !self.dark_mode,
+            storage_gb: self.storage_gb,
         }
     }
 }

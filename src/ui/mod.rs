@@ -120,6 +120,7 @@ impl OxywallApp {
             enabled: cfg.sources,
             limits: cfg.limits,
             rotation: cfg.rotation,
+            storage_gb: cfg.storage_gb,
         };
 
         let mut app = Self {

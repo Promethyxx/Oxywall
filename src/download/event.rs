@@ -65,6 +65,7 @@ pub(crate) enum Event {
         total: usize,
         folder: PathBuf,
     },
+    Trimmed(usize),
     Stopped,
     NoSource,
     Failed(String),
@@ -130,6 +131,7 @@ impl Event {
                 fill(lang.folder_done, &[count, &folder.display()])
             }
             Event::Done { total, folder } => fill(lang.done, &[total, &folder.display()]),
+            Event::Trimmed(count) => fill(lang.trimmed, &[count]),
             Event::Stopped => lang.stopped.to_string(),
             Event::NoSource => lang.no_source.to_string(),
             Event::Failed(error) => format!("❌ {error}"),

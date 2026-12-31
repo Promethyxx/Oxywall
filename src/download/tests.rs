@@ -213,6 +213,7 @@ async fn transient_errors_are_retried_a_limited_number_of_times() -> Result<()> 
 async fn events(queries: &[&str], cancel: bool) -> Result<Vec<Event>> {
     let dir = temp_dir(if cancel { "job_cancel" } else { "job_empty" });
     let job = Job {
+        max_bytes: 0,
         queries: queries.iter().map(|q| q.to_string()).collect(),
         keys: Vec::new(),
         filter: SizeFilter {

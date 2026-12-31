@@ -1,6 +1,7 @@
 //! The pictures kept in the output folder.
 
 use crate::credits;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
@@ -48,6 +49,38 @@ pub fn newest_first(folder: &Path) -> Vec<PathBuf> {
     found.into_iter().map(|(_, path)| path).collect()
 }
 
+/// Deletes the oldest downloaded pictures until they fit in `max_bytes`. Files that
+/// Oxywall did not download are neither counted nor touched. Returns how many went.
+pub fn trim(folder: &Path, max_bytes: u64) -> usize {
+    let mut credited: BTreeMap<PathBuf, BTreeSet<String>> = BTreeMap::new();
+    let mut ours = Vec::new();
+    for path in newest_first(folder) {
+        let Some((parent, name)) = path.parent().zip(path.file_name()) else {
+            continue;
+        };
+        let names = credited
+            .entry(parent.to_path_buf())
+            .or_insert_with(|| credits::downloaded(parent));
+        if names.contains(name.to_string_lossy().as_ref())
+            && let Ok(metadata) = path.metadata()
+        {
+            ours.push((path, metadata.len()));
+        }
+    }
+    let mut total: u64 = ours.iter().map(|(_, size)| size).sum();
+    let mut deleted = 0;
+    for (path, size) in ours.into_iter().rev() {
+        if total <= max_bytes {
+            break;
+        }
+        if delete(&path).is_ok() {
+            total -= size;
+            deleted += 1;
+        }
+    }
+    deleted
+}
+
 /// Removes a picture and its credit. It stays in the history, so it is not fetched again.
 pub fn delete(path: &Path) -> std::io::Result<()> {
     std::fs::remove_file(path)?;
@@ -61,6 +94,26 @@ pub fn delete(path: &Path) -> std::io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_the_oldest_downloads_are_trimmed() -> anyhow::Result<()> {
+        let dir = std::env::temp_dir().join(format!("oxywall_trim_{}", std::process::id()));
+        std::fs::create_dir_all(&dir)?;
+        for (age, name) in [(300, "old.jpg"), (200, "mine.jpg"), (100, "new.jpg")] {
+            let file = std::fs::File::create(dir.join(name))?;
+            file.set_len(10)?;
+            file.set_modified(SystemTime::now() - std::time::Duration::from_secs(age))?;
+        }
+        for name in ["old.jpg", "new.jpg"] {
+            credits::record(&dir, name, &credits::Credit::default())?;
+        }
+        assert_eq!(trim(&dir, 20), 0);
+        assert_eq!(trim(&dir, 10), 1);
+        assert!(!dir.join("old.jpg").exists());
+        assert!(dir.join("mine.jpg").exists() && dir.join("new.jpg").exists());
+        std::fs::remove_dir_all(dir)?;
+        Ok(())
+    }
 
     #[test]
     fn pictures_are_listed_and_deleted_with_their_credit() -> anyhow::Result<()> {

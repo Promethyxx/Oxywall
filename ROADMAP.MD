@@ -8,7 +8,6 @@
 
 ## 🔵 LATER
 ### feat:
-- Storage management: folder size cap and cleanup of old images
 - CLI mode (beyond `--rotate`)
 ### ci:
 - Automate WinGet updates through CI

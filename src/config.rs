@@ -231,6 +231,9 @@ pub(crate) struct AppConfig {
     pub(crate) rotation: Rotation,
     #[serde(default)]
     pub(crate) light_theme: bool,
+    /// Size the downloaded pictures may take, in gigabytes; 0 for no limit.
+    #[serde(default)]
+    pub(crate) storage_gb: u32,
 }
 
 impl Default for AppConfig {
@@ -245,6 +248,7 @@ impl Default for AppConfig {
             sources: BTreeMap::new(),
             rotation: Rotation::default(),
             light_theme: false,
+            storage_gb: 0,
         }
     }
 }

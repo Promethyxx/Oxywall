@@ -27,6 +27,7 @@ impl OxywallApp {
             cancel: self.download.cancel.clone(),
             limits: self.settings.limits.clone(),
             waits: self.download.waits.clone(),
+            max_bytes: u64::from(self.settings.storage_gb) * 1_000_000_000,
         };
 
         let (tx, rx) = mpsc::channel();
