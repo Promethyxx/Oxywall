@@ -43,6 +43,39 @@ pub(super) struct Download {
     pub(super) log: Vec<String>,
     pub(super) rx: Option<mpsc::Receiver<Event>>,
     pub(super) waits: Waits,
+    pub(super) progress: Progress,
+}
+
+#[derive(Default)]
+pub(super) struct Progress {
+    task: usize,
+    tasks: usize,
+    files: f32,
+}
+
+impl Progress {
+    pub(super) fn follow(&mut self, event: &Event) {
+        match *event {
+            Event::Searching { index, total, .. } => {
+                (self.task, self.tasks, self.files) = (index, total, 0.0);
+            }
+            Event::Saved { index, total, .. } => {
+                self.files = index as f32 / total.max(1) as f32;
+            }
+            _ => {}
+        }
+    }
+
+    pub(super) fn fraction(&self) -> f32 {
+        if self.tasks == 0 {
+            return 0.0;
+        }
+        (self.task.saturating_sub(1) as f32 + self.files) / self.tasks as f32
+    }
+
+    pub(super) fn label(&self) -> String {
+        format!("{}/{}", self.task, self.tasks)
+    }
 }
 
 impl Download {

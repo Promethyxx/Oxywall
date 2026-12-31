@@ -6,6 +6,7 @@ use egui_kittest::kittest::Queryable;
 
 use super::{OxywallApp, Tab};
 use crate::config::{config_dir, load_config, write_json};
+use crate::download::Event;
 use crate::lang::Language;
 use crate::sources::Source;
 use crate::themes::selected_queries;
@@ -172,4 +173,26 @@ fn a_failed_schedule_unticks_the_rotation() {
     app.poll_wallpaper();
     assert!(!app.settings.rotation.enabled);
     assert!(!load_config().rotation.enabled);
+}
+
+#[test]
+fn progress_follows_searches_and_files() {
+    let mut progress = super::state::Progress::default();
+    assert_eq!(progress.fraction(), 0.0);
+    progress.follow(&Event::Searching {
+        index: 2,
+        total: 4,
+        query: None,
+        daily: String::new(),
+    });
+    assert_eq!(progress.fraction(), 0.25);
+    progress.follow(&Event::Saved {
+        index: 1,
+        total: 2,
+        width: 1,
+        height: 1,
+        id: String::new(),
+    });
+    assert_eq!(progress.fraction(), 0.375);
+    assert_eq!(progress.label(), "2/4");
 }

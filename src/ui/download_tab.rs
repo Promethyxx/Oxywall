@@ -1,4 +1,5 @@
 use super::OxywallApp;
+use super::state::Progress;
 use crate::config::{RATIOS, SizeFilter};
 use crate::download::{Job, MAX_PAGES, run_download};
 use crate::lang::fill;
@@ -32,6 +33,7 @@ impl OxywallApp {
         self.download.rx = Some(rx);
         self.download.running = true;
         self.download.log.clear();
+        self.download.progress = Progress::default();
         self.push_log(fill(
             self.settings.language.text().output_dir,
             &[&self.settings.output_dir],
@@ -50,7 +52,10 @@ impl OxywallApp {
         loop {
             let Some(rx) = &self.download.rx else { return };
             match rx.try_recv() {
-                Ok(event) => self.push_log(event.text(self.settings.language.text())),
+                Ok(event) => {
+                    self.download.progress.follow(&event);
+                    self.push_log(event.text(self.settings.language.text()));
+                }
                 Err(mpsc::TryRecvError::Empty) => break,
                 Err(mpsc::TryRecvError::Disconnected) => {
                     self.download.running = false;
@@ -194,6 +199,11 @@ impl OxywallApp {
                 )),
             };
         });
+
+        if self.download.running {
+            let progress = &self.download.progress;
+            ui.add(egui::ProgressBar::new(progress.fraction()).text(progress.label()));
+        }
 
         self.limited_sources(ui);
 
