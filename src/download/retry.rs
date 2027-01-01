@@ -35,6 +35,7 @@ pub(super) async fn unless_cancelled<T>(
     }
 }
 
+#[derive(Clone, Copy)]
 pub(super) struct Retry<'a> {
     pub(super) emit: &'a dyn Fn(Event),
     pub(super) cancel: &'a AtomicBool,

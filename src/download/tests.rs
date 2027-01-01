@@ -1,5 +1,6 @@
 use super::file::{download_image, folder_name};
 use super::history::{load_log, load_rejected, log_path, save_log, save_rejected};
+use super::job::Run;
 use super::retry::{Retry, unless_cancelled};
 use super::*;
 use crate::config::SizeFilter;
@@ -7,7 +8,7 @@ use crate::limits::{Limits, Waits};
 use crate::sources::{Image, read_body};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 fn temp_dir(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("oxywall_{}_{}", name, std::process::id()));
@@ -239,7 +240,7 @@ async fn events(queries: &[&str], cancel: bool) -> Result<Vec<Event>> {
 async fn cancelling_interrupts_the_wait_before_a_retry() -> Result<()> {
     let url = serve("503 Service Unavailable\r\nRetry-After: 20", Vec::new())?;
     let cancel = AtomicBool::new(false);
-    let emit = |_| cancel.store(true, std::sync::atomic::Ordering::Relaxed);
+    let emit = |_| cancel.store(true, Ordering::Relaxed);
     let retry = Retry {
         emit: &emit,
         cancel: &cancel,
@@ -248,6 +249,71 @@ async fn cancelling_interrupts_the_wait_before_a_retry() -> Result<()> {
     let request = retry.send(http_client()?.get(url), "test", || true);
     assert!(unless_cancelled(&cancel, request).await.is_none());
     assert!(started.elapsed().as_secs() < 5);
+    Ok(())
+}
+
+/// Serves `body` slowly, and counts the most requests held at the same time.
+fn serve_slowly(body: Vec<u8>) -> std::io::Result<(String, Arc<AtomicUsize>)> {
+    use std::io::{Read, Write};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0")?;
+    let url = format!("http://{}/image", listener.local_addr()?);
+    let peak = Arc::new(AtomicUsize::new(0));
+    let (seen, open) = (peak.clone(), Arc::new(AtomicUsize::new(0)));
+    std::thread::spawn(move || {
+        for stream in listener.incoming() {
+            let Ok(mut stream) = stream else { break };
+            let (seen, open, body) = (seen.clone(), open.clone(), body.clone());
+            std::thread::spawn(move || {
+                let mut request = [0; 4096];
+                let _ = stream.read(&mut request);
+                seen.fetch_max(open.fetch_add(1, Ordering::SeqCst) + 1, Ordering::SeqCst);
+                std::thread::sleep(std::time::Duration::from_millis(200));
+                open.fetch_sub(1, Ordering::SeqCst);
+                let head = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    body.len()
+                );
+                let _ = stream.write_all(head.as_bytes());
+                let _ = stream.write_all(&body);
+            });
+        }
+    });
+    Ok((url, peak))
+}
+
+#[tokio::test]
+async fn pictures_are_downloaded_a_few_at_a_time() -> Result<()> {
+    let dir = temp_dir("parallel");
+    let (url, peak) = serve_slowly(encode(64, 36, image::ImageFormat::Png)?)?;
+    let images: Vec<Image> = (0..7)
+        .map(|i| Image {
+            id: format!("parallel_{i}"),
+            ..picture(url.clone())
+        })
+        .collect();
+    let job = Job {
+        max_bytes: 0,
+        queries: Vec::new(),
+        keys: Vec::new(),
+        filter: SizeFilter {
+            targets: vec![(64, 36)],
+        },
+        output_dir: dir.clone(),
+        cancel: Arc::new(AtomicBool::new(false)),
+        limits: Limits::default(),
+        waits: Waits::default(),
+    };
+    let client = http_client()?;
+    let mut run = Run::new(&client, &job, &|_| {}).await?;
+    run.save_all(Some("theme"), &images).await;
+
+    assert_eq!(peak.load(Ordering::SeqCst), 3);
+    assert_eq!(load_log(&log_path(&dir)).await?.len(), images.len());
+    assert_eq!(
+        std::fs::read_dir(dir.join("theme"))?.count(),
+        images.len() + 1
+    );
+    std::fs::remove_dir_all(dir).ok();
     Ok(())
 }
 

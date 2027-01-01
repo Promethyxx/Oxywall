@@ -12,6 +12,7 @@ dependencies = [
  "dirs",
  "eframe",
  "egui_kittest",
+ "futures-util",
  "image",
  "jiff",
  "jni",

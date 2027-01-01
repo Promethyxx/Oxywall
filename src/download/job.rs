@@ -9,13 +9,17 @@ use crate::library;
 use crate::limits::{Limits, Usage, Waits};
 use crate::sources::{Image, Source, blocks_source};
 use anyhow::Result;
+use futures_util::stream::{self, StreamExt};
 use reqwest::Client;
 use std::collections::{HashMap, HashSet};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use tokio::fs::create_dir_all;
 use tokio::time::{Duration, sleep};
+
+/// Pictures downloaded at the same time.
+const PARALLEL_DOWNLOADS: usize = 3;
 
 pub(crate) struct Job {
     pub(crate) queries: Vec<String>,
@@ -66,7 +70,7 @@ fn tasks<'a>(keys: &[(Source, String)], queries: &'a [String]) -> Vec<Task<'a>> 
 }
 
 /// What a run keeps from one task to the next.
-struct Run<'a> {
+pub(super) struct Run<'a> {
     client: &'a Client,
     job: &'a Job,
     retry: Retry<'a>,
@@ -83,7 +87,11 @@ struct Run<'a> {
 }
 
 impl<'a> Run<'a> {
-    async fn new(client: &'a Client, job: &'a Job, emit: &'a dyn Fn(Event)) -> Result<Self> {
+    pub(super) async fn new(
+        client: &'a Client,
+        job: &'a Job,
+        emit: &'a dyn Fn(Event),
+    ) -> Result<Self> {
         let history = log_path(&job.output_dir);
         let already = load_log(&history).await?;
         let _ = create_dir_all(config_dir()).await;
@@ -251,7 +259,7 @@ impl<'a> Run<'a> {
         images
     }
 
-    async fn save_all(&mut self, task: Task<'_>, images: &[Image]) {
+    pub(super) async fn save_all(&mut self, task: Option<&str>, images: &[Image]) {
         let folder = self
             .job
             .output_dir
@@ -260,13 +268,22 @@ impl<'a> Run<'a> {
             self.file_failed(folder, &e);
             return;
         }
+        let (client, job, retry) = (self.client, self.job, self.retry);
+        let target = folder.as_path();
+        // Writing a picture never awaits, so cancelling cannot leave one half saved.
+        let mut downloads = stream::iter(images)
+            .map(|img| async move {
+                let download = download_image(client, img, target, &job.filter, &retry);
+                let result = unless_cancelled(&job.cancel, download).await;
+                sleep(Duration::from_millis(100)).await;
+                (img, result)
+            })
+            .buffer_unordered(PARALLEL_DOWNLOADS);
         let mut downloaded = 0;
-        for img in images {
-            if self.cancelled() {
-                break;
-            }
-            match self.download(img, &folder).await {
-                None => break,
+        // Drained even when cancelled, so that every picture written is remembered.
+        while let Some((img, result)) = downloads.next().await {
+            match result {
+                None => {}
                 Some(Ok((width, height))) => {
                     self.remember(img).await;
                     downloaded += 1;
@@ -280,20 +297,13 @@ impl<'a> Run<'a> {
                 }
                 Some(Err(e)) => self.refused(img, &e).await,
             }
-            sleep(Duration::from_millis(100)).await;
         }
+        drop(downloads);
         self.total += downloaded;
         self.emit(Event::FolderDone {
             count: downloaded,
             folder,
         });
-    }
-
-    /// The size of the saved picture, or `None` when cancelled first.
-    async fn download(&self, img: &Image, folder: &Path) -> Option<Result<(u32, u32)>> {
-        // Writing the picture never awaits, so cancelling cannot leave it half saved.
-        let download = download_image(self.client, img, folder, &self.job.filter, &self.retry);
-        unless_cancelled(&self.job.cancel, download).await
     }
 
     async fn remember(&mut self, img: &Image) {
