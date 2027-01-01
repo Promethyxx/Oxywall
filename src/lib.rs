@@ -112,7 +112,7 @@ pub fn run() -> eframe::Result {
 #[cfg(target_os = "android")]
 #[unsafe(no_mangle)]
 fn android_main(app: android_activity::AndroidApp) {
-    android::init(app.clone());
+    platform::android::init(app.clone());
     let _ = start(eframe::NativeOptions {
         android_app: Some(app),
         ..Default::default()

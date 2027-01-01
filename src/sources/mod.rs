@@ -64,6 +64,7 @@ struct Spec {
     name: &'static str,
     key: KeyKind,
     /// Page where a key can be requested.
+    #[cfg_attr(target_os = "android", allow(dead_code))]
     key_url: Option<&'static str>,
     window: u64,
     default_limit: u32,
