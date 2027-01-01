@@ -107,7 +107,7 @@ fn a_download_over_the_limit_reports_the_wait() -> Outcome {
     let source = Source::Wallhaven;
     write_json(
         "usage.json",
-        &std::collections::HashMap::from([(source.name(), vec![now])]),
+        &std::collections::HashMap::from([(source.id(), vec![now])]),
     )?;
     {
         let app = harness.state_mut();
@@ -132,7 +132,7 @@ fn a_download_over_the_limit_reports_the_wait() -> Outcome {
     }
     let log = harness.state().download.log.join("\n");
     assert!(
-        log.contains(source.name()),
+        log.contains(&format!("limit of 1{} reached", lang.per_minute)),
         "log: {log:?} running: {}",
         harness.state().download.running
     );

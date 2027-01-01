@@ -35,7 +35,7 @@ pub struct Image {
     pub ping: Option<(Source, String)>,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum Source {
     Pexels,
     Unsplash,

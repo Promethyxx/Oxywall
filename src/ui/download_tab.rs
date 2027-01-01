@@ -82,7 +82,7 @@ impl OxywallApp {
         let pending: Vec<String> = waits
             .iter()
             .filter(|&(_, &until)| until > now)
-            .map(|(name, &until)| format!("⏳ {}: {}", name, format_wait(until - now)))
+            .map(|(source, &until)| format!("⏳ {}: {}", source.name(), format_wait(until - now)))
             .collect();
         if pending.is_empty() {
             return;

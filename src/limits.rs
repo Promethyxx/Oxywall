@@ -1,3 +1,4 @@
+use crate::sources::Source;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
@@ -5,7 +6,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 /// Time at which each rate-limited source is available again.
-pub type Waits = Arc<Mutex<BTreeMap<&'static str, u64>>>;
+pub type Waits = Arc<Mutex<BTreeMap<Source, u64>>>;
 
 #[derive(Serialize, Deserialize, Clone, Default)]
 pub struct Limits(BTreeMap<String, u32>);
