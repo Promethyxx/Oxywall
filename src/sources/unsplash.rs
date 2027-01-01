@@ -1,4 +1,4 @@
-use super::{Api, HOUR, Image, KeyKind, Parsed, Search, Spec, picture};
+use super::{Api, HOUR, Image, KeyKind, Parsed, Search, Source, Spec, picture};
 use crate::config::SizeFilter;
 use crate::credits::Credit;
 use anyhow::Result;
@@ -78,6 +78,11 @@ impl Api for Unsplash {
         let url = Url::parse_with_params("https://api.unsplash.com/search/photos", &params)?;
         Ok(client.get(url))
     }
+    fn ping(&self, client: &Client, url: &str, key: &str) -> RequestBuilder {
+        client
+            .get(url)
+            .header("Authorization", format!("Client-ID {key}"))
+    }
     fn parse(&self, body: &[u8], filter: &SizeFilter, _page: u32) -> Result<Parsed> {
         let image = |prefix: &str, id: &str, url: String, size: (u32, u32), credit| {
             picture(self, prefix, id, url, size, credit)
@@ -98,7 +103,7 @@ impl Api for Unsplash {
                     ..Credit::default()
                 };
                 Some(Image {
-                    ping: p.links.download_location,
+                    ping: p.links.download_location.map(|url| (Source::Unsplash, url)),
                     ..image("unsplash", &p.id, p.urls.raw, size, credit)
                 })
             })

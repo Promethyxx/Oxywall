@@ -165,7 +165,7 @@ fn unsplash_pictures_carry_their_credit() -> Result<()> {
     let (credit, ping) = found.unwrap_or_default();
     assert_eq!(credit.author.as_deref(), Some("Jane"));
     assert!(credit.author_url.is_some_and(|url| url.ends_with(UTM)));
-    assert!(ping.is_some_and(|url| url.contains("/download")));
+    assert!(ping.is_some_and(|(_, url)| url.contains("/download")));
     Ok(())
 }
 

@@ -31,8 +31,8 @@ pub struct Image {
     pub width: u32,
     pub height: u32,
     pub credit: Credit,
-    /// Address Unsplash asks to call when one of its pictures is downloaded.
-    pub ping: Option<String>,
+    /// Address its source asks to call when the picture is downloaded.
+    pub ping: Option<(Source, String)>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -87,6 +87,9 @@ trait Api {
     fn spec(&self) -> Spec;
     fn request(&self, client: &Client, search: &Search) -> Result<RequestBuilder>;
     fn parse(&self, body: &[u8], filter: &SizeFilter, page: u32) -> Result<Parsed>;
+    fn ping(&self, client: &Client, url: &str, _key: &str) -> RequestBuilder {
+        client.get(url)
+    }
 }
 
 impl Source {
@@ -187,6 +190,10 @@ impl Source {
 
     pub fn parse(self, body: &[u8], filter: &SizeFilter, page: u32) -> Result<Parsed> {
         self.api().parse(body, filter, page)
+    }
+
+    pub fn ping(self, client: &Client, url: &str, key: &str) -> RequestBuilder {
+        self.api().ping(client, url, key)
     }
 }
 

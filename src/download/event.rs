@@ -56,7 +56,10 @@ pub(crate) enum Event {
         error: String,
     },
     CreditsFailed(String),
-    PingFailed(String),
+    PingFailed {
+        source: Source,
+        error: String,
+    },
     FolderDone {
         count: usize,
         folder: PathBuf,
@@ -126,7 +129,7 @@ impl Event {
             Event::ImageFailed { id, error } => format!("  ⚠️ {id} — {error}"),
             Event::FileFailed { path, error } => format!("  ⚠️ {}: {}", path.display(), error),
             Event::CreditsFailed(error) => format!("  ⚠️ credits.json: {error}"),
-            Event::PingFailed(error) => format!("  ⚠️ Unsplash — {error}"),
+            Event::PingFailed { source, error } => format!("  ⚠️ {} — {error}", source.name()),
             Event::FolderDone { count, folder } => {
                 fill(lang.folder_done, &[count, &folder.display()])
             }
