@@ -360,6 +360,8 @@ pub(crate) fn load_themes(lang: &Lang) -> (Vec<Theme>, Option<String>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::lang::Language;
+    use std::collections::BTreeSet;
 
     fn theme(name: &str, subs: &[(&str, bool)]) -> Theme {
         Theme {
@@ -371,6 +373,21 @@ mod tests {
                     enabled,
                 })
                 .collect(),
+        }
+    }
+
+    #[test]
+    fn every_language_translates_each_default_theme_once() {
+        let defaults: BTreeSet<&str> = DEFAULT_THEMES
+            .iter()
+            .flat_map(|(name, subs)| subs.iter().chain([name]))
+            .copied()
+            .collect();
+        for language in Language::ALL.into_iter().filter(|&l| l != Language::En) {
+            let names = language.text().theme_names;
+            let translated: BTreeSet<&str> = names.iter().map(|(key, _)| *key).collect();
+            assert_eq!(translated, defaults, "{language:?}");
+            assert_eq!(names.len(), defaults.len(), "{language:?}");
         }
     }
 

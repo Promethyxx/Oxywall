@@ -1,7 +1,7 @@
-use super::{Lang, THEME_KEYS};
+use super::Lang;
 
 pub const EN: Lang = Lang {
-    theme_names: &THEME_KEYS,
+    theme_names: &[],
     tab_download: "Download",
     tab_themes: "Themes",
     tab_config: "Config",

@@ -332,7 +332,7 @@ mod tests {
                 .textures_delta
                 .clear();
             let lang = language.text();
-            let mut text: Vec<&str> = lang.theme_names.to_vec();
+            let mut text: Vec<&str> = lang.theme_names.iter().map(|(_, name)| *name).collect();
             text.extend([
                 language.name(),
                 lang.tab_download,
