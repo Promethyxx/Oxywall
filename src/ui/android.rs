@@ -135,7 +135,7 @@ impl PlatformUi for OxywallApp {
             if ui.button(lang.live_wallpaper).clicked() {
                 self.persist_config();
                 if let Some(e) = android::open_live_wallpaper() {
-                    self.platform.status = fill(lang.wallpaper_failed, &[&e]);
+                    self.platform.status = fill(lang.wallpaper_failed, &[("error", &e)]);
                 }
             }
             if ui.button(lang.set_wallpaper).clicked() {
@@ -164,7 +164,7 @@ impl OxywallApp {
         if saved.is_err() {
             self.push_log(fill(
                 self.settings.language.text().write_failed,
-                &[&path.display()],
+                &[("path", &path.display())],
             ));
         }
     }
@@ -175,7 +175,7 @@ impl OxywallApp {
         if let Err(e) = write_json("live.json", &settings) {
             self.push_log(fill(
                 self.settings.language.text().save_failed,
-                &[&"live.json", &e],
+                &[("file", &"live.json"), ("error", &e)],
             ));
         }
     }
@@ -190,7 +190,7 @@ impl OxywallApp {
             self.platform.status = if result == "ok" {
                 lang.wallpaper_set.to_string()
             } else {
-                fill(lang.wallpaper_failed, &[&result])
+                fill(lang.wallpaper_failed, &[("error", &result)])
             };
             self.push_log(self.platform.status.clone());
         }

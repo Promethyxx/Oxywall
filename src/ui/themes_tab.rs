@@ -31,7 +31,7 @@ impl OxywallApp {
             }
             ui.label(fill(
                 lang.checked_count,
-                &[&selected_queries(&self.themes).len()],
+                &[("count", &selected_queries(&self.themes).len())],
             ));
         });
 

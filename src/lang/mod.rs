@@ -343,6 +343,34 @@ pub struct Lang {
 }
 
 impl Lang {
+    /// The texts holding values, by field name.
+    #[cfg(test)]
+    fn templates(&self) -> Vec<(&'static str, &'static str)> {
+        vec![
+            ("estimate", self.estimate),
+            ("checked_count", self.checked_count),
+            ("env_saved", self.env_saved),
+            ("keys_imported", self.keys_imported),
+            ("write_failed", self.write_failed),
+            ("save_failed", self.save_failed),
+            ("themes_invalid", self.themes_invalid),
+            ("config_invalid", self.config_invalid),
+            ("output_dir", self.output_dir),
+            ("searching", self.searching),
+            ("results", self.results),
+            ("disabled", self.disabled),
+            ("new_images", self.new_images),
+            ("folder_done", self.folder_done),
+            ("done", self.done),
+            ("wrong_size", self.wrong_size),
+            ("delete_failed", self.delete_failed),
+            ("trimmed", self.trimmed),
+            ("limit_reached", self.limit_reached),
+            ("all_limited", self.all_limited),
+            ("wallpaper_failed", self.wallpaper_failed),
+        ]
+    }
+
     pub fn theme_name<'a>(&self, name: &'a str) -> &'a str {
         self.theme_names
             .iter()
@@ -386,15 +414,66 @@ pub fn detect() -> Language {
     }
 }
 
-pub fn fill(template: &str, args: &[&dyn std::fmt::Display]) -> String {
-    let mut parts = template.split("{}");
-    let mut out = parts.next().unwrap_or_default().to_string();
-    let mut args = args.iter();
-    for part in parts {
-        if let Some(arg) = args.next() {
-            out.push_str(&arg.to_string());
+/// `template` with each `{name}` replaced by its value, in whatever order the
+/// language puts them.
+pub fn fill(template: &str, args: &[(&str, &dyn std::fmt::Display)]) -> String {
+    let mut out = String::new();
+    let mut rest = template;
+    while let Some((before, after)) = rest.split_once('{') {
+        out.push_str(before);
+        let found = after.split_once('}').and_then(|(name, next)| {
+            let (_, value) = args.iter().find(|(wanted, _)| *wanted == name)?;
+            Some((value, next))
+        });
+        match found {
+            Some((value, next)) => {
+                out.push_str(&value.to_string());
+                rest = next;
+            }
+            None => {
+                out.push('{');
+                rest = after;
+            }
         }
-        out.push_str(part);
     }
+    out.push_str(rest);
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn placeholders(text: &str) -> Vec<&str> {
+        let mut names: Vec<&str> = text
+            .split('{')
+            .skip(1)
+            .filter_map(|part| part.split_once('}'))
+            .map(|(name, _)| name)
+            .collect();
+        names.sort_unstable();
+        names
+    }
+
+    #[test]
+    fn every_language_keeps_the_placeholders_of_english() {
+        let english = Language::En.text().templates();
+        for language in Language::ALL {
+            for ((field, expected), (_, text)) in english.iter().zip(language.text().templates()) {
+                assert_eq!(
+                    placeholders(text),
+                    placeholders(expected),
+                    "{language:?} {field}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn values_are_placed_by_name() {
+        assert_eq!(
+            fill("{b} then {a}, {unknown} {", &[("a", &1), ("b", &"{a}")]),
+            "{a} then 1, {unknown} {"
+        );
+    }
 }

@@ -267,7 +267,7 @@ impl OxywallApp {
             self.persist_config();
             self.push_log(fill(
                 self.settings.language.text().keys_imported,
-                &[&path.display()],
+                &[("path", &path.display())],
             ));
         }
     }
@@ -278,7 +278,7 @@ impl OxywallApp {
         };
         self.push_log(fill(
             self.settings.language.text().save_failed,
-            &[&name, &e],
+            &[("file", &name), ("error", &e)],
         ));
         false
     }
@@ -291,12 +291,12 @@ impl OxywallApp {
             self.persist_config();
             self.push_log(fill(
                 self.settings.language.text().env_saved,
-                &[&path.display()],
+                &[("path", &path.display())],
             ));
         } else {
             self.push_log(fill(
                 self.settings.language.text().write_failed,
-                &[&path.display()],
+                &[("path", &path.display())],
             ));
         }
     }

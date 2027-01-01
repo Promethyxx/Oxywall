@@ -37,7 +37,7 @@ impl OxywallApp {
         self.download.progress = Progress::default();
         self.push_log(fill(
             self.settings.language.text().output_dir,
-            &[&self.settings.output_dir],
+            &[("folder", &self.settings.output_dir)],
         ));
 
         let ctx = ctx.clone();
@@ -198,7 +198,10 @@ impl OxywallApp {
                 Some(text) => ui.label(text),
                 None => ui.label(fill(
                     lang.estimate,
-                    &[&selected, &(selected * MAX_PAGES as usize)],
+                    &[
+                        ("count", &selected),
+                        ("requests", &(selected * MAX_PAGES as usize)),
+                    ],
                 )),
             };
         });

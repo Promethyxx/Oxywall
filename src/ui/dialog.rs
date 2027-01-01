@@ -178,7 +178,7 @@ impl OxywallApp {
             Ok(Done::Wallpaper) => lang.wallpaper_set.to_string(),
             Ok(Done::Scheduled) => lang.rotation_on.to_string(),
             Ok(Done::Unscheduled) => lang.rotation_off.to_string(),
-            Err(e) => fill(lang.wallpaper_failed, &[&e]),
+            Err(e) => fill(lang.wallpaper_failed, &[("error", &e)]),
         };
         self.platform.rotation_status.clone_from(&message);
         self.push_log(message);

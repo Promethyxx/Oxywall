@@ -212,7 +212,10 @@ impl OxywallApp {
             Some(Action::Arm(path)) => self.gallery.armed = Some(path),
             Some(Action::Delete(path)) => {
                 if let Err(e) = library::delete(&path) {
-                    self.push_log(fill(lang.delete_failed, &[&path.display(), &e]));
+                    self.push_log(fill(
+                        lang.delete_failed,
+                        &[("path", &path.display()), ("error", &e)],
+                    ));
                 }
                 self.gallery.outdate();
                 ui.ctx().request_repaint();

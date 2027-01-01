@@ -146,7 +146,12 @@ impl OxywallApp {
 
         let download = Download::with_log(
             config_error
-                .map(|(e, copy)| fill(language.text().config_invalid, &[&e, &copy.display()]))
+                .map(|(e, copy)| {
+                    fill(
+                        language.text().config_invalid,
+                        &[("error", &e), ("copy", &copy.display())],
+                    )
+                })
                 .into_iter()
                 .chain(themes_error)
                 .collect(),
@@ -196,7 +201,7 @@ impl OxywallApp {
         if let Err(e) = write_json("config.json", &config) {
             self.push_log(fill(
                 self.settings.language.text().save_failed,
-                &[&"config.json", &e],
+                &[("file", &"config.json"), ("error", &e)],
             ));
         }
         self.config_saved();
@@ -206,7 +211,7 @@ impl OxywallApp {
         if let Err(e) = write_json("themes.json", &self.themes) {
             self.push_log(fill(
                 self.settings.language.text().save_failed,
-                &[&"themes.json", &e],
+                &[("file", &"themes.json"), ("error", &e)],
             ));
         }
     }

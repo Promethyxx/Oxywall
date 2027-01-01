@@ -351,7 +351,10 @@ pub(crate) fn load_themes(lang: &Lang) -> (Vec<Theme>, Option<String>) {
         Err(e) => {
             let backup = path.with_file_name("themes.invalid.json");
             let _ = std::fs::copy(&path, &backup);
-            let message = fill(lang.themes_invalid, &[&e, &backup.display()]);
+            let message = fill(
+                lang.themes_invalid,
+                &[("error", &e), ("copy", &backup.display())],
+            );
             (default_themes(), Some(message))
         }
     }
