@@ -16,6 +16,25 @@ fn is_transient(status: StatusCode) -> bool {
     matches!(status.as_u16(), 429 | 500 | 502 | 503 | 504)
 }
 
+const CANCEL_POLL: Duration = Duration::from_millis(50);
+
+/// The output of `future`, or `None` once cancelled, which drops it where it waits.
+pub(super) async fn unless_cancelled<T>(
+    cancel: &AtomicBool,
+    future: impl Future<Output = T>,
+) -> Option<T> {
+    let cancelled = async {
+        while !cancel.load(Ordering::Relaxed) {
+            sleep(CANCEL_POLL).await;
+        }
+    };
+    tokio::select! {
+        biased;
+        () = cancelled => None,
+        output = future => Some(output),
+    }
+}
+
 pub(super) struct Retry<'a> {
     pub(super) emit: &'a dyn Fn(Event),
     pub(super) cancel: &'a AtomicBool,

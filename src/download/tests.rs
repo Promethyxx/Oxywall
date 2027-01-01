@@ -1,6 +1,6 @@
 use super::file::{download_image, folder_name};
 use super::history::{load_log, load_rejected, log_path, save_log, save_rejected};
-use super::retry::Retry;
+use super::retry::{Retry, unless_cancelled};
 use super::*;
 use crate::config::SizeFilter;
 use crate::limits::{Limits, Waits};
@@ -233,6 +233,22 @@ async fn events(queries: &[&str], cancel: bool) -> Result<Vec<Event>> {
     .await?;
     std::fs::remove_dir_all(dir).ok();
     Ok(lines.into_inner().unwrap_or_default())
+}
+
+#[tokio::test]
+async fn cancelling_interrupts_the_wait_before_a_retry() -> Result<()> {
+    let url = serve("503 Service Unavailable\r\nRetry-After: 20", Vec::new())?;
+    let cancel = AtomicBool::new(false);
+    let emit = |_| cancel.store(true, std::sync::atomic::Ordering::Relaxed);
+    let retry = Retry {
+        emit: &emit,
+        cancel: &cancel,
+    };
+    let started = std::time::Instant::now();
+    let request = retry.send(http_client()?.get(url), "test", || true);
+    assert!(unless_cancelled(&cancel, request).await.is_none());
+    assert!(started.elapsed().as_secs() < 5);
+    Ok(())
 }
 
 #[tokio::test]

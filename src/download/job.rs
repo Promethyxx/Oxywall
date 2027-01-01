@@ -2,7 +2,7 @@ use super::Event;
 use super::file::{WrongSize, download_image, folder_name};
 use super::history::{load_log, load_rejected, log_path, save_log, save_rejected};
 use super::quota::{Quota, set_wait};
-use super::retry::Retry;
+use super::retry::{Retry, unless_cancelled};
 use super::search::{Search, search};
 use crate::config::{SizeFilter, config_dir};
 use crate::library;
@@ -68,7 +68,6 @@ pub(super) async fn download_job(client: &Client, job: Job, emit: &dyn Fn(Event)
 
     for (index, &task) in tasks.iter().enumerate() {
         if job.cancel.load(Ordering::Relaxed) {
-            emit(Event::Stopped);
             break;
         }
         if keys.is_empty() {
@@ -94,7 +93,10 @@ pub(super) async fn download_job(client: &Client, job: Job, emit: &dyn Fn(Event)
         let mut blocked = Vec::new();
         let mut waits = Vec::new();
         for (source, key) in active.iter().copied() {
-            let result = search(client, *source, query, key, &job.filter, &mut quota, &retry).await;
+            let request = search(client, *source, query, key, &job.filter, &mut quota, &retry);
+            let Some(result) = unless_cancelled(&job.cancel, request).await else {
+                break;
+            };
             match result {
                 Ok(Search::Limited(wait)) => {
                     waits.push(wait);
@@ -127,6 +129,9 @@ pub(super) async fn download_job(client: &Client, job: Job, emit: &dyn Fn(Event)
                     }
                 }
             }
+        }
+        if job.cancel.load(Ordering::Relaxed) {
+            break;
         }
         if waits.len() == active.len() && task.is_some() {
             let wait = waits.iter().copied().min().unwrap_or_default();
@@ -163,7 +168,12 @@ pub(super) async fn download_job(client: &Client, job: Job, emit: &dyn Fn(Event)
             if job.cancel.load(Ordering::Relaxed) {
                 break;
             }
-            match download_image(client, img, &folder, &job.filter, &retry).await {
+            // Writing the picture never awaits, so cancelling cannot leave it half saved.
+            let download = download_image(client, img, &folder, &job.filter, &retry);
+            let Some(result) = unless_cancelled(&job.cancel, download).await else {
+                break;
+            };
+            match result {
                 Ok((width, height)) => {
                     let unsplash = keys.iter().find(|(source, _)| *source == Source::Unsplash);
                     if let Some(((_, key), url)) = unsplash.zip(img.ping.as_deref()) {
@@ -172,7 +182,8 @@ pub(super) async fn download_job(client: &Client, job: Job, emit: &dyn Fn(Event)
                         let request = client
                             .get(url)
                             .header(header::AUTHORIZATION, format!("Client-ID {key}"));
-                        if let Err(e) = retry.send(request, "Unsplash", || false).await {
+                        let ping = retry.send(request, "Unsplash", || false);
+                        if let Some(Err(e)) = unless_cancelled(&job.cancel, ping).await {
                             emit(Event::PingFailed(e.to_string()));
                         }
                     }
@@ -225,6 +236,10 @@ pub(super) async fn download_job(client: &Client, job: Job, emit: &dyn Fn(Event)
             count: downloaded,
             folder,
         });
+    }
+
+    if job.cancel.load(Ordering::Relaxed) {
+        emit(Event::Stopped);
     }
 
     if job.max_bytes > 0 {
