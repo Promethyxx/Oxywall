@@ -137,7 +137,7 @@ impl OxywallApp {
                 .spacing([8.0, 6.0])
                 .show(ui, |ui| {
                     for source in Source::ALL {
-                        let mut enabled = self.is_enabled(source);
+                        let mut enabled = source.is_enabled(&self.settings.enabled);
                         if ui.checkbox(&mut enabled, source.name()).changed() {
                             self.settings
                                 .enabled

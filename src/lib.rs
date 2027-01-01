@@ -1,3 +1,4 @@
+mod api_keys;
 mod config;
 mod credits;
 mod download;
@@ -5,6 +6,8 @@ mod envfile;
 mod lang;
 mod library;
 mod limits;
+#[cfg(any(target_os = "android", test))]
+mod live;
 mod picture;
 mod platform;
 mod sources;

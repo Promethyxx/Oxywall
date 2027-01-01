@@ -19,7 +19,7 @@ impl OxywallApp {
         self.download.cancel = Arc::new(AtomicBool::new(false));
         let job = Job {
             queries: selected_queries(&self.themes),
-            keys: self.keys(),
+            keys: self.keys.usable(&self.settings.enabled),
             filter: SizeFilter {
                 targets: self.settings.sizes.targets(),
             },
@@ -162,12 +162,13 @@ impl OxywallApp {
         });
 
         let selected = selected_queries(&self.themes).len();
-        let daily = self.keys().iter().any(|(source, _)| source.is_daily());
+        let usable = self.keys.usable(&self.settings.enabled);
+        let daily = usable.iter().any(|(source, _)| source.is_daily());
         let problem = if selected == 0 && !daily {
             Some(lang.need_sub)
         } else if self.settings.sizes.targets().is_empty() {
             Some(lang.need_size)
-        } else if self.keys().is_empty() {
+        } else if usable.is_empty() {
             Some(lang.need_source)
         } else {
             None

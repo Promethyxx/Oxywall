@@ -1,6 +1,7 @@
 use super::{OxywallApp, PlatformUi};
 use crate::config::{config_dir, write_json};
 use crate::lang::fill;
+use crate::live::LiveSettings;
 use crate::platform::android;
 use crate::sources::Source;
 use eframe::egui;
@@ -159,7 +160,7 @@ impl OxywallApp {
     pub(super) fn save_keys(&mut self) {
         let dir = config_dir();
         let path = dir.join(".env");
-        let saved = std::fs::create_dir_all(&dir).and_then(|()| self.save_env(&path));
+        let saved = std::fs::create_dir_all(&dir).and_then(|()| self.keys.save_file(&path));
         if saved.is_err() {
             self.push_log(fill(
                 self.settings.language.text().write_failed,
@@ -170,15 +171,7 @@ impl OxywallApp {
 
     /// What the live wallpaper reads.
     pub(super) fn write_live_settings(&mut self) {
-        let folder = match self.settings.rotation.folder.as_str() {
-            "" => &self.settings.output_dir,
-            folder => folder,
-        };
-        let settings = serde_json::json!({
-            "seconds": self.settings.rotation.seconds(),
-            "at": self.settings.rotation.time_of_day(),
-            "folder": folder,
-        });
+        let settings = LiveSettings::new(&self.settings.rotation, &self.settings.output_dir);
         if let Err(e) = write_json("live.json", &settings) {
             self.push_log(fill(
                 self.settings.language.text().save_failed,

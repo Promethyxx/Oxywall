@@ -14,8 +14,8 @@ mod themes_tab;
 #[cfg(all(test, not(target_os = "android")))]
 mod ui_tests;
 
+use crate::api_keys::ApiKeys;
 use crate::config::{config_dir, read_config, write_json};
-use crate::envfile;
 use crate::lang::{self, Language, fill};
 use crate::sources::Source;
 use crate::themes::{Theme, load_themes};
@@ -27,7 +27,6 @@ use eframe::egui;
 use gallery_tab::Gallery;
 use state::{Download, Settings};
 use std::collections::HashMap;
-use std::env;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -120,7 +119,7 @@ pub(crate) struct OxywallApp {
     tex_dark: egui::TextureHandle,
     tex_light: egui::TextureHandle,
     tab: Tab,
-    keys: HashMap<Source, String>,
+    keys: ApiKeys,
     themes: Vec<Theme>,
     new_theme: String,
     theme_search: String,
@@ -172,10 +171,7 @@ impl OxywallApp {
             tex_dark: load_texture(ctx, "logo_dark", LOGO_DARK),
             tex_light: load_texture(ctx, "logo_light", LOGO_LIGHT),
             tab: Tab::Download,
-            keys: Source::ALL
-                .into_iter()
-                .filter_map(|s| Some((s, env::var(s.env_var()?).ok()?)))
-                .collect(),
+            keys: ApiKeys::from_environment(),
             themes,
             new_theme: String::new(),
             theme_search: String::new(),
@@ -192,33 +188,7 @@ impl OxywallApp {
     /// Returns the sources whose key the file holds.
     fn load_env_file(&mut self, path: &Path) -> Vec<Source> {
         self.settings.env_path = path.to_string_lossy().into_owned();
-        let mut found = Vec::new();
-        let Ok(content) = std::fs::read_to_string(path) else {
-            return found;
-        };
-        for (name, value) in envfile::parse(&content) {
-            if let Some(source) = Source::ALL.into_iter().find(|s| s.env_var() == Some(name)) {
-                self.keys.insert(source, value.to_string());
-                if !value.is_empty() {
-                    found.push(source);
-                }
-            }
-        }
-        found
-    }
-
-    /// Writes the keys into `path`, keeping the lines it does not manage.
-    fn save_env(&self, path: &Path) -> std::io::Result<()> {
-        let existing = match std::fs::read_to_string(path) {
-            Ok(content) => content,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
-            Err(e) => return Err(e),
-        };
-        let values: Vec<(&str, &str)> = Source::ALL
-            .into_iter()
-            .filter_map(|s| Some((s.env_var()?, self.keys.get(&s).map_or("", |k| k.trim()))))
-            .collect();
-        std::fs::write(path, envfile::merge(&existing, &values))
+        self.keys.load_file(path)
     }
 
     fn persist_config(&mut self) {
@@ -239,23 +209,6 @@ impl OxywallApp {
                 &[&"themes.json", &e],
             ));
         }
-    }
-
-    fn is_enabled(&self, source: Source) -> bool {
-        self.settings
-            .enabled
-            .get(source.id())
-            .copied()
-            .unwrap_or_else(|| source.enabled_by_default())
-    }
-
-    fn keys(&self) -> Vec<(Source, String)> {
-        Source::ALL
-            .into_iter()
-            .filter(|&s| self.is_enabled(s))
-            .map(|s| (s, self.keys.get(&s).map_or("", |k| k.trim()).to_string()))
-            .filter(|(s, key)| !s.key_required() || !key.is_empty())
-            .collect()
     }
 }
 

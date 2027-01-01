@@ -159,6 +159,14 @@ impl Source {
         self.api().spec().enabled_by_default
     }
 
+    /// The choice saved for this source, or else its default.
+    pub fn is_enabled(self, choices: &std::collections::BTreeMap<String, bool>) -> bool {
+        choices
+            .get(self.id())
+            .copied()
+            .unwrap_or_else(|| self.enabled_by_default())
+    }
+
     pub fn is_daily(self) -> bool {
         self.api().spec().daily
     }

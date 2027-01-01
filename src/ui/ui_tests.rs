@@ -83,9 +83,12 @@ fn settings_tab_changes_the_theme_and_shows_every_language() {
     assert!(!harness.state().settings.dark_mode);
     assert!(load_config().light_theme);
     click(&mut harness, lang.tab_config);
-    let before = harness.state().is_enabled(Source::Wallhaven);
+    let before = Source::Wallhaven.is_enabled(&harness.state().settings.enabled);
     click(&mut harness, Source::Wallhaven.name());
-    assert_ne!(harness.state().is_enabled(Source::Wallhaven), before);
+    assert_ne!(
+        Source::Wallhaven.is_enabled(&harness.state().settings.enabled),
+        before
+    );
     for language in Language::ALL {
         harness.state_mut().settings.language = language;
         for tab in [Tab::Download, Tab::Themes, Tab::Config] {
@@ -151,7 +154,7 @@ fn keys_are_written_to_and_read_from_an_env_file() {
         app.keys.get(&Source::Pexels).map(String::as_str),
         Some("secret")
     );
-    assert!(app.has_keys());
+    assert!(app.keys.any());
     assert_eq!(load_config().env_path.as_deref(), path.to_str());
     app.write_env_file(&config_dir().join("missing/keys.env"));
     assert!(app.download.log.len() >= 2);

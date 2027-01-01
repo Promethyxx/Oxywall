@@ -41,11 +41,7 @@ impl Platform {
 impl PlatformUi for OxywallApp {
     fn start_platform(&mut self, ctx: &egui::Context, env_path: Option<String>) {
         if self.platform.keyring {
-            for source in Source::ALL {
-                if let Some(key) = source.env_var().and_then(keys::load) {
-                    self.keys.insert(source, key);
-                }
-            }
+            self.keys.load_keyring();
         }
         if let Some(path) = env_path {
             self.import_env_file(Path::new(&path));
@@ -83,7 +79,7 @@ impl PlatformUi for OxywallApp {
     }
 
     fn keys_footer(&mut self, ui: &mut egui::Ui) {
-        if !self.has_keys() {
+        if !self.keys.any() {
             return;
         }
         let lang = self.settings.language.text();
@@ -277,24 +273,18 @@ impl OxywallApp {
     }
 
     pub(super) fn store_key(&mut self, source: Source) -> bool {
-        let Some(name) = source.env_var() else {
+        let Err((name, e)) = self.keys.store(source) else {
             return true;
         };
-        let value = self.keys.get(&source).map_or("", |k| k.trim());
-        match keys::store(name, value) {
-            Ok(()) => true,
-            Err(e) => {
-                self.push_log(fill(
-                    self.settings.language.text().save_failed,
-                    &[&name, &e],
-                ));
-                false
-            }
-        }
+        self.push_log(fill(
+            self.settings.language.text().save_failed,
+            &[&name, &e],
+        ));
+        false
     }
 
     pub(super) fn write_env_file(&mut self, path: &Path) {
-        if self.save_env(path).is_ok() {
+        if self.keys.save_file(path).is_ok() {
             if !self.platform.keyring {
                 self.settings.env_path = path.to_string_lossy().into_owned();
             }
@@ -309,9 +299,5 @@ impl OxywallApp {
                 &[&path.display()],
             ));
         }
-    }
-
-    pub(super) fn has_keys(&self) -> bool {
-        self.keys.values().any(|k| !k.trim().is_empty())
     }
 }
