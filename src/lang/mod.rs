@@ -29,210 +29,101 @@ mod zh;
 
 use serde::{Deserialize, Serialize};
 
-#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Debug, Default)]
-#[serde(rename_all = "lowercase")]
-pub enum Language {
+/// Declares the languages, in the order they are listed. Each row gives the texts,
+/// the name in the language and in English, the system locales (the first one being
+/// its code) and the tag in the Microsoft Store manifest.
+macro_rules! languages {
+    ($($(#[$attribute:meta])* $language:ident($text:path, $name:literal, $english:literal,
+        [$code:literal $(, $alias:literal)*], $msix:expr),)+) => {
+        #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Debug, Default)]
+        #[serde(rename_all = "lowercase")]
+        pub enum Language {
+            $($(#[$attribute])* $language,)+
+        }
+
+        impl Language {
+            pub const ALL: [Language; [$($code),+].len()] = [$(Language::$language),+];
+
+            pub fn name(self) -> &'static str {
+                match self {
+                    $(Language::$language => $name,)+
+                }
+            }
+
+            pub fn english(self) -> &'static str {
+                match self {
+                    $(Language::$language => $english,)+
+                }
+            }
+
+            #[cfg(feature = "screenshots")]
+            pub fn code(self) -> &'static str {
+                match self {
+                    $(Language::$language => $code,)+
+                }
+            }
+
+            fn locales(self) -> &'static [&'static str] {
+                match self {
+                    $(Language::$language => &[$code $(, $alias)*],)+
+                }
+            }
+
+            pub fn text(self) -> &'static Lang {
+                match self {
+                    $(Language::$language => &$text,)+
+                }
+            }
+
+            /// `None` for a language the Microsoft Store does not know.
+            #[cfg(test)]
+            fn msix(self) -> Option<&'static str> {
+                match self {
+                    $(Language::$language => $msix,)+
+                }
+            }
+        }
+    };
+}
+
+languages! {
+    Am(am::AM, "አማርኛ", "Amharic", ["am"], Some("am-et")),
+    Bn(bn::BN, "বাংলা", "Bengali", ["bn"], Some("bn-in")),
+    Zh(zh::ZH, "中文", "Chinese, Simplified", ["zh"], Some("zh-cn")),
+    Nl(nl::NL, "Nederlands", "Dutch", ["nl"], Some("nl-nl")),
     #[default]
-    En,
-    Fr,
-    De,
-    Es,
-    It,
-    Nl,
-    Pl,
-    Pt,
-    Tr,
-    Ru,
-    Uk,
-    Zh,
-    Ja,
-    Ko,
-    Id,
-    Vi,
-    Tl,
-    Sw,
-    Ha,
-    Pcm,
-    Sl,
-    Am,
-    Bn,
-    Hi,
-    Mr,
-    Ta,
-    Te,
-    Th,
+    En(en::EN, "English", "English", ["en"], Some("en-us")),
+    Fr(fr::FR, "Français", "French", ["fr"], Some("fr-fr")),
+    De(de::DE, "Deutsch", "German", ["de"], Some("de-de")),
+    Ha(ha::HA, "Hausa", "Hausa", ["ha"], Some("ha-latn-ng")),
+    Hi(hi::HI, "हिन्दी", "Hindi", ["hi"], Some("hi-in")),
+    Id(id::ID, "Bahasa Indonesia", "Indonesian", ["id", "in"], Some("id-id")),
+    It(it::IT, "Italiano", "Italian", ["it"], Some("it-it")),
+    Ja(ja::JA, "日本語", "Japanese", ["ja"], Some("ja-jp")),
+    Ko(ko::KO, "한국어", "Korean", ["ko"], Some("ko-kr")),
+    Mr(mr::MR, "मराठी", "Marathi", ["mr"], Some("mr-in")),
+    Pcm(pcm::PCM, "Naijá", "Nigerian Pidgin", ["pcm"], None),
+    Pl(pl::PL, "Polski", "Polish", ["pl"], Some("pl-pl")),
+    Pt(pt::PT, "Português", "Portuguese, Brazil", ["pt"], Some("pt-pt")),
+    Ru(ru::RU, "Русский", "Russian", ["ru"], Some("ru-ru")),
+    Sl(sl::SL, "Slovenščina", "Slovenian", ["sl"], Some("sl-si")),
+    Es(es::ES, "Español", "Spanish", ["es"], Some("es-es")),
+    Sw(sw::SW, "Kiswahili", "Swahili", ["sw"], Some("sw-ke")),
+    Tl(tl::TL, "Tagalog", "Tagalog", ["tl", "fil"], Some("fil-ph")),
+    Ta(ta::TA, "தமிழ்", "Tamil", ["ta"], Some("ta-in")),
+    Te(te::TE, "తెలుగు", "Telugu", ["te"], Some("te-in")),
+    Th(th::TH, "ไทย", "Thai", ["th"], Some("th-th")),
+    Tr(tr::TR, "Türkçe", "Turkish", ["tr"], Some("tr-tr")),
+    Uk(uk::UK, "Українська", "Ukrainian", ["uk"], Some("uk-ua")),
+    Vi(vi::VI, "Tiếng Việt", "Vietnamese", ["vi"], Some("vi-vn")),
 }
 
 impl Language {
-    pub const ALL: [Language; 28] = [
-        Language::Am,
-        Language::Bn,
-        Language::Zh,
-        Language::Nl,
-        Language::En,
-        Language::Fr,
-        Language::De,
-        Language::Ha,
-        Language::Hi,
-        Language::Id,
-        Language::It,
-        Language::Ja,
-        Language::Ko,
-        Language::Mr,
-        Language::Pcm,
-        Language::Pl,
-        Language::Pt,
-        Language::Ru,
-        Language::Sl,
-        Language::Es,
-        Language::Sw,
-        Language::Tl,
-        Language::Ta,
-        Language::Te,
-        Language::Th,
-        Language::Tr,
-        Language::Uk,
-        Language::Vi,
-    ];
-
-    pub fn name(self) -> &'static str {
-        match self {
-            Language::En => "English",
-            Language::Fr => "Français",
-            Language::De => "Deutsch",
-            Language::Es => "Español",
-            Language::It => "Italiano",
-            Language::Nl => "Nederlands",
-            Language::Pl => "Polski",
-            Language::Pt => "Português",
-            Language::Tr => "Türkçe",
-            Language::Ru => "Русский",
-            Language::Uk => "Українська",
-            Language::Zh => "中文",
-            Language::Ja => "日本語",
-            Language::Ko => "한국어",
-            Language::Id => "Bahasa Indonesia",
-            Language::Vi => "Tiếng Việt",
-            Language::Tl => "Tagalog",
-            Language::Sw => "Kiswahili",
-            Language::Ha => "Hausa",
-            Language::Pcm => "Naijá",
-            Language::Sl => "Slovenščina",
-            Language::Am => "አማርኛ",
-            Language::Bn => "বাংলা",
-            Language::Hi => "हिन्दी",
-            Language::Mr => "मराठी",
-            Language::Ta => "தமிழ்",
-            Language::Te => "తెలుగు",
-            Language::Th => "ไทย",
-        }
-    }
-
-    pub fn english(self) -> &'static str {
-        match self {
-            Language::En => "English",
-            Language::Fr => "French",
-            Language::De => "German",
-            Language::Es => "Spanish",
-            Language::It => "Italian",
-            Language::Nl => "Dutch",
-            Language::Pl => "Polish",
-            Language::Pt => "Portuguese, Brazil",
-            Language::Tr => "Turkish",
-            Language::Ru => "Russian",
-            Language::Uk => "Ukrainian",
-            Language::Zh => "Chinese, Simplified",
-            Language::Ja => "Japanese",
-            Language::Ko => "Korean",
-            Language::Id => "Indonesian",
-            Language::Vi => "Vietnamese",
-            Language::Tl => "Tagalog",
-            Language::Sw => "Swahili",
-            Language::Ha => "Hausa",
-            Language::Pcm => "Nigerian Pidgin",
-            Language::Sl => "Slovenian",
-            Language::Am => "Amharic",
-            Language::Bn => "Bengali",
-            Language::Hi => "Hindi",
-            Language::Mr => "Marathi",
-            Language::Ta => "Tamil",
-            Language::Te => "Telugu",
-            Language::Th => "Thai",
-        }
-    }
-
     pub fn label(self) -> String {
         if self.name() == self.english() {
             self.english().to_string()
         } else {
             format!("{} ({})", self.english(), self.name())
-        }
-    }
-
-    #[cfg(feature = "screenshots")]
-    pub fn code(self) -> &'static str {
-        match self {
-            Language::En => "en",
-            Language::Fr => "fr",
-            Language::De => "de",
-            Language::Es => "es",
-            Language::It => "it",
-            Language::Nl => "nl",
-            Language::Pl => "pl",
-            Language::Pt => "pt",
-            Language::Tr => "tr",
-            Language::Ru => "ru",
-            Language::Uk => "uk",
-            Language::Zh => "zh",
-            Language::Ja => "ja",
-            Language::Ko => "ko",
-            Language::Id => "id",
-            Language::Vi => "vi",
-            Language::Tl => "tl",
-            Language::Sw => "sw",
-            Language::Ha => "ha",
-            Language::Pcm => "pcm",
-            Language::Sl => "sl",
-            Language::Am => "am",
-            Language::Bn => "bn",
-            Language::Hi => "hi",
-            Language::Mr => "mr",
-            Language::Ta => "ta",
-            Language::Te => "te",
-            Language::Th => "th",
-        }
-    }
-
-    pub fn text(self) -> &'static Lang {
-        match self {
-            Language::En => &en::EN,
-            Language::Fr => &fr::FR,
-            Language::De => &de::DE,
-            Language::Es => &es::ES,
-            Language::It => &it::IT,
-            Language::Nl => &nl::NL,
-            Language::Pl => &pl::PL,
-            Language::Pt => &pt::PT,
-            Language::Tr => &tr::TR,
-            Language::Ru => &ru::RU,
-            Language::Uk => &uk::UK,
-            Language::Zh => &zh::ZH,
-            Language::Ja => &ja::JA,
-            Language::Ko => &ko::KO,
-            Language::Id => &id::ID,
-            Language::Vi => &vi::VI,
-            Language::Tl => &tl::TL,
-            Language::Sw => &sw::SW,
-            Language::Ha => &ha::HA,
-            Language::Pcm => &pcm::PCM,
-            Language::Sl => &sl::SL,
-            Language::Am => &am::AM,
-            Language::Bn => &bn::BN,
-            Language::Hi => &hi::HI,
-            Language::Mr => &mr::MR,
-            Language::Ta => &ta::TA,
-            Language::Te => &te::TE,
-            Language::Th => &th::TH,
         }
     }
 
@@ -383,35 +274,14 @@ impl Lang {
 pub fn detect() -> Language {
     let locale = sys_locale::get_locale().unwrap_or_default();
     let base = locale.split(['-', '_', '.']).next().unwrap_or_default();
-    match base {
-        "zh" => Language::Zh,
-        "nl" => Language::Nl,
-        "fr" => Language::Fr,
-        "de" => Language::De,
-        "ha" => Language::Ha,
-        "in" | "id" => Language::Id,
-        "ja" => Language::Ja,
-        "ko" => Language::Ko,
-        "pcm" => Language::Pcm,
-        "pl" => Language::Pl,
-        "pt" => Language::Pt,
-        "ru" => Language::Ru,
-        "sl" => Language::Sl,
-        "am" => Language::Am,
-        "bn" => Language::Bn,
-        "hi" => Language::Hi,
-        "mr" => Language::Mr,
-        "ta" => Language::Ta,
-        "te" => Language::Te,
-        "th" => Language::Th,
-        "es" => Language::Es,
-        "sw" => Language::Sw,
-        "fil" | "tl" => Language::Tl,
-        "tr" => Language::Tr,
-        "uk" => Language::Uk,
-        "vi" => Language::Vi,
-        _ => Language::En,
-    }
+    from_locale(base)
+}
+
+fn from_locale(base: &str) -> Language {
+    Language::ALL
+        .into_iter()
+        .find(|language| language.locales().contains(&base))
+        .unwrap_or_default()
 }
 
 /// `template` with each `{name}` replaced by its value, in whatever order the
@@ -467,6 +337,28 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn the_store_manifest_lists_the_languages() {
+        const MANIFEST: &str = include_str!("../../packaging/windows/AppxManifest.xml");
+        let tags: Vec<&str> = Language::ALL
+            .into_iter()
+            .filter_map(Language::msix)
+            .collect();
+        for tag in &tags {
+            let line = format!("<Resource Language=\"{tag}\" />");
+            assert!(MANIFEST.contains(&line), "{tag}");
+        }
+        assert_eq!(MANIFEST.matches("<Resource Language=").count(), tags.len());
+    }
+
+    #[test]
+    fn a_locale_picks_its_language() {
+        assert_eq!(from_locale("fr"), Language::Fr);
+        assert_eq!(from_locale("fil"), Language::Tl);
+        assert_eq!(from_locale("in"), Language::Id);
+        assert_eq!(from_locale("xx"), Language::En);
     }
 
     #[test]
