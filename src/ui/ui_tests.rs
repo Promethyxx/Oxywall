@@ -64,13 +64,13 @@ fn themes_are_checked_added_and_restored() {
     let lang = Language::En.text();
     click(&mut harness, lang.tab_themes);
     click(&mut harness, lang.uncheck_all);
-    assert!(selected_queries(&harness.state().themes).is_empty());
+    assert!(selected_queries(&harness.state().themes_tab.themes).is_empty());
     click(&mut harness, lang.check_all);
-    assert!(!selected_queries(&harness.state().themes).is_empty());
-    harness.state_mut().new_theme = "my theme".to_string();
-    let count = harness.state().themes.len();
+    assert!(!selected_queries(&harness.state().themes_tab.themes).is_empty());
+    harness.state_mut().themes_tab.new_theme = "my theme".to_string();
+    let count = harness.state().themes_tab.themes.len();
     click(&mut harness, lang.add_theme);
-    assert_eq!(harness.state().themes.len(), count + 1);
+    assert_eq!(harness.state().themes_tab.themes.len(), count + 1);
     click(&mut harness, lang.restore_defaults);
     assert!(config_dir().join("themes.json").exists());
 }
@@ -111,7 +111,7 @@ fn a_download_over_the_limit_reports_the_wait() -> Outcome {
     )?;
     {
         let app = harness.state_mut();
-        for sub in app.themes.iter_mut().flat_map(|t| &mut t.subs) {
+        for sub in app.themes_tab.themes.iter_mut().flat_map(|t| &mut t.subs) {
             sub.enabled = true;
         }
         for other in Source::ALL {
@@ -176,7 +176,7 @@ fn a_failed_schedule_unticks_the_rotation() {
 
 #[test]
 fn progress_follows_searches_and_files() {
-    let mut progress = super::state::Progress::default();
+    let mut progress = super::download_tab::Progress::default();
     assert_eq!(progress.fraction(), 0.0);
     progress.follow(&Event::Searching {
         index: 2,
@@ -200,7 +200,7 @@ fn progress_follows_searches_and_files() {
 fn themes_can_be_searched() {
     let (_guard, mut harness) = app();
     click(&mut harness, Language::En.text().tab_themes);
-    harness.state_mut().theme_search = "nebula".to_string();
+    harness.state_mut().themes_tab.search = "nebula".to_string();
     harness.run_steps(4);
     assert!(harness.query_by_label("nebula stars").is_some());
     assert!(harness.query_by_label("solar system").is_none());

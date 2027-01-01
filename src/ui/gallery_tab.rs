@@ -1,5 +1,4 @@
-use super::{OxywallApp, PlatformUi};
-use crate::lang::fill;
+use crate::lang::{Lang, fill};
 use crate::library;
 use eframe::egui;
 use std::collections::HashMap;
@@ -108,25 +107,44 @@ fn thumbnail(path: &Path) -> Option<egui::ColorImage> {
     ))
 }
 
+/// What the gallery shows besides its own pictures.
+pub(super) struct View<'a> {
+    pub(super) lang: &'a Lang,
+    pub(super) folder: &'a str,
+    pub(super) can_set: bool,
+    pub(super) status: &'a str,
+}
+
+/// What the gallery asks the application to do.
+pub(super) enum Request {
+    SetWallpaper(PathBuf),
+    Log(String),
+}
+
 enum Action {
     Set(PathBuf),
     Arm(PathBuf),
     Delete(PathBuf),
 }
 
-impl OxywallApp {
-    pub(super) fn gallery_tab(&mut self, ui: &mut egui::Ui) {
-        let lang = self.settings.language.text();
-        if self.gallery.listed.as_deref() != Some(&self.settings.output_dir) {
-            self.gallery.list(&self.settings.output_dir);
+impl Gallery {
+    pub(super) fn show(&mut self, ui: &mut egui::Ui, view: View<'_>) -> Option<Request> {
+        let View {
+            lang,
+            folder,
+            can_set,
+            status,
+        } = view;
+        if self.listed.as_deref() != Some(folder) {
+            self.list(folder);
         }
-        self.gallery.load(ui.ctx());
+        self.load(ui.ctx());
 
-        let pages = self.gallery.pages();
-        let mut page = self.gallery.page;
+        let pages = self.pages();
+        let mut page = self.page;
         ui.horizontal_wrapped(|ui| {
             if ui.button(lang.refresh).clicked() {
-                self.gallery.outdate();
+                self.outdate();
             }
             if ui.add_enabled(page > 0, egui::Button::new("◀")).clicked() {
                 page -= 1;
@@ -138,27 +156,26 @@ impl OxywallApp {
             {
                 page += 1;
             }
-            ui.label(self.wallpaper_status());
+            ui.label(status);
         });
-        if page != self.gallery.page {
-            self.gallery.show_page(page);
+        if page != self.page {
+            self.show_page(page);
         }
         ui.separator();
 
-        if self.gallery.pictures.is_empty() {
+        if self.pictures.is_empty() {
             ui.label(lang.gallery_empty);
-            return;
+            return None;
         }
 
-        let can_set = self.can_set_wallpaper();
         let size = egui::vec2(THUMB.0 as f32, THUMB.1 as f32);
         let mut action = None;
         egui::ScrollArea::vertical()
-            .id_salt(("gallery", self.gallery.page))
+            .id_salt(("gallery", self.page))
             .auto_shrink([false; 2])
             .show(ui, |ui| {
                 ui.horizontal_wrapped(|ui| {
-                    for path in self.gallery.shown() {
+                    for path in self.shown() {
                         let name = path
                             .file_name()
                             .unwrap_or_default()
@@ -168,7 +185,7 @@ impl OxywallApp {
                             ui.vertical(|ui| {
                                 let (area, hover) =
                                     ui.allocate_exact_size(size, egui::Sense::hover());
-                                match self.gallery.thumbs.get(&path) {
+                                match self.thumbs.get(&path) {
                                     Some(Some(texture)) => {
                                         let fit = texture.resolution_vec2();
                                         egui::Image::new(texture).paint_at(
@@ -193,7 +210,7 @@ impl OxywallApp {
                                     {
                                         action = Some(Action::Set(path.clone()));
                                     }
-                                    if self.gallery.armed.as_ref() == Some(&path) {
+                                    if self.armed.as_ref() == Some(&path) {
                                         if ui.button(lang.confirm_delete).clicked() {
                                             action = Some(Action::Delete(path.clone()));
                                         }
@@ -207,20 +224,19 @@ impl OxywallApp {
                 });
             });
 
-        match action {
-            Some(Action::Set(path)) => self.set_picture(path, ui.ctx()),
-            Some(Action::Arm(path)) => self.gallery.armed = Some(path),
-            Some(Action::Delete(path)) => {
-                if let Err(e) = library::delete(&path) {
-                    self.push_log(fill(
+        match action? {
+            Action::Set(path) => return Some(Request::SetWallpaper(path)),
+            Action::Arm(path) => self.armed = Some(path),
+            Action::Delete(path) => match library::delete(&path) {
+                Ok(()) => self.outdate(),
+                Err(e) => {
+                    return Some(Request::Log(fill(
                         lang.delete_failed,
                         &[("path", &path.display()), ("error", &e)],
-                    ));
+                    )));
                 }
-                self.gallery.outdate();
-                ui.ctx().request_repaint();
-            }
-            None => {}
+            },
         }
+        None
     }
 }

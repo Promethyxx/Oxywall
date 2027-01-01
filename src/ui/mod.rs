@@ -18,17 +18,18 @@ use crate::api_keys::ApiKeys;
 use crate::config::{config_dir, read_config, write_json};
 use crate::lang::{self, Language, fill};
 use crate::sources::Source;
-use crate::themes::{Theme, load_themes};
+use crate::themes::load_themes;
 #[cfg(target_os = "android")]
 use android::{Platform, initial_output_dir};
 #[cfg(not(target_os = "android"))]
 use desktop::{Platform, initial_output_dir};
+use download_tab::Download;
 use eframe::egui;
 use gallery_tab::Gallery;
-use state::{Download, Settings};
-use std::collections::HashMap;
+use state::Settings;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use themes_tab::ThemesTab;
 
 const LOGO_DARK: &[u8] = include_bytes!("../../assets/Oxywall_dark.png");
 const LOGO_LIGHT: &[u8] = include_bytes!("../../assets/Oxywall_light.png");
@@ -120,11 +121,8 @@ pub(crate) struct OxywallApp {
     tex_light: egui::TextureHandle,
     tab: Tab,
     keys: ApiKeys,
-    themes: Vec<Theme>,
-    new_theme: String,
-    theme_search: String,
+    themes_tab: ThemesTab,
     gallery: Gallery,
-    new_subs: HashMap<String, String>,
 
     #[cfg(feature = "screenshots")]
     shots: shots::Shots,
@@ -177,11 +175,8 @@ impl OxywallApp {
             tex_light: load_texture(ctx, "logo_light", LOGO_LIGHT),
             tab: Tab::Download,
             keys: ApiKeys::from_environment(),
-            themes,
-            new_theme: String::new(),
-            theme_search: String::new(),
+            themes_tab: ThemesTab::new(themes),
             gallery: Gallery::default(),
-            new_subs: HashMap::new(),
             #[cfg(feature = "screenshots")]
             shots: shots::Shots::new(),
         };
@@ -199,7 +194,7 @@ impl OxywallApp {
     fn persist_config(&mut self) {
         let config = self.settings.to_config();
         if let Err(e) = write_json("config.json", &config) {
-            self.push_log(fill(
+            self.download.push(fill(
                 self.settings.language.text().save_failed,
                 &[("file", &"config.json"), ("error", &e)],
             ));
@@ -208,8 +203,8 @@ impl OxywallApp {
     }
 
     fn persist_themes(&mut self) {
-        if let Err(e) = write_json("themes.json", &self.themes) {
-            self.push_log(fill(
+        if let Err(e) = write_json("themes.json", &self.themes_tab.themes) {
+            self.download.push(fill(
                 self.settings.language.text().save_failed,
                 &[("file", &"themes.json"), ("error", &e)],
             ));
@@ -269,10 +264,31 @@ impl eframe::App for OxywallApp {
         }
         egui::CentralPanel::default().show(ui, |ui| match self.tab {
             Tab::Download => self.download_panel(ui),
-            Tab::Gallery => self.gallery_tab(ui),
-            Tab::Themes => self.themes_tab(ui),
+            Tab::Gallery => self.show_gallery(ui),
+            Tab::Themes => {
+                if self.themes_tab.show(ui, lang) {
+                    self.persist_themes();
+                }
+            }
             Tab::Config => self.config_tab(ui),
         });
+    }
+}
+
+impl OxywallApp {
+    fn show_gallery(&mut self, ui: &mut egui::Ui) {
+        let status = self.wallpaper_status().to_string();
+        let view = gallery_tab::View {
+            lang: self.settings.language.text(),
+            folder: &self.settings.output_dir,
+            can_set: self.can_set_wallpaper(),
+            status: &status,
+        };
+        match self.gallery.show(ui, view) {
+            Some(gallery_tab::Request::SetWallpaper(path)) => self.set_picture(path, ui.ctx()),
+            Some(gallery_tab::Request::Log(line)) => self.download.push(line),
+            None => {}
+        }
     }
 }
 

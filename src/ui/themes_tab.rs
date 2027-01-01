@@ -1,13 +1,30 @@
-use super::OxywallApp;
-use crate::lang::fill;
-use crate::themes::{add_sub, add_theme, restore_defaults, selected_queries};
+use crate::lang::{Lang, fill};
+use crate::themes::{Theme, add_sub, add_theme, restore_defaults, selected_queries};
 use eframe::egui;
+use std::collections::HashMap;
 
 const MAX_QUERY_LEN: usize = 100;
 
-impl OxywallApp {
-    pub(super) fn themes_tab(&mut self, ui: &mut egui::Ui) {
-        let lang = self.settings.language.text();
+/// The themes and what is being typed about them.
+pub(super) struct ThemesTab {
+    pub(super) themes: Vec<Theme>,
+    pub(super) new_theme: String,
+    pub(super) search: String,
+    new_subs: HashMap<String, String>,
+}
+
+impl ThemesTab {
+    pub(super) fn new(themes: Vec<Theme>) -> Self {
+        Self {
+            themes,
+            new_theme: String::new(),
+            search: String::new(),
+            new_subs: HashMap::new(),
+        }
+    }
+
+    /// Returns whether the themes changed and have to be saved.
+    pub(super) fn show(&mut self, ui: &mut egui::Ui, lang: &Lang) -> bool {
         let mut changed = false;
 
         ui.horizontal_wrapped(|ui| {
@@ -51,11 +68,11 @@ impl OxywallApp {
         });
 
         ui.add(
-            egui::TextEdit::singleline(&mut self.theme_search)
+            egui::TextEdit::singleline(&mut self.search)
                 .hint_text(lang.search_themes)
                 .char_limit(MAX_QUERY_LEN),
         );
-        let needle = self.theme_search.trim().to_lowercase();
+        let needle = self.search.trim().to_lowercase();
         let matches = |name: &str| {
             name.to_lowercase().contains(&needle)
                 || lang.theme_name(name).to_lowercase().contains(&needle)
@@ -144,8 +161,6 @@ impl OxywallApp {
             self.themes.remove(i);
             changed = true;
         }
-        if changed {
-            self.persist_themes();
-        }
+        changed
     }
 }

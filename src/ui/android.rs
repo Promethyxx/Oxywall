@@ -106,7 +106,7 @@ impl PlatformUi for OxywallApp {
             let edited = ui
                 .horizontal_wrapped(|ui| {
                     ui.label(lang.rotation_enable);
-                    self.interval(ui)
+                    self.settings.interval(ui)
                 })
                 .inner;
             if edited {
@@ -162,7 +162,7 @@ impl OxywallApp {
         let path = dir.join(".env");
         let saved = std::fs::create_dir_all(&dir).and_then(|()| self.keys.save_file(&path));
         if saved.is_err() {
-            self.push_log(fill(
+            self.download.push(fill(
                 self.settings.language.text().write_failed,
                 &[("path", &path.display())],
             ));
@@ -173,7 +173,7 @@ impl OxywallApp {
     pub(super) fn write_live_settings(&mut self) {
         let settings = LiveSettings::new(&self.settings.rotation, &self.settings.output_dir);
         if let Err(e) = write_json("live.json", &settings) {
-            self.push_log(fill(
+            self.download.push(fill(
                 self.settings.language.text().save_failed,
                 &[("file", &"live.json"), ("error", &e)],
             ));
@@ -192,7 +192,7 @@ impl OxywallApp {
             } else {
                 fill(lang.wallpaper_failed, &[("error", &result)])
             };
-            self.push_log(self.platform.status.clone());
+            self.download.push(self.platform.status.clone());
         }
         ctx.request_repaint_after(std::time::Duration::from_millis(500));
     }

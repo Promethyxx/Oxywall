@@ -168,7 +168,7 @@ impl PlatformUi for OxywallApp {
                     reschedule |= ui
                         .checkbox(&mut self.settings.rotation.enabled, lang.rotation_enable)
                         .changed();
-                    let edited = self.interval(ui);
+                    let edited = self.settings.interval(ui);
                     reschedule |= edited && self.settings.rotation.enabled;
                 });
             });
@@ -265,7 +265,7 @@ impl OxywallApp {
         if failed == 0 {
             self.settings.env_path.clear();
             self.persist_config();
-            self.push_log(fill(
+            self.download.push(fill(
                 self.settings.language.text().keys_imported,
                 &[("path", &path.display())],
             ));
@@ -276,7 +276,7 @@ impl OxywallApp {
         let Err((name, e)) = self.keys.store(source) else {
             return true;
         };
-        self.push_log(fill(
+        self.download.push(fill(
             self.settings.language.text().save_failed,
             &[("file", &name), ("error", &e)],
         ));
@@ -289,12 +289,12 @@ impl OxywallApp {
                 self.settings.env_path = path.to_string_lossy().into_owned();
             }
             self.persist_config();
-            self.push_log(fill(
+            self.download.push(fill(
                 self.settings.language.text().env_saved,
                 &[("path", &path.display())],
             ));
         } else {
-            self.push_log(fill(
+            self.download.push(fill(
                 self.settings.language.text().write_failed,
                 &[("path", &path.display())],
             ));
