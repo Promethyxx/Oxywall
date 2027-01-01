@@ -28,7 +28,7 @@ use gallery_tab::Gallery;
 use state::{Download, Settings};
 use std::collections::HashMap;
 use std::env;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 const LOGO_DARK: &[u8] = include_bytes!("../../assets/Oxywall_dark.png");
@@ -61,6 +61,48 @@ const NOTO_SCRIPTS: [(&str, &[u8]); 6] = [
         include_bytes!("../../assets/fonts/NotoSansThai.ttf"),
     ),
 ];
+
+/// What the desktop and Android interfaces each provide. The defaults are for
+/// what a platform does not have.
+trait PlatformUi {
+    fn start_platform(&mut self, ctx: &egui::Context, env_path: Option<String>);
+
+    /// Takes in what happened in the background, at each frame.
+    fn poll_platform(&mut self, ui: &mut egui::Ui);
+
+    fn config_saved(&mut self) {}
+
+    fn download_panel(&mut self, ui: &mut egui::Ui);
+
+    fn limit_log(area: egui::ScrollArea) -> egui::ScrollArea {
+        area
+    }
+
+    fn output_group(&mut self, ui: &mut egui::Ui);
+
+    fn env_group(&mut self, _ui: &mut egui::Ui) {}
+
+    /// Returns the key to use instead, which only pasting provides.
+    fn key_button(&self, ui: &mut egui::Ui, enabled: bool, key: &str) -> Option<String>;
+
+    fn key_link(&self, _ui: &mut egui::Ui, _source: Source) {}
+
+    fn keys_footer(&mut self, _ui: &mut egui::Ui) {}
+
+    fn keys_edited(&mut self, edited: Vec<Source>);
+
+    fn can_set_wallpaper(&self) -> bool;
+
+    fn set_picture(&mut self, picture: PathBuf, ctx: &egui::Context);
+
+    fn wallpaper_status(&self) -> &str;
+
+    fn wallpaper_button(&mut self, _ui: &mut egui::Ui) {}
+
+    fn rotation_supported(&self) -> bool;
+
+    fn rotation_group(&mut self, ui: &mut egui::Ui);
+}
 
 #[derive(Clone, Copy, PartialEq)]
 enum Tab {

@@ -1,5 +1,5 @@
-use super::OxywallApp;
 use super::state::Progress;
+use super::{OxywallApp, PlatformUi};
 use crate::config::{RATIOS, SizeFilter};
 use crate::download::{Job, MAX_PAGES, run_download};
 use crate::lang::fill;

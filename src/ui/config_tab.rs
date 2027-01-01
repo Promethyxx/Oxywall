@@ -1,5 +1,5 @@
-use super::OxywallApp;
 use super::apply_fonts;
+use super::{OxywallApp, PlatformUi};
 use crate::config::Unit;
 use crate::lang::{self, Language};
 use crate::sources::{KeyKind, Source};

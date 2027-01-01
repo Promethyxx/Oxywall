@@ -1,4 +1,4 @@
-use super::OxywallApp;
+use super::{OxywallApp, PlatformUi};
 use crate::lang::fill;
 use crate::library;
 use eframe::egui;

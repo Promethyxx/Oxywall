@@ -1,4 +1,4 @@
-use super::OxywallApp;
+use super::{OxywallApp, PlatformUi};
 use crate::config::{config_dir, write_json};
 use crate::lang::fill;
 use crate::platform::android;
@@ -30,8 +30,8 @@ impl Platform {
     }
 }
 
-impl OxywallApp {
-    pub(super) fn start_platform(&mut self, _ctx: &egui::Context, _env_path: Option<String>) {
+impl PlatformUi for OxywallApp {
+    fn start_platform(&mut self, _ctx: &egui::Context, _env_path: Option<String>) {
         let _ = self.load_env_file(&config_dir().join(".env"));
         if self
             .settings
@@ -43,29 +43,22 @@ impl OxywallApp {
         self.write_live_settings();
     }
 
-    pub(super) fn poll_platform(&mut self, ui: &mut egui::Ui) {
+    fn poll_platform(&mut self, ui: &mut egui::Ui) {
         self.system_bars(ui);
         let ctx = ui.ctx().clone();
         self.poll_android(&ctx);
     }
 
-    pub(super) fn config_saved(&mut self) {
+    fn config_saved(&mut self) {
         self.write_live_settings();
     }
 
-    pub(super) fn env_group(&mut self, _ui: &mut egui::Ui) {}
-
-    pub(super) fn rotation_supported(&self) -> bool {
+    fn rotation_supported(&self) -> bool {
         true
     }
 
     /// Returns the key to use instead, which only pasting provides.
-    pub(super) fn key_button(
-        &self,
-        ui: &mut egui::Ui,
-        enabled: bool,
-        _key: &str,
-    ) -> Option<String> {
+    fn key_button(&self, ui: &mut egui::Ui, enabled: bool, _key: &str) -> Option<String> {
         let button = egui::Button::new(self.settings.language.text().paste);
         if ui.add_enabled(enabled, button).clicked()
             && let Some(text) = android::clipboard_text()
@@ -75,40 +68,94 @@ impl OxywallApp {
         None
     }
 
-    pub(super) fn key_link(&self, _ui: &mut egui::Ui, _source: Source) {}
-
-    pub(super) fn keys_footer(&mut self, _ui: &mut egui::Ui) {}
-
-    pub(super) fn keys_edited(&mut self, edited: Vec<Source>) {
+    fn keys_edited(&mut self, edited: Vec<Source>) {
         if !edited.is_empty() {
             self.save_keys();
         }
     }
 
-    pub(super) fn can_set_wallpaper(&self) -> bool {
+    fn can_set_wallpaper(&self) -> bool {
         true
     }
 
-    pub(super) fn set_picture(&mut self, picture: PathBuf, _ctx: &egui::Context) {
+    fn set_picture(&mut self, picture: PathBuf, _ctx: &egui::Context) {
         android::apply_wallpaper(&picture);
     }
 
-    pub(super) fn wallpaper_status(&self) -> &str {
+    fn wallpaper_status(&self) -> &str {
         &self.platform.status
     }
 
-    pub(super) fn wallpaper_button(&mut self, _ui: &mut egui::Ui) {}
-
-    pub(super) fn download_panel(&mut self, ui: &mut egui::Ui) {
+    fn download_panel(&mut self, ui: &mut egui::Ui) {
         egui::ScrollArea::vertical()
             .auto_shrink([false; 2])
             .show(ui, |ui| self.download_tab(ui));
     }
 
-    pub(super) fn limit_log(area: egui::ScrollArea) -> egui::ScrollArea {
+    fn limit_log(area: egui::ScrollArea) -> egui::ScrollArea {
         area.max_height(240.0)
     }
 
+    fn rotation_group(&mut self, ui: &mut egui::Ui) {
+        let lang = self.settings.language.text();
+
+        ui.group(|ui| {
+            ui.set_width(ui.available_width());
+            ui.label(egui::RichText::new(lang.rotation_title).strong());
+            let edited = ui
+                .horizontal_wrapped(|ui| {
+                    ui.label(lang.rotation_enable);
+                    self.interval(ui)
+                })
+                .inner;
+            if edited {
+                self.persist_config();
+            }
+            ui.label(lang.rotation_folder);
+            ui.horizontal_wrapped(|ui| {
+                if ui.button(lang.browse).clicked() {
+                    android::pick_folder();
+                }
+                if !self.settings.rotation.folder.is_empty() {
+                    let name = self
+                        .settings
+                        .rotation
+                        .folder
+                        .rsplit('/')
+                        .next()
+                        .unwrap_or_default();
+                    ui.label(name.replace("%3A", ":").replace("%2F", "/"));
+                    if ui.button("✖").clicked() {
+                        self.settings.rotation.folder.clear();
+                        self.persist_config();
+                    }
+                }
+            });
+            if ui.button(lang.live_wallpaper).clicked() {
+                self.persist_config();
+                if let Some(e) = android::open_live_wallpaper() {
+                    self.platform.status = fill(lang.wallpaper_failed, &[&e]);
+                }
+            }
+            if ui.button(lang.set_wallpaper).clicked() {
+                android::pick_wallpaper();
+            }
+            ui.label(&self.platform.status);
+        });
+    }
+
+    fn output_group(&mut self, ui: &mut egui::Ui) {
+        let lang = self.settings.language.text();
+
+        ui.group(|ui| {
+            ui.set_width(ui.available_width());
+            ui.label(egui::RichText::new(lang.output_title).strong());
+            ui.label(&self.settings.output_dir);
+        });
+    }
+}
+
+impl OxywallApp {
     pub(super) fn save_keys(&mut self) {
         let dir = config_dir();
         let path = dir.join(".env");
@@ -180,63 +227,5 @@ impl OxywallApp {
                 .show_separator_line(false)
                 .show(ui, |_| {});
         }
-    }
-
-    pub(super) fn rotation_group(&mut self, ui: &mut egui::Ui) {
-        let lang = self.settings.language.text();
-
-        ui.group(|ui| {
-            ui.set_width(ui.available_width());
-            ui.label(egui::RichText::new(lang.rotation_title).strong());
-            let edited = ui
-                .horizontal_wrapped(|ui| {
-                    ui.label(lang.rotation_enable);
-                    self.interval(ui)
-                })
-                .inner;
-            if edited {
-                self.persist_config();
-            }
-            ui.label(lang.rotation_folder);
-            ui.horizontal_wrapped(|ui| {
-                if ui.button(lang.browse).clicked() {
-                    android::pick_folder();
-                }
-                if !self.settings.rotation.folder.is_empty() {
-                    let name = self
-                        .settings
-                        .rotation
-                        .folder
-                        .rsplit('/')
-                        .next()
-                        .unwrap_or_default();
-                    ui.label(name.replace("%3A", ":").replace("%2F", "/"));
-                    if ui.button("✖").clicked() {
-                        self.settings.rotation.folder.clear();
-                        self.persist_config();
-                    }
-                }
-            });
-            if ui.button(lang.live_wallpaper).clicked() {
-                self.persist_config();
-                if let Some(e) = android::open_live_wallpaper() {
-                    self.platform.status = fill(lang.wallpaper_failed, &[&e]);
-                }
-            }
-            if ui.button(lang.set_wallpaper).clicked() {
-                android::pick_wallpaper();
-            }
-            ui.label(&self.platform.status);
-        });
-    }
-
-    pub(super) fn output_group(&mut self, ui: &mut egui::Ui) {
-        let lang = self.settings.language.text();
-
-        ui.group(|ui| {
-            ui.set_width(ui.available_width());
-            ui.label(egui::RichText::new(lang.output_title).strong());
-            ui.label(&self.settings.output_dir);
-        });
     }
 }

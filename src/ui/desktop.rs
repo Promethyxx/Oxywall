@@ -1,5 +1,5 @@
-use super::OxywallApp;
 use super::dialog::{Dialog, DialogKind, Done, path_row};
+use super::{OxywallApp, PlatformUi};
 use crate::config::default_output_dir;
 use crate::lang::fill;
 use crate::platform::{keys, scheduler, wallpaper};
@@ -38,8 +38,8 @@ impl Platform {
     }
 }
 
-impl OxywallApp {
-    pub(super) fn start_platform(&mut self, ctx: &egui::Context, env_path: Option<String>) {
+impl PlatformUi for OxywallApp {
+    fn start_platform(&mut self, ctx: &egui::Context, env_path: Option<String>) {
         if self.platform.keyring {
             for source in Source::ALL {
                 if let Some(key) = source.env_var().and_then(keys::load) {
@@ -56,21 +56,19 @@ impl OxywallApp {
         }
     }
 
-    pub(super) fn poll_platform(&mut self, ui: &mut egui::Ui) {
+    fn poll_platform(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
         self.poll_dialog(&ctx);
         self.poll_wallpaper();
         self.poll_screens();
     }
 
-    pub(super) fn config_saved(&mut self) {}
-
-    pub(super) fn rotation_supported(&self) -> bool {
+    fn rotation_supported(&self) -> bool {
         wallpaper::can_rotate()
     }
 
     /// Returns the key to use instead, which only pasting provides.
-    pub(super) fn key_button(&self, ui: &mut egui::Ui, enabled: bool, key: &str) -> Option<String> {
+    fn key_button(&self, ui: &mut egui::Ui, enabled: bool, key: &str) -> Option<String> {
         let button = egui::Button::new(self.settings.language.text().copy);
         if ui.add_enabled(enabled, button).clicked() {
             ui.ctx().copy_text(key.to_string());
@@ -78,13 +76,13 @@ impl OxywallApp {
         None
     }
 
-    pub(super) fn key_link(&self, ui: &mut egui::Ui, source: Source) {
+    fn key_link(&self, ui: &mut egui::Ui, source: Source) {
         if let Some(url) = source.key_url() {
             ui.hyperlink_to(self.settings.language.text().get_key, url);
         }
     }
 
-    pub(super) fn keys_footer(&mut self, ui: &mut egui::Ui) {
+    fn keys_footer(&mut self, ui: &mut egui::Ui) {
         if !self.has_keys() {
             return;
         }
@@ -103,7 +101,7 @@ impl OxywallApp {
         }
     }
 
-    pub(super) fn keys_edited(&mut self, edited: Vec<Source>) {
+    fn keys_edited(&mut self, edited: Vec<Source>) {
         if self.platform.keyring {
             for source in edited {
                 self.store_key(source);
@@ -111,19 +109,19 @@ impl OxywallApp {
         }
     }
 
-    pub(super) fn can_set_wallpaper(&self) -> bool {
+    fn can_set_wallpaper(&self) -> bool {
         self.platform.applying.is_none()
     }
 
-    pub(super) fn set_picture(&mut self, picture: PathBuf, ctx: &egui::Context) {
+    fn set_picture(&mut self, picture: PathBuf, ctx: &egui::Context) {
         self.apply_wallpaper(vec![picture], ctx);
     }
 
-    pub(super) fn wallpaper_status(&self) -> &str {
+    fn wallpaper_status(&self) -> &str {
         &self.platform.rotation_status
     }
 
-    pub(super) fn wallpaper_button(&mut self, ui: &mut egui::Ui) {
+    fn wallpaper_button(&mut self, ui: &mut egui::Ui) {
         let idle = self.platform.dialog.is_none() && self.platform.applying.is_none();
         let button = egui::Button::new(self.settings.language.text().set_wallpaper);
         if ui.add_enabled(idle, button).clicked() {
@@ -132,14 +130,107 @@ impl OxywallApp {
         }
     }
 
-    pub(super) fn download_panel(&mut self, ui: &mut egui::Ui) {
+    fn download_panel(&mut self, ui: &mut egui::Ui) {
         self.download_tab(ui);
     }
 
-    pub(super) fn limit_log(area: egui::ScrollArea) -> egui::ScrollArea {
+    fn limit_log(area: egui::ScrollArea) -> egui::ScrollArea {
         area
     }
 
+    fn env_group(&mut self, ui: &mut egui::Ui) {
+        let ctx = ui.ctx().clone();
+        let idle = self.platform.dialog.is_none();
+        let lang = self.settings.language.text();
+
+        ui.group(|ui| {
+            ui.label(egui::RichText::new(lang.env_title).strong());
+            let (_, browse) = path_row(
+                ui,
+                &mut self.settings.env_path,
+                lang.env_hint,
+                lang.browse,
+                idle,
+            );
+            if browse {
+                self.open_dialog(DialogKind::EnvFile, &ctx);
+            }
+        });
+    }
+
+    fn rotation_group(&mut self, ui: &mut egui::Ui) {
+        let ctx = ui.ctx().clone();
+        let idle = self.platform.dialog.is_none() && self.platform.applying.is_none();
+        let lang = self.settings.language.text();
+
+        ui.group(|ui| {
+            ui.set_width(ui.available_width());
+            ui.label(egui::RichText::new(lang.rotation_title).strong());
+            let mut reschedule = false;
+            ui.add_enabled_ui(idle, |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    reschedule |= ui
+                        .checkbox(&mut self.settings.rotation.enabled, lang.rotation_enable)
+                        .changed();
+                    let edited = self.interval(ui);
+                    reschedule |= edited && self.settings.rotation.enabled;
+                });
+            });
+            if reschedule {
+                self.schedule_rotation(&ctx);
+            }
+
+            ui.label(lang.rotation_folder);
+            let (edit, browse) = path_row(
+                ui,
+                &mut self.settings.rotation.folder,
+                &self.settings.output_dir,
+                lang.browse,
+                idle,
+            );
+            if edit.lost_focus() {
+                self.persist_config();
+            }
+            if browse {
+                self.open_dialog(DialogKind::RotationFolder, &ctx);
+            }
+            ui.horizontal_wrapped(|ui| {
+                if ui
+                    .add_enabled(idle, egui::Button::new(lang.rotation_now))
+                    .clicked()
+                {
+                    self.rotate_now(&ctx);
+                }
+                ui.label(&self.platform.rotation_status);
+            });
+        });
+    }
+
+    fn output_group(&mut self, ui: &mut egui::Ui) {
+        let ctx = ui.ctx().clone();
+        let idle = self.platform.dialog.is_none();
+        let lang = self.settings.language.text();
+
+        ui.group(|ui| {
+            ui.label(egui::RichText::new(lang.output_title).strong());
+            let (edit, browse) = path_row(
+                ui,
+                &mut self.settings.output_dir,
+                lang.output_hint,
+                lang.browse,
+                idle,
+            );
+            if edit.lost_focus() {
+                self.persist_config();
+            }
+            if browse {
+                self.open_dialog(DialogKind::OutputDir, &ctx);
+            }
+        });
+    }
+}
+
+impl OxywallApp {
     /// Asks the system in the background, as it can take a moment.
     pub(super) fn detect_screens(&mut self, ctx: &egui::Context) {
         if cfg!(any(test, feature = "screenshots")) {
@@ -222,96 +313,5 @@ impl OxywallApp {
 
     pub(super) fn has_keys(&self) -> bool {
         self.keys.values().any(|k| !k.trim().is_empty())
-    }
-
-    pub(super) fn env_group(&mut self, ui: &mut egui::Ui) {
-        let ctx = ui.ctx().clone();
-        let idle = self.platform.dialog.is_none();
-        let lang = self.settings.language.text();
-
-        ui.group(|ui| {
-            ui.label(egui::RichText::new(lang.env_title).strong());
-            let (_, browse) = path_row(
-                ui,
-                &mut self.settings.env_path,
-                lang.env_hint,
-                lang.browse,
-                idle,
-            );
-            if browse {
-                self.open_dialog(DialogKind::EnvFile, &ctx);
-            }
-        });
-    }
-
-    pub(super) fn rotation_group(&mut self, ui: &mut egui::Ui) {
-        let ctx = ui.ctx().clone();
-        let idle = self.platform.dialog.is_none() && self.platform.applying.is_none();
-        let lang = self.settings.language.text();
-
-        ui.group(|ui| {
-            ui.set_width(ui.available_width());
-            ui.label(egui::RichText::new(lang.rotation_title).strong());
-            let mut reschedule = false;
-            ui.add_enabled_ui(idle, |ui| {
-                ui.horizontal_wrapped(|ui| {
-                    reschedule |= ui
-                        .checkbox(&mut self.settings.rotation.enabled, lang.rotation_enable)
-                        .changed();
-                    let edited = self.interval(ui);
-                    reschedule |= edited && self.settings.rotation.enabled;
-                });
-            });
-            if reschedule {
-                self.schedule_rotation(&ctx);
-            }
-
-            ui.label(lang.rotation_folder);
-            let (edit, browse) = path_row(
-                ui,
-                &mut self.settings.rotation.folder,
-                &self.settings.output_dir,
-                lang.browse,
-                idle,
-            );
-            if edit.lost_focus() {
-                self.persist_config();
-            }
-            if browse {
-                self.open_dialog(DialogKind::RotationFolder, &ctx);
-            }
-            ui.horizontal_wrapped(|ui| {
-                if ui
-                    .add_enabled(idle, egui::Button::new(lang.rotation_now))
-                    .clicked()
-                {
-                    self.rotate_now(&ctx);
-                }
-                ui.label(&self.platform.rotation_status);
-            });
-        });
-    }
-
-    pub(super) fn output_group(&mut self, ui: &mut egui::Ui) {
-        let ctx = ui.ctx().clone();
-        let idle = self.platform.dialog.is_none();
-        let lang = self.settings.language.text();
-
-        ui.group(|ui| {
-            ui.label(egui::RichText::new(lang.output_title).strong());
-            let (edit, browse) = path_row(
-                ui,
-                &mut self.settings.output_dir,
-                lang.output_hint,
-                lang.browse,
-                idle,
-            );
-            if edit.lost_focus() {
-                self.persist_config();
-            }
-            if browse {
-                self.open_dialog(DialogKind::OutputDir, &ctx);
-            }
-        });
     }
 }
