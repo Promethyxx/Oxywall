@@ -304,7 +304,10 @@ pub(crate) fn config_dir() -> PathBuf {
 /// Replaces the file in one step, so an interruption never leaves half of it.
 pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     let mut part = path.as_os_str().to_owned();
-    part.push(".part");
+    // Unique, as the app and a scheduled rotation may write at the same time.
+    static COUNT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let count = COUNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    part.push(format!(".{}-{count}.part", std::process::id()));
     let part = PathBuf::from(part);
     let written = std::fs::write(&part, bytes).and_then(|()| std::fs::rename(&part, path));
     if written.is_err() {
