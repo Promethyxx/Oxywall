@@ -82,7 +82,7 @@ impl ApiKeys {
             .into_iter()
             .filter_map(|s| Some((s.env_var()?, self.value(s))))
             .collect();
-        std::fs::write(path, envfile::merge(&existing, &values))
+        write_private(path, &envfile::merge(&existing, &values))
     }
 
     #[cfg(not(target_os = "android"))]
@@ -102,6 +102,27 @@ impl ApiKeys {
         };
         keys::store(name, self.value(source)).map_err(|e| (name, e.to_string()))
     }
+}
+
+/// Only the owner may read the keys. Written in place, as a file picked through the
+/// Flatpak portal cannot be renamed over.
+fn write_private(path: &Path, text: &str) -> std::io::Result<()> {
+    use std::io::Write;
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    let mut file = options.open(path)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = file.set_permissions(std::fs::Permissions::from_mode(0o600));
+    }
+    file.write_all(text.as_bytes())?;
+    file.sync_all()
 }
 
 #[cfg(test)]
